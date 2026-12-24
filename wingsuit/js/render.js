@@ -89,7 +89,7 @@ export class Renderer {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); return g;
     };
     const g0 = grid(false), g1 = grid(true), t = W.tex; this.levels = [];
-    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uKD: { value: t.kd }, uKN: { value: t.kn }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
+    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uKD: { value: t.kd }, uKN: { value: t.kn }, uKG: { value: t.grain }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
     this.terrU = shared;
     for (let l = 0; l < 10; l++) {
       const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } });

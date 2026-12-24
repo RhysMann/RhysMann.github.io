@@ -47,14 +47,14 @@ function floatTex(a, n) {
 }
 
 export async function loadWorld(progress, carve) {
-  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
+  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'grain.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
   const json = f => fetch('assets/' + f).then(r => { if (!r.ok) throw new Error('Could not load ' + f); return r.json(); }).then(tick);
   const [imgs, chalets, courses] = await Promise.all([
     Promise.all(names.map(n => loadImg('assets/' + n).then(tick))), json('chalets.json'), json('courses.json')]);
-  const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, sp, spN, bark, k0, k1, k0n, k1n, road, s0, s1, s2, s3, ...scans] = imgs;
+  const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, sp, spN, bark, grain, k0, k1, k0n, k1n, road, s0, s1, s2, s3, ...scans] = imgs;
   W.h = decodeHeight(hi, N, .2); W.hf = decodeHeight(hf, FN, 1);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
   // CPU copy of detail mip 2 (what the finest terrain level displaces with)
@@ -68,7 +68,7 @@ export async function loadWorld(progress, carve) {
   const mc = document.createElement('canvas'); mc.width = mc.height = N; const mg = mc.getContext('2d'), mi = new ImageData(mp, N, N); for (let i = 0; i < N * N; i++) mp[i * 4 + 1] = W.cut[i] ? 0 : W.forest[i]; mg.putImageData(mi, 0, 0);
   W.tex = {
     h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mc),
-    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), sky: [s0, s1, s2, s3].map(s => { const t = tex(s, { aniso: 1, mip: false }); t.wrapS = THREE.RepeatWrapping; return t; }), road: tex(road, { repeat: true, aniso: 16 }), kd: layers([k0, k1], true, 2048), kn: layers([k0n, k1n], false, 2048), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), sp: tex(sp, { srgb: true, aniso: 4 }), spN: tex(spN, { aniso: 2 }), bark: tex(bark, { srgb: true, repeat: true, aniso: 4 }), snow: tex(snow, { repeat: true, aniso: 16 }),
+    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), sky: [s0, s1, s2, s3].map(s => { const t = tex(s, { aniso: 1, mip: false }); t.wrapS = THREE.RepeatWrapping; return t; }), road: tex(road, { repeat: true, aniso: 16 }), kd: layers([k0, k1], true, 2048), kn: layers([k0n, k1n], false, 2048), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), sp: tex(sp, { srgb: true, aniso: 4 }), spN: tex(spN, { aniso: 2 }), grain: tex(grain, { repeat: true, aniso: 8 }), bark: tex(bark, { srgb: true, repeat: true, aniso: 4 }), snow: tex(snow, { repeat: true, aniso: 16 }),
     det: tex(detail, { repeat: true, aniso: 1 }), noise: tex(noise, { repeat: true, aniso: 1 }), vol: volumeNoise(),
   };
 }
