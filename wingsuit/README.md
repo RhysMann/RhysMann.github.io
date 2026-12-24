@@ -36,3 +36,4 @@ Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Spac
 - `js/main.js` (`adapt`) finds the sharpest picture the device can hold. The size in use is shown under Graphics in the pause menu.
 - `js/strew.js` places grass blades, plants and broken rock along the flight line on the GPU, and thins them on slow devices.
 - `tools/scans/turf.py` makes the two close-up ground layers (`m0`, `m1`). `tools/scans/plants.py` makes the plant pictures. All scans are from Poly Haven (CC0).
+- `tools/scans/cliffs.py` makes the two cliff sheets (`k0`, `k1`) from real limestone faces. The block shape of the walls comes from `blk()` in `js/shaders.js`. `stone_*` is the Poly Haven `rough_block_wall` scan.
