@@ -8,6 +8,7 @@ import { Audio } from './audio.js';
 import { Intro } from './intro.js';
 import { Rivals, RIVALS, PLACES } from './rivals.js';
 import { Gorge } from './gorge.js';
+import { HD } from './hd.js';
 import { Props } from './props.js';
 import { Strew } from './strew.js';
 import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js';
@@ -21,7 +22,7 @@ let ghosts = {}; try { ghosts = JSON.parse(localStorage.getItem(KEY + 'g5') || '
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.body.classList.add('touch');
 
-let R, me, strew, ghost, fx, sim, course, mode = 'menu', sel = 'mannlichen', dailyRun = null, time = 0, acc = 0, slow = 1, stateT = 0, shake = 0, rec = [], gRun = null, shownScore = 0, camP = V3(), camQ = new THREE.Quaternion(), fov = 72, shot = 0, shotT = 0, look = V3(), hintT = 0, intro, gorge, props, fear = 0, fallAt = 0, canyon = false, gaps = 0, riv, meS = 0, rank = 2, draft = 0;
+let R, me, strew, ghost, fx, sim, course, mode = 'menu', sel = 'mannlichen', dailyRun = null, time = 0, acc = 0, slow = 1, stateT = 0, shake = 0, rec = [], gRun = null, shownScore = 0, camP = V3(), camQ = new THREE.Quaternion(), fov = 72, shot = 0, shotT = 0, look = V3(), hintT = 0, intro, gorge, hd, hdF, props, fear = 0, fallAt = 0, canyon = false, gaps = 0, riv, meS = 0, rank = 2, draft = 0;
 const snd = new Audio(); snd.on = save.snd; snd.music = save.mus;
 const inp = { mx: 0, my: 0, keys: {}, down: false, touch: null, tx: 0, ty: 0, tb: false, useMouse: false, sx: 0, sy: 0 };
 const today = () => { const d = new Date(); return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -57,7 +58,7 @@ class FX {
 // ------------------------------------------------------------------ flow
 function load(id, daily) {
   dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(daily ? daily.mood : qs.get('mood') || def.mood);
-  course = buildCourse(def, daily ? 17 : 22); fx.setCourse(course); gorge.set(id); props.set(id); R.terrU.uSnowLine.value = R.moodName === 'noon' ? 2850 : 2950;
+  course = buildCourse(def, daily ? 17 : 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); R.terrU.uSnowLine.value = R.moodName === 'noon' ? 2850 : 2950;
 }
 function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
@@ -69,7 +70,13 @@ function start(id, daily) {
 }
 // one press and the pilot is gone
 function jump() { if (mode !== 'ready' || intro.lt >= 0) return; snd.init(); snd.gasp(); intro.leap(); $('ready').classList.add('go'); inp.block = true; $('gl').focus({ preventScroll: true }); }
-function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .5; R.post.kick = 1; snd.whoosh(); }
+function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .5; R.post.kick = 1; snd.whoosh(); if (hd?.on && !qs.has('full')) drop(); }
+// the detailed gorge is a test stretch for now: the jump cuts straight to it, and its end leads back to its start
+function drop() {
+  const P = course.pts, i = P.findIndex(p => p[3] > hd.s0 - 230), a = P[i], b = P[i + 4]; sim.x = a[0]; sim.y = a[1]; sim.z = a[2]; sim.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); sim.gam = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])); sim.bank = 0; sim.idx = i; sim.d = 99; sim.stray = false; sim.lost = 0;
+  sim.gate = course.gates.findIndex(g => { let k = 0, m = 1e18; for (let j = 0; j < P.length; j += 2) { const q = (P[j][0] - g.p[0]) ** 2 + (P[j][2] - g.p[2]) ** 2; if (q < m) { m = q; k = j; } } return k > i + 4; });
+  for (const r of riv.all) { r.s = a[3] + (r.d.k === 1 ? 9 : -9); r.v = sim.v; r.ahead = null; } riv.t = 0; for (const k in pv) pv[k] = sim[k]; acc = 0; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 4, 1.1, Math.cos(sim.yaw) * 4)); me.obj.rotation.set(0, 0, 0); fx.trails.forEach(t => { t.pts = []; }); R.cut = true; R.post.flash = calm ? .3 : .8;
+}
 let line = -1; const LINES = [[2.6, 'Breathe.'], [7, "Don't look down."], [12, 'You can still walk away.'], [18, 'Nobody walks away.'], [24, '']];
 function ready(dt) {
   if (intro.lt < 0) { let i = -1; LINES.forEach((l, k) => { if (intro.t > l[0]) i = k; }); if (i !== line) { line = i; $('rline').textContent = i < 0 ? '' : LINES[i][1]; restart($('rline'), 'a'); } }
@@ -84,7 +91,7 @@ function dread(dt) {
   }
 }
 function show(id) { for (const s of ['menu', 'hud', 'over', 'pause', 'ready']) $(s).hidden = s !== id; }
-function menu() { mode = 'menu'; riv.hide(); load(sel); intro.set(course, true); intro.hide(); R.tight = false; R.cam.near = 1; R.cam.updateProjectionMatrix(); R.post.dof = 0; fear = 0; newSim(); ghost.obj.visible = false; show('menu'); drawMenu(); shotT = 0; }
+function menu() { mode = 'menu'; riv.hide(); if (hd) sel = 'jungfrau'; load(sel); intro.set(course, true); intro.hide(); R.tight = false; R.cam.near = 1; R.cam.updateProjectionMatrix(); R.post.dof = 0; fear = 0; newSim(); ghost.obj.visible = false; show('menu'); drawMenu(); shotT = 0; }
 function finish(crashed) {
   const pl = crashed ? 0 : rank;
   const s = sim, id = course.def.id, md = dailyRun ? 0 : crashed ? 0 : course.def.medals.filter(m => s.score >= m).length, st = Math.round(s.score); let prev, key = dailyRun ? 'd' + dailyRun.key : id, before = stars();
@@ -220,6 +227,7 @@ export function frame(ms, forced) {
   if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
     riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; sim.boost = Math.min(1, sim.boost + dt * .16); } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
+  if (hd?.on && !qs.has('full') && mode === 'play' && sim.state === 'fly' && sim.along > hd.s1 + 60) drop();
   if (sim.state === 'done') { const k = Math.min(1, stateT * 1.5); me.canopy.scale.set(.15 + .85 * k, .3 + .7 * k, .3 + .7 * k); me.body.rotation.x = 1.15 * k; me.body.position.y = -.4 * k; slow += (1 - slow) * dt; if (live && stateT > 1.5) finish(false); if (demo && stateT > 5) newSim(); } else me.body.position.y = 0;
   if (sim.state === 'crash') { me.body.rotation.x += dt * slow * 9; me.body.rotation.z += dt * slow * 6; R.post.hurt = Math.min(1, stateT * 3) * (live || mode === 'over' ? .55 : 0); R.post.desat = Math.min(.6, stateT); slow = Math.max(.02, slow - dt * .15); if (live && stateT > .75) finish(true); if (demo && stateT > 1.5) newSim(); }
   if (sim.state === 'fly' && dt && !rdy) fx.emit(me.obj, .8 + sim.boosting * .6);
@@ -231,8 +239,8 @@ export function frame(ms, forced) {
   R.tight = mode === 'ready' && intro.lt < .8; const hot = mode === 'ready' ? Math.min(1, intro.t / 16) : 0; dread(dt); intro.tick(dt); const pulse = snd.dread(dt, mode === 'ready' ? (intro.lt < 0 ? .45 + hot * .55 : .2) : mode === 'over' || sim.state === 'crash' ? .3 : fear, mode === 'ready' && intro.lt < 0 ? 1 : 0, paused || mode === 'menu' ? 0 : 1); R.post.fear = calm ? fear * .4 : mode === 'ready' ? .30 + hot * .25 + pulse * .22 : fear * (.72 + pulse * .28);
   fx.update(dt, sim, live && sim.state === 'fly'); if (mode === 'ready') me.sh.visible = me.obj.visible; else me.sh.visible = true; me.sync(); if (live) hud(dt);
   snd.flight(sim.v, sim.prox, .4 + .6 * sim.boosting, paused ? 0 : sim.state === 'fly' ? (rdy ? 0 : demo ? .25 : 1) : .12); snd.tick(live ? clamp(.15 + sim.heat / 7 + sim.boosting * .25 + sim.prox * .2, 0, 1) : mode === 'over' ? .15 : rdy ? 0 : .1, paused || rdy ? 0 : live ? .55 : .35);
-  { const c = R.cam.position; const at = Math.min(sim ? sim.idx : 0, gorge.find(c.x, c.z)); gorge.update(at); strew.update(at); strew.thin(R.scale < .7 ? .45 : R.scale < .85 ? .7 : 1); props.update(c.x, c.z); }
-  R.render(time, R.tight ? intro.P : me.obj.position);
+  { const c = R.cam.position; const at = Math.min(sim ? sim.idx : 0, gorge.find(c.x, c.z)); gorge.update(at); if (hd) { hdF = hd.on && !R.tight && hd.inside > 0 ? me.obj.position.clone().add(V3(Math.sin(sim.yaw), 0, -Math.cos(sim.yaw)).multiplyScalar(70)) : null; hd.update(R.cam, hdF, sim ? sim.along || 0 : 0); } strew.update(at); strew.thin(R.scale < .7 ? .45 : R.scale < .85 ? .7 : 1); props.update(c.x, c.z); }
+  R.render(time, R.tight ? intro.P : hdF || me.obj.position);
 }
 
 // first-run guess; adapt() then tunes resolution live and remembers a lower tier if it has to
@@ -242,8 +250,8 @@ function guess() { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(
   try {
     const scans = Intro.load(), things = Props.load(); scans.catch(() => {}); things.catch(() => {}); await loadWorld(p => { $('loadbar').style.width = p * 82 + '%'; if (p > .6) $('loadtxt').textContent = 'Carving the canyons'; }, () => carve(COURSES)); await new Promise(r => setTimeout(r, 30));
     let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); R.resize(innerWidth, innerHeight); $('loadbar').style.width = '92%'; await new Promise(r => setTimeout(r, 30));
-    me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); $('loadbar').style.width = '100%';
-    if (qs.has('test')) window.__t = { me, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 3.95 * Math.cos(sim.gam), 1.08 - Math.sin(sim.gam) * 3.95, Math.cos(sim.yaw) * 3.95 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
+    me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd')) { $('loadtxt').textContent = 'Loading the scanned gorge'; hd = await new HD(R, gorge).load(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); $('loadbar').style.width = '100%';
+    if (qs.has('test')) window.__t = { me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 3.95 * Math.cos(sim.gam), 1.08 - Math.sin(sim.gam) * 3.95, Math.cos(sim.yaw) * 3.95 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
     document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900);
   } catch (e) { console.error(e); $('loadtxt').textContent = 'The mountain would not load: ' + e.message + '. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.'; $('loadbar').parentNode.hidden = true; }

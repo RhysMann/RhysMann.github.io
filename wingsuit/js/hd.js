@@ -1,0 +1,95 @@
+// The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
+// Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
+import * as THREE from 'three';
+import * as S from './shaders.js';
+import { W } from './world.js';
+
+const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=1'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
+const img = (R, n, srgb) => fetch('hd/' + n + '?v=1').then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
+
+const FRAME = /* glsl */`
+uniform highp sampler2D uCourse; uniform float uS0,uSN;
+void frameAt(float s,out vec4 a,out vec4 b){ float c=clamp(s-uS0,0.,uSN-1.001); int i=int(c); float f=c-float(i); a=mix(texelFetch(uCourse,ivec2(i,0),0),texelFetch(uCourse,ivec2(i+1,0),0),f); b=mix(texelFetch(uCourse,ivec2(i,1),0),texelFetch(uCourse,ivec2(i+1,1),0),f); }
+`;
+const SUNLIGHT = 'vec3(51.7,45.,36.5)'; // the bake's own units; uK turns them into the game's
+const ROCK_V = S.COMMON + FRAME + /* glsl */`
+attribute vec4 iA,iB; attribute vec2 wt,tc,nr; attribute vec3 ix; uniform vec3 uLo,uHi; uniform vec2 uFC; uniform sampler2D uLight;
+varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
+#ifdef DEPTH
+uniform mat4 uSMat;
+#endif
+vec4 lt(float i){ int k=int(iB.z+i+.5); return texelFetch(uLight,ivec2(k&4095,k>>12),0); }
+void main(){ vec3 p=mix(uLo,uHi,position); float m=iA.w,g=iB.y*2.-1.; vec4 a,b; frameAt(iA.x+(p.x-uFC.y)*iA.z*m,a,b); vec2 R=normalize(b.xy);
+  float o=(iB.y>.5?b.z:a.w)+iB.w-(p.z-uFC.x)*iA.z; vP=vec3(a.x+R.x*o*g,a.y+iA.y+p.y*iA.z,a.z+R.y*o*g);
+#ifdef DEPTH
+  gl_Position=uSMat*vec4(vP,1.);
+#else
+  vec3 n=vec3(nr,1.-abs(nr.x)-abs(nr.y)); if(n.z<0.) n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.); n=normalize(n); vN=vec3(R.y,0.,-R.x)*n.x*m+vec3(0.,n.y,0.)-vec3(R.x,0.,R.y)*g*n.z;
+  vec4 A=lt(ix.x),B=lt(ix.y),C=lt(ix.z); A.rgb*=A.rgb; B.rgb*=B.rgb; C.rgb*=C.rgb; vec4 L=A*wt.x+B*wt.y+C*(1.-wt.x-wt.y); vL=L.rgb*16.; vS=L.a; vT=tc; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+#endif
+}`;
+// close by the sun's shadow is drawn live and sharp; farther off the baked one takes over
+const SUNVIS = /* glsl */`
+uniform highp sampler2D uSM; uniform mat4 uSMat; uniform float uSMOn;
+float sunVis(vec3 P,vec3 n,float baked){ if(uSMOn<.5) return baked; vec3 q=(uSMat*vec4(P+n*.14,1.)).xyz*.5+.5; vec2 e=abs(q.xy-.5); float ed=max(e.x,e.y); if(ed>.49||q.z>1.) return baked;
+  float a=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283,s=0.; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); for(int i=0;i<8;i++){ float r=sqrt((float(i)+.5)/8.),t=float(i)*2.4; s+=step(q.z-.0006,textureLod(uSM,q.xy+m*vec2(cos(t),sin(t))*r*1.5/2048.,0.).r); }
+  return mix(s/8.,baked,smoothstep(.36,.48,ed)); }
+`;
+const ROCK_F = S.COMMON + SUNVIS + /* glsl */`
+uniform sampler2D uD,uN,uDet2; uniform float uK,uSat,uVal; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
+float det(vec3 q,vec3 w){ return texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; }
+void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); if(dot(n0,V)<-.25&&!gl_FrontFacing) n0=n0;
+  vec3 c=texture2D(uD,vT).rgb; float mx=max(c.r,max(c.g,c.b)); c=(mx-(mx-c)*uSat)*uVal;
+  vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 t=texture2D(uN,vT).xyz*2.-1.; t.y=-t.y; vec3 n=normalize(T*iv*t.x+B*iv*t.y+n0*max(t.z,.2));
+  vec3 w=pow(abs(n0),vec3(5.)); w/=w.x+w.y+w.z; float dist=length(vP-uCam); vec3 q=vP*.32; float h=det(q,w); c*=clamp(.45+(h-.15)*1.75,.45,1.5);
+  { vec3 r1=cross(dp2,n),r2=cross(n,dp1); float D=dot(dp1,r1),e=.045*smoothstep(90.,15.,dist); vec2 dh=vec2(dFdx(h),dFdy(h))*e; n=normalize(abs(D)*n-sign(D)*(dh.x*r1+dh.y*r2)); }
+  float nl=max(dot(n,uSun),0.); vec3 up=normalize(n0+vec3(0.,.7,0.)); float bend=clamp((.55+dot(n,up))/(.55+dot(n0,up)),.35,1.6);
+  vec3 sunL=${SUNLIGHT}*nl*sunVis(vP,n0,smoothstep(.04,.96,vS)); vec3 L=vL*bend+sunL; vec3 H=normalize(V+uSun); float sp=pow(max(dot(n,H),0.),18.)*.035;
+  vec3 col=(c*L+sp*sunL)*uK; gl_FragColor=vec4(air(col,vP),1.); }`;
+const RIVER_V = S.COMMON + FRAME + /* glsl */`varying vec3 vP; varying vec4 vC; varying vec2 vR; uniform float uSE; void main(){ vec4 a,b; float s=mix(uS0+6.,uSE,position.x); frameAt(s,a,b); vec2 R=normalize(b.xy); float o=position.y*28.; vP=vec3(a.x+R.x*o,a.y-.3,a.z+R.y*o); vC=vec4(s,o,a.w,b.z); vR=R; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+const RIVER_F = S.COMMON + SUNVIS + /* glsl */`
+uniform sampler2D uWL; uniform float uK,uS0,uSE; varying vec3 vP; varying vec4 vC; varying vec2 vR;
+vec2 wave(vec2 p,float k){ vec2 e=vec2(.35/k,0.); float a=texture2D(uNoise,p).g; return vec2(a-texture2D(uNoise,p+e.xy).g,a-texture2D(uNoise,p+e.yx).g); }
+void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); vec2 q=vec2(vC.x,vC.y); float t=uTime;
+  vec2 g=wave((q-vec2(t*3.2,0.))/vec2(46.,30.),40.)*.9+wave((q-vec2(t*4.4,sin(t*.3)))/vec2(15.,11.),14.)*.55*smoothstep(260.,40.,d)+wave((q-vec2(t*5.5,0.))/vec2(5.2,4.1),5.)*.30*smoothstep(90.,10.,d);
+  vec2 gw=f*g.x+vR*g.y; vec3 n=normalize(vec3(-gw.x*.55,1.,-gw.y*.55)); float F=.02+.98*pow(1.-max(dot(-V,n),0.),5.); vec3 r=reflect(V,n); r.y=max(r.y,.015);
+  vec4 wl=texture2D(uWL,vec2((vC.x-uS0)/(uSE-uS0),vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float vis=sunVis(vP,vec3(0.,1.,0.),wl.a);
+  // what the mirror shows: walk to the wall the ray runs into, and see whether the sun reaches it there
+  float ro=dot(r.xz,vR),sg=ro>0.?1.:-1.,wall=(ro>0.?vC.w:vC.z)+7.,tw=max(wall-sg*vC.y,.5)/max(abs(ro),.02),hy=tw*r.y; vec3 at=vP+r*tw; float so=dot(uSun.xz,vR),wide=vC.z+vC.w+24.; float line=100.-wide*uSun.y/max(abs(so),.05); 
+  float nz=texture2D(uNoise,vec2(dot(at.xz,f)/60.,hy/34.)).r,n2=texture2D(uNoise,vec2(dot(at.xz,f)/19.,hy/9.)).g; float lit=so*sg<-.02?smoothstep(-16.,16.,hy-line+(nz-.5)*46.)*smoothstep(.38,.62,n2)*min(abs(so)+.35,1.):0.;
+  vec3 rock=vec3(.27,.25,.22)*(.45+1.1*n2)*(mix(vec3(1.1,1.25,1.4),vec3(3.2,3.9,4.8),clamp(hy/95.,0.,1.))+${SUNLIGHT}*lit*.62); vec3 mir=mix(rock*uK,skyL(r),smoothstep(88.,112.,hy+(nz-.5)*30.));
+  float sun=vis*uSun.y; vec3 deep=vec3(.030,.112,.108)*(amb+${SUNLIGHT}*sun)*uK; float edge=min(vC.z+6.+vC.y,vC.w+6.-vC.y); float shal=smoothstep(7.,0.,edge+(nz-.5)*5.); deep=mix(deep,vec3(.13,.16,.125)*(amb+${SUNLIGHT}*sun)*uK,shal*.55);
+  float foam=smoothstep(.60,.78,texture2D(uNoise,(q-vec2(t*3.2,0.))/vec2(21.,6.)).b*.6+texture2D(uNoise,(q-vec2(t*3.6,0.))/vec2(3.1,1.7)).r*.4)*smoothstep(5.,0.,edge); vec3 c=mix(deep,vec3(.7)*(amb+${SUNLIGHT}*sun)*uK,foam*.55);
+  c=mix(c,mir,F); vec3 h=normalize(uSun-V); c+=uSunCol*vis*F*pow(max(dot(n,h),0.),900.)*18.; gl_FragColor=vec4(air(c,vP),1.); }`;
+
+export class HD {
+  constructor(R, gorge) { this.R = R; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); }
+  async load() {
+    const R = this.R, M = this.M = await fetch('hd/hd.json?v=1').then(r => r.json());
+    const [a, b, light, path, room, water, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), get('light.bin', Uint8Array), get('path.bin', Float32Array), get('room.bin', Float32Array), M.water ? get('water.bin', Uint8Array) : new Uint8Array([90, 90, 90, 128]), img(R, 'a_d.webp', 1), img(R, 'a_n.webp'), img(R, 'b_d.webp', 1), img(R, 'b_n.webp'), img(R, 'det.webp')]);
+    const tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f || THREE.NearestFilter; t.needsUpdate = true; return t; };
+    this.path = path; this.room = room; const L = tex(light, 4096, M.H, THREE.UnsignedByteType), P = tex(path, M.n, 2, THREE.FloatType), K = this.uK = v(1); this.P = M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] }));
+    const c = { uCourse: v(P), uS0: v(M.s0), uSN: v(M.n), uK: K }; this.sets = M.models.map((m, i) => {
+      const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLight: v(L), uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLight: mat.uniforms.uLight, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
+      return m.lods.map(([off, nv, ni]) => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
+        at(Uint16Array, 0, 3, 'position', true); at(Uint8Array, 6, 2, 'wt', true); at(Uint16Array, 8, 2, 'tc', true); at(Int8Array, 12, 2, 'nr', true); at(Uint16Array, 14, 3, 'ix', false); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(off + nv * 22, off + nv * 22 + ni * 4)), 1));
+        for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(this.P.length * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = l => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(this.P.length * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; }); });
+    const s = this.P.map(p => p.s); this.s0 = Math.min(...s) - 14; this.s1 = Math.max(...s) + 14;
+    const wt = tex(water, M.water ? M.water[0] : 1, M.water ? M.water[1] : 1, THREE.UnsignedByteType, THREE.LinearFilter), rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, { ...c, uWL: v(wt), uSE: v(this.s1 - 6) }, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
+    for (const p of this.P) { const i = Math.round((p.s - M.s0)) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, o = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]); p.c = new THREE.Vector3(path[i] + path[j] / e * o * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * o * g); p.r = M.models[p.k].w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
+    this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); return this;
+  }
+  set(id) {
+    this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room[0] }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
+  }
+  update(cam, focus, s) {
+    const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; return; } cam.updateMatrixWorld();
+    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), .46 * 45 / this.R.U.uSunCol.value.y); }
+    const n = [0, 0, 0, 0], q = { low: .45, medium: .8, high: 1 }[this.R.quality] || .8; this.uK.value = this.R.U.uSunCol.value.y / 45; this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const s of this.sets) for (const l of s) l.n = 0; const sp = this.sp ||= new THREE.Sphere();
+    const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
+    for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;
+    for (const p of this.P) { sp.center.copy(p.c); sp.radius = p.r; const D = p.c.distanceTo(cam.position); if (live) { w.subVectors(p.c, focus || cam.position); const a = w.dot(su); if (a > -160 && w.addScaledVector(su, -a).length() < 150 + p.r) put(this.sets[p.k][D < 90 * q ? 1 : 2].sh, p); }
+      if (!this.fr.intersectsSphere(sp)) continue; const d = Math.max(0, D - p.r * .7), l = d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
+    this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
+  }
+}

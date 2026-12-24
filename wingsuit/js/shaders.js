@@ -413,11 +413,11 @@ void main(){ vec3 m=texture2D(uT,vUv).rgb; vec3 cn=texture2D(uT,vUv+vec2(0.,uPx.
   if(rg>max(.045,hi*.12)){ vec2 d=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se)); float rd=max((nw+ne+sw+se)*.03125,.0078); d=clamp(d/(min(abs(d.x),abs(d.y))+rd),-8.,8.)*uPx; vec3 a=.5*(texture2D(uT,vUv+d*(1./3.-.5)).rgb+texture2D(uT,vUv+d*(2./3.-.5)).rgb),b=a*.5+.25*(texture2D(uT,vUv-d*.5).rgb+texture2D(uT,vUv+d*.5).rgb); float lb=L(b); c=lb<lo||lb>hi?a:b; }
   else c=m+clamp((m*4.-cn-cs-ce-cw)*.09,-.03,.03);
   float g=L(c); vec2 p=floor(gl_FragCoord.xy/1.35); float k=hs(p+floor(uTime*24.)*17.)+hs(p*1.7+floor(uTime*24.)*31.+5.)-1.; c+=k*.007*(.25+smoothstep(0.,.35,g)*smoothstep(1.,.5,g)); gl_FragColor=vec4(c,1.); }`;
-export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc;
+export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc; uniform vec2 uFilm; /* x: how much of the reference film's look (detailed gorge), y: its exposure */
 bool pil(vec2 u,float z){ float d=90000./(90000.-z*89999.); return abs(d-uPil.z)<2.6&&length((u-uPil.xy)*vec2(uAsp,1.))<uPil.w; }
  uniform vec3 uSunCol,uTintS,uTintH;
 vec3 film(vec3 v){ v=mat3(.842479062,.0423282423,.0423756549,.0784336,.878468636,.0784336,.0792237451,.0791661275,.879142974)*v; v=clamp((log2(max(v,1e-10))+12.47393)/16.5,0.,1.); vec3 a=v*v,b=a*a; v=15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
-  v=pow(max(v,0.),vec3(1.36)); float g=dot(v,vec3(.2126,.7152,.0722)); v=g+(v-g)*uSat; v=mat3(1.196879,-.0528968518,-.0529716355,-.0980208811,1.15190313,-.0980434501,-.0990297441,-.0989611768,1.15107367)*v; return pow(clamp(v,0.,1.),vec3(2.2)); }
+  v=pow(max(v,0.),vec3(mix(1.36,1.16,uFilm.x))); float g=dot(v,vec3(.2126,.7152,.0722)); v=g+(v-g)*uSat; v=mat3(1.196879,-.0528968518,-.0529716355,-.0980208811,1.15190313,-.0980434501,-.0990297441,-.0989611768,1.15107367)*v; return pow(clamp(v,0.,1.),vec3(2.2)); }
 float ghost(vec2 c,float r,float s){ vec2 q=(vUv-c)*vec2(uAsp,1.); return smoothstep(r,r-s,length(q)); }
 void main(){ vec2 q=vUv-.5; float r2=dot(q,q); float z=textureLod(uDepth,vUv,0.).r; vec4 a=uInvVP*vec4(vUv*2.-1.,z*2.-1.,1.); vec4 p=uPrevVP*vec4(a.xyz/a.w,1.); vec2 vel=(vUv-(p.xy/p.w*.5+.5))*uMB; float l=length(vel); vel*=min(1.,.045/max(l,1e-5));
   bool me=pil(vUv,z); if(me) vel*=0.; vec3 c=vec3(0.); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); vec2 ca=q*r2*uCA;
@@ -427,9 +427,9 @@ void main(){ vec2 q=vUv-.5; float r2=dot(q,q); float z=textureLod(uDepth,vUv,0.)
   vec3 b=texture2D(uBloom,vUv).rgb; c=mix(c,b,.02); c+=max(b-2.6,0.)*.03; c+=max(b-1.4/max(uExp,.01),0.)*vec3(.16,.045,.012); /* halation: red light scattered back by the film base */
   c+=uSunCol*texture2D(uRays,vUv).r*.09*uSunVis;
   if(uSunVis>.01){ vec2 s=.5-uSP; vec3 fl=vec3(0.); fl+=vec3(.5,.7,1.)*ghost(uSP+s*1.45,.05,.02)*.035; fl+=vec3(1.,.6,.3)*ghost(uSP+s*1.75,.09,.04)*.022; fl+=vec3(.4,1.,.7)*ghost(uSP+s*.6,.028,.01)*.03; fl+=vec3(1.,.4,.6)*ghost(uSP+s*2.25,.15,.03)*.014; vec2 sq=(vUv-uSP)*vec2(uAsp,1.); fl+=vec3(1.,.8,.55)*exp(-abs(sq.y)*170.)*exp(-abs(sq.x)*3.2)*.05; c+=fl*uSunCol*uSunVis*.30; }
-  { float ga=texture2D(uAdapt,vec2(.5)).r,g0=exp2(ga); float e=clamp(pow(.60/max(g0*uExp,1e-3),.84),.6,7.); float lo=0.; for(int i=0;i<5;i++) lo+=dot(texture2D(uLoc,vUv+vec2(i==1?.03:i==2?-.03:0.,i==3?.05:i==4?-.05:0.)).rgb,vec3(.2126,.7152,.0722))*.2; e*=clamp(pow(max(lo,1e-4)/g0,-.11),.93,1.35); c*=e; }
-  c*=uExp; c*=1.-r2*.30; c=film(c); c=mix(c,c*c*(3.-2.*c),.24);
-  { float gn=max(c.g-max(c.r*.97,c.b),0.); c.g-=gn*.42; c.r+=gn*.16; c*=1.-.55*smoothstep(0.,.22,gn); float yl=max(min(c.r,c.g)-c.b*1.9,0.); c.b+=yl*.16; c*=1.-.30*smoothstep(.02,.30,yl); } /* film greens: olive and deep, never lime */ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,vec3(g),uCon); c+=uTintS*(1.-g)*(1.-g)*.012+uTintH*g*.02;
+  { float ga=texture2D(uAdapt,vec2(.5)).r,g0=exp2(ga); float e=clamp(pow(.60/max(g0*uExp,1e-3),.84),.6,7.); float lo=0.; for(int i=0;i<5;i++) lo+=dot(texture2D(uLoc,vUv+vec2(i==1?.03:i==2?-.03:0.,i==3?.05:i==4?-.05:0.)).rgb,vec3(.2126,.7152,.0722))*.2; e*=clamp(pow(max(lo,1e-4)/g0,-.11),.93,1.35); c*=mix(e*uExp,uFilm.y*clamp(e*uExp/max(uFilm.y,1e-6),.8,1.35),uFilm.x); }
+  c*=1.-r2*.30; c=film(c); c=mix(c,c*c*(3.-2.*c),.24*(1.-uFilm.x));
+  if(uFilm.x<.99){ vec3 c0=c; float gn=max(c.g-max(c.r*.97,c.b),0.); c.g-=gn*.42; c.r+=gn*.16; c*=1.-.55*smoothstep(0.,.22,gn); float yl=max(min(c.r,c.g)-c.b*1.9,0.); c.b+=yl*.16; c*=1.-.30*smoothstep(.02,.30,yl); c=mix(c,c0,uFilm.x); } /* film greens: olive and deep, never lime */ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,vec3(g),uCon*(1.-.6*uFilm.x)); c+=uTintS*(1.-g)*(1.-g)*.012+uTintH*g*.02;
   c=mix(c,vec3(g)*vec3(.94,.98,1.05),uFear*.16); c*=1.-uFear*smoothstep(.10,.50,dot(q*vec2(1.,.9),q*vec2(1.,.9)))*.62; c=mix(c,vec3(1.),uFlash); c=mix(c,vec3(g*.9,g*.12,g*.1),uHurt*(.35+r2*1.6));
   c=pow(max(c,0.),vec3(1./2.2)); gl_FragColor=vec4(c,1.); }`;
 
@@ -463,14 +463,16 @@ float br(float r,float x,float y,float e){ x+=bh(vec2(r,77.)).x*7.; float j=floo
 float blk(vec2 p,vec2 z,vec2 e){ p/=z; p.y+=p.x*.11+.10*sin(p.x*1.7); float j=floor(p.y),t=p.y-j; return mix(br(j,p.x,t,e.x),br(j+1.,p.x,t-1.,e.x),smoothstep(.5-e.y,.5+e.y,t)); }
 `;
 // where a point of the corridor is: c along (path points), v 0..1 across the floor, 1..2 up the wall, 2..3 back over the rim
-const GORGE_AT = BLOCKS + /* glsl */`uniform sampler2D uPath; uniform float uPN;
+const GORGE_AT = BLOCKS + /* glsl */`uniform sampler2D uPath; uniform float uPN; uniform vec2 uHD; /* path points between which the detailed gorge stands in front (hd.js) */
+float hdIn(float c){ return smoothstep(uHD.x,uHD.x+3.,c)*(1.-smoothstep(uHD.y-3.,uHD.y,c)); }
 vec4 row(int r,float c){ c=clamp(c,0.,uPN-1.001); int i=int(c); return mix(texelFetch(uPath,ivec2(i,r),0),texelFetch(uPath,ivec2(i+1,r),0),c-float(i)); }
 float lean(float s,float h,float sd){ return 2.+13.*(1.-exp(-max(0.,h)/75.))+2.2*smoothstep(27.,31.,h+5.*sin(s*.013+sd))+2.8*smoothstep(57.,62.,h+7.*sin(s*.009+sd*2.))+.9*sin(s*.067+h*.05+sd*3.)+.6*sin(s*.151-h*.09); }
 vec3 at(float c,float v,float sd,float bump,out vec4 q){
   vec4 A=row(0,c),B=row(1,c),E=row(2,c),M=row(3,c); float sg=sd*2.-1.; vec2 R=normalize(B.xy); float a=sd<.5?E.x:E.y,top=sd<.5?E.z:E.w,w=B.w,s=A.w; a=mix(9.,a,smoothstep(.0,.25,w)); if(M.x>.02) a=mix(a,min(a,9.),M.x*(1.-smoothstep(.05,.3,w))); float h=0.,o,y; float H=max(top-A.y,2.),gone=1.-smoothstep(.40,.85,w); /* where a canyon begins the walls grow out of the hillside */
   if(v<=1.){ o=a*v; if(w>.05) o=(a+2.4+gone*13.)*v; float n=textureLod(uNoise,(A.xz+R*o*sg)/38.,0.).r-.5; y=A.y+n*1.1*bump*(1.-M.x)*(1.-M.y)+(pow(v,5.)*1.5+pow(v,2.6)*3.4*M.z+n*1.2*M.z*bump)*(1.-M.y)*smoothstep(.1,.5,w)-M.y*.6; if(M.x>.02) y=mix(y,A.y+.35-smoothstep(4.6,9.,o)*(3.2*(1.-smoothstep(.1,.4,w))),M.x); }
   else { float k=min(v-1.,1.); h=H*k; vec2 u=vec2(sideU(s,sd),-(A.y+h))/56.; float r=bump>0.?clamp(blk(u*56.,vec2(27.,19.),vec2(.035,.05))*2.5+blk(u*56.+300.,vec2(10.5,7.),vec2(.08,.11))*.85,-5.5,2.6)*smoothstep(0.,3.,h)*smoothstep(.05,.4,w):0.; o=a+lean(s,h,sd)+1.6-r+gone*13.; y=A.y+h;
-    if(v>2.){ float t=v-2.; o+=t*20.; vec2 p=A.xz+R*o*sg; float g=terrainH(p,2.); y=mix(max(A.y+H,g+.3),g-1.2,t)-gone*6.*t; } }
+    o+=10.*hdIn(c); if(v>2.){ float t=v-2.; o+=t*20.; vec2 p=A.xz+R*o*sg; float g=terrainH(p,2.); y=mix(max(A.y+H,g+.3),g-1.2,t)-gone*6.*t; } }
+  if(v<=1.) y-=5.*hdIn(c);
   if(v>1.) y-=(1.-smoothstep(3.,20.,top-A.y))*24.*smoothstep(1.,1.06,v); // the hill falls away here: no wall to stand up
   if(v<=1.) H=mix((E.z+E.w)*.5-A.y,H,v*v);
   if(v<=1.) y-=gone*3.4*(1.-M.x)*step(.0301,w);
