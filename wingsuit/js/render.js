@@ -10,11 +10,11 @@ export const QUALITY = {
 };
 // Lighting setups. az: 0 = north, 90 = east. Sun and sky colours are derived from the atmosphere model.
 export const MOODS = {
-  morning: { el: 26, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.24, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
-  afternoon: { el: 34, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
-  noon: { el: 47, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
-  golden: { el: 27, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.24, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
-  alpenglow: { el: 9, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.24, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
+  morning: { sk: 1.25, el: 30, sky: 1, src: 34, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.24, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
+  afternoon: { sk: 1.35, el: 47, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
+  noon: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
+  golden: { sk: 1.6, el: 24, sky: 2, src: 12.9, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.24, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
+  alpenglow: { sk: 1.7, el: 11, sky: 3, src: 7.8, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.24, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
 };
 
 // ---- small CPU port of the sky integral, used for sun colour + ambient ----
@@ -64,15 +64,15 @@ export class Renderer {
     U.uAmb.value.set(...amb).multiplyScalar(3.3 / w); const s = U.uSunCol.value, A = U.uAmb.value;
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
     // skylight in photographs is far less blue than single scattering predicts
-    for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .97), .38); }
-    U.uHazeK.value = m.haze; U.uCloudShadow.value = .55; this.sky.material.uniforms.uCirrus.value = m.cirrus;
+    for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .95), .60); }
+    U.uHazeK.value = m.haze; U.uCloudShadow.value = .55; { const u = this.sky.material.uniforms; u.uSkyT.value = W.tex.sky[m.sky]; u.uSkyA.value.set(a > Math.PI ? a - 2 * Math.PI : a, e, m.src * R, 0); let t = [0, 0, 0], n = 0; for (let y = 140; y < 170; y += 5) for (let x = 0; x < 384; x += 16) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) t[c] += Math.min(6, THREE.DataUtils.fromHalfFloat(buf[o + c])); n++; } const l = (t[0] * .2126 + t[1] * .7152 + t[2] * .0722) / n; u.uSkyK.value.setScalar(l * (m.sk || 1.15)); }
     this.cloudMat.uniforms.uCl.value.set(m.cl[0], m.cl[1], 0); this.cloudMat.uniforms.uCloudY.value.set(...m.cy);
     if (!this.shadeRT) { this.shadeRT = this.rt(this.q.shade, this.q.shade); this.shadeMat = this.mat(S.FSV, S.BAKE_SHADE, {}, { depthTest: false }); }
     U.uShade.value = null; this.pass(this.shadeMat, this.shadeRT); U.uShade.value = this.shadeRT.texture;
     if (this.house) this.house.material.uniforms.uNight.value = m.el < 8 ? 1.6 : m.el < 16 ? .5 : 0;
   }
   buildSky() {
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uCirrus: { value: .6 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uClear: { value: 1 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
     this.sky.frustumCulled = false; this.sky.renderOrder = 5; this.scene.add(this.sky);
   }
   buildTerrain() {
@@ -86,7 +86,7 @@ export class Renderer {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); return g;
     };
     const g0 = grid(false), g1 = grid(true), t = W.tex; this.levels = [];
-    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
+    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uKD: { value: t.kd }, uKN: { value: t.kn }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
     this.terrU = shared;
     for (let l = 0; l < 10; l++) {
       const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } });
@@ -146,8 +146,8 @@ export class Renderer {
     this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)), uAO: v(0), uAR: v(new THREE.Vector2()), uSS: v(null) });
     this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.lensMat = fsm(S.LENS_F, { uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
-    this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
-    this.finalMat = fsm(S.FINAL_F, { uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
+    this.adaptMat = fsm(S.ADAPT_F, { uT: v(null), uPrev: v(null), uK: v(1) }); this.adapt = [0, 1].map(() => this.rt(1, 1)); this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
+    this.finalMat = fsm(S.FINAL_F, { uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
   }
   resize(w, h) {
     this.w = w; this.h = h; const pr = Math.min(devicePixelRatio || 1, this.q.px) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, h, false);
@@ -160,15 +160,17 @@ export class Renderer {
   setScale(s) { this.scale = s; this.resize(this.w, this.h); }
   render(time, focus) {
     const r = this.r, U = this.U, cam = this.cam, P = this.post, m = this.mood; r.info.reset(); this.frame++; cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uTime.value = time;
-    this.updateTerrain(); this.renderShadow(focus || cam.position);
+    const snap = this.cut; this.updateTerrain(); this.renderShadow(focus || cam.position);
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, cam);
     this.prevVP.copy(this.frame > 1 && !this.cut ? this.VP : this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.cut = false;
     this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.invVP.copy(this.VP).invert();
-    const D = this.main.depthTexture, on = this.q.cloud ? 1 : 0;
+    const D = this.main.depthTexture, on = 0; // clouds are in the photographed sky
+    { const u = this.finalMat.uniforms.uPil.value; if (P.pilot) { const q = V3().copy(P.pilot).project(cam), z = V3().copy(P.pilot).applyMatrix4(cam.matrixWorldInverse).z; u.set(q.x * .5 + .5, q.y * .5 + .5, -z, 1.5 / Math.max(1, -z) / Math.tan(cam.fov * .00873) * .5 * 1.5); } else u.set(0, 0, -99, 0); }
     if (on) { const c = this.cloudMat.uniforms; c.uDepth.value = D; c.uFrame.value = this.frame % 8; this.pass(this.cloudMat, this.cloud); }
     const aoOn = this.q.shadow || this.tight; if (aoOn) { const a = this.aoMat.uniforms, V = cam.matrixWorldInverse.clone(); V.setPosition(0, 0, 0); this.relVP.multiplyMatrices(cam.projectionMatrix, V).invert(); a.uDepth.value = D; a.uAsp.value = this.w / this.h; a.uTan.value = Math.tan(cam.fov * .00873); a.uPx.value.set(1 / this.rw, 1 / this.rh); this.pass(this.aoMat, this.ao); }
     let c = this.compMat.uniforms; c.uAO.value = aoOn ? 1 : 0; c.uSS.value = this.ao.texture; c.uAR.value.set(this.ao.width, this.ao.height); c.uNF.value.x = cam.near; c.uScene.value = this.main.texture; c.uCloud.value = this.cloud.texture; c.uDepth.value = D; c.uOn.value = on; c.uCR.value.set(this.cloud.width, this.cloud.height); this.pass(this.compMat, this.comp);
     let src = this.comp; c = this.downMat.uniforms; this.mips.forEach((t, i) => { c.uT.value = src.texture; c.uPx.value.set(1 / src.width, 1 / src.height); c.uFirst.value = i ? 0 : 1; this.pass(this.downMat, t); src = t; });
+    { const a = this.adaptMat.uniforms, k = this.frame & 1; a.uT.value = this.mips[Math.min(4, this.mips.length - 1)].texture; a.uPrev.value = this.adapt[1 - k].texture; const n = performance.now(), d = Math.min(.2, (n - (this.tA || 0)) / 1000); this.tA = n; a.uK.value = snap || this.frame < 4 ? 1 : 1 - Math.exp(-d * 4); this.pass(this.adaptMat, this.adapt[k]); this.finalMat.uniforms.uAdapt.value = this.adapt[k].texture; this.finalMat.uniforms.uLoc.value = this.mips[3].texture; }
     c = this.upMat.uniforms; for (let i = this.mips.length - 1; i > 0; i--) { c.uT.value = this.mips[i].texture; c.uPx.value.set(1 / this.mips[i].width, 1 / this.mips[i].height); this.pass(this.upMat, this.mips[i - 1]); }
     // sun on screen -> god rays + flare
     const s = U.uSun.value, q = V3().copy(cam.position).addScaledVector(s, 5e4).project(cam), f = V3(); cam.getWorldDirection(f); const facing = f.dot(s); this.sp.set(q.x * .5 + .5, q.y * .5 + .5);
