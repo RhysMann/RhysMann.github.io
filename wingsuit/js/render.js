@@ -134,8 +134,8 @@ export class Renderer {
     this.blank = new THREE.DataTexture(new Float32Array([1]), 1, 1, THREE.RedFormat, THREE.FloatType); this.blank.needsUpdate = true;
   }
   renderShadow(focus) {
-    if (!this.q.shadow) { this.U.uSMOn.value = 0; return; }
-    const c = this.smCam, s = this.U.uSun.value, texel = 300 / 2048; c.up.set(0, 1, 0); c.position.copy(focus).addScaledVector(s, 700); c.lookAt(focus); c.updateMatrixWorld();
+    if (!this.q.shadow && !this.tight) { this.U.uSMOn.value = 0; return; }
+    const c = this.smCam, s = this.U.uSun.value, S0 = this.tight ? 11 : 150, texel = S0 * 2 / 2048; if (c.right !== S0) { c.left = c.bottom = -S0; c.right = c.top = S0; c.updateProjectionMatrix(); } c.up.set(0, 1, 0); c.position.copy(focus).addScaledVector(s, 700); c.lookAt(focus); c.updateMatrixWorld();
     const L = focus.clone().applyQuaternion(c.quaternion.clone().invert()), dx = L.x - Math.round(L.x / texel) * texel, dy = L.y - Math.round(L.y / texel) * texel; c.position.add(V3(-dx, -dy, 0).applyQuaternion(c.quaternion)); c.updateMatrixWorld();
     this.U.uSMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.U.uSM.value = this.blank; this.r.setRenderTarget(this.smRT); this.r.clear(); this.r.render(this.smScene, c); this.U.uSM.value = this.smRT.depthTexture; this.U.uSMOn.value = 1;
   }
@@ -146,7 +146,7 @@ export class Renderer {
     this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
     this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
-    this.finalMat = fsm(S.FINAL_F, { uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
+    this.finalMat = fsm(S.FINAL_F, { uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
   }
   resize(w, h) {
     this.w = w; this.h = h; const pr = Math.min(devicePixelRatio || 1, this.q.px) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, h, false);
@@ -172,7 +172,7 @@ export class Renderer {
     const s = U.uSun.value, q = V3().copy(cam.position).addScaledVector(s, 5e4).project(cam), f = V3(); cam.getWorldDirection(f); const facing = f.dot(s); this.sp.set(q.x * .5 + .5, q.y * .5 + .5);
     const edge = Math.max(Math.abs(q.x), Math.abs(q.y)); let vis = facing > .1 ? Math.max(0, 1 - Math.max(0, edge - .7) / .9) : 0;
     if (vis > 0) { const t = this.sunHit(s); this.sunV = (this.sunV ?? t) + (t - (this.sunV ?? t)) * .2; c = this.raysMat.uniforms; c.uDepth.value = D; c.uCloud.value = this.cloud.texture; c.uOn.value = on; this.pass(this.raysMat, this.rays); }
-    c = this.finalMat.uniforms; c.uScene.value = this.comp.texture; c.uBloom.value = this.mips[0].texture; c.uRays.value = this.rays.texture; c.uDepth.value = D; c.uExp.value = m.exp * P.exp; c.uMB.value = P.mb; c.uTime.value = time % 10; c.uFlash.value = P.flash; c.uHurt.value = P.hurt; c.uSat.value = m.sat * (1 - P.desat); c.uCon.value = m.con; c.uCA.value = P.ca; c.uAsp.value = this.w / this.h; c.uSunVis.value = vis * (this.sunV ?? 1); c.uTintS.value.set(...m.ts); c.uTintH.value.set(...m.th);
+    c = this.finalMat.uniforms; c.uScene.value = this.comp.texture; c.uBloom.value = this.mips[0].texture; c.uRays.value = this.rays.texture; c.uDepth.value = D; c.uExp.value = m.exp * P.exp; c.uMB.value = P.mb; c.uTime.value = time % 10; c.uFlash.value = P.flash; c.uDof.value = P.dof || 0; c.uFoc.value = P.foc || 3; c.uFear.value = P.fear || 0; c.uHurt.value = P.hurt; c.uSat.value = m.sat * (1 - P.desat); c.uCon.value = m.con; c.uCA.value = P.ca; c.uAsp.value = this.w / this.h; c.uSunVis.value = vis * (this.sunV ?? 1); c.uTintS.value.set(...m.ts); c.uTintH.value.set(...m.th);
     this.pass(this.finalMat, null);
   }
   sunHit(s) { const c = this.cam.position; for (let t = 20; t < 9000; t *= 1.25) if (height(c.x + s.x * t, c.z + s.z * t) > c.y + s.y * t) return 0; return 1; }

@@ -60,6 +60,7 @@ export class Flyer {
     }
     R.scene.add(this.obj); this.suit(0);
   }
-  suit(i) { const c = SUITS[i].c;['uC1', 'uC2', 'uC3'].forEach((k, j) => this.u[k].value.set(...c[j])); this.color = c[0]; }
+  suit(i) { this.set(SUITS[i].c); }
+  set(c) {['uC1', 'uC2', 'uC3'].forEach((k, j) => this.u[k].value.set(...c[j])); this.color = c[0]; }
   sync() { if (this.sh) { this.sh.position.copy(this.obj.position); this.sh.quaternion.copy(this.obj.quaternion); this.shB.quaternion.copy(this.body.quaternion); this.shB.visible = this.body.visible && this.obj.visible; this.shC.visible = this.canopy.visible && this.obj.visible; this.shC.scale.copy(this.canopy.scale); } }
 }
