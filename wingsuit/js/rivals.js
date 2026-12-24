@@ -6,7 +6,7 @@ import { Flyer } from './flyer.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V3 = (...a) => new THREE.Vector3(...a);
 export const PLACES = ['', '1st', '2nd', '3rd'];
-export const RIVALS = [{ name: 'Reto', css: '#ff9a1f', c: [[.60, .22, .012], [.03, .03, .035], [.60, .42, .05]], lane: 1, delay: .13, k: 1 }, { name: 'Mila', css: '#4db4ff', c: [[.02, .14, .42], [.50, .60, .64], [.02, .02, .03]], lane: -1, delay: .27, k: .955 }];
+export const RIVALS = [{ name: 'Reto', css: '#ff9a1f', c: [[.30, .095, .006], [.014, .014, .016], [.20, .14, .02]], lane: 1, delay: .13, k: 1 }, { name: 'Mila', css: '#4db4ff', c: [[.008, .055, .175], [.15, .17, .18], [.008, .008, .011]], lane: -1, delay: .27, k: .955 }];
 export class Rivals {
   constructor(R) { this.all = RIVALS.map(d => { const f = new Flyer(R); f.set(d.c); f.obj.visible = false; return { d, f, s: 0, v: 118, x: 0, bank: 0, seed: d.lane * 2.1, done: false }; }); this.on = false; }
   set(course) { this.C = course; this.pace = course.def.rival; this.t = 0; this.adv = 0; for (const r of this.all) { r.s = course.pts[course.i0][3] + (r.d.k === 1 ? 5 : -7); r.v = 118; r.x = r.d.lane * 4.2; r.y = 0; r.bank = 0; r.done = false; r.f.obj.visible = false; r.f.canopy.visible = false; r.ahead = null; } }

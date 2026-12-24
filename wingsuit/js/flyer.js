@@ -3,12 +3,12 @@ import * as S from './shaders.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export const SUITS = [
-  { name: 'Matterhorn', need: 0, c: [[.235, .009, .011], [.40, .40, .39], [.018, .018, .020]] },
-  { name: 'Glacier', need: 1, c: [[.016, .085, .22], [.42, .55, .60], [.55, .55, .55]] },
-  { name: 'Edelweiss', need: 3, c: [[.52, .52, .50], [.035, .13, .06], [.50, .28, .02]] },
-  { name: 'Föhn', need: 5, c: [[.52, .13, .012], [.022, .022, .028], [.55, .38, .04]] },
-  { name: 'Aletsch', need: 8, c: [[.012, .14, .16], [.55, .15, .11], [.012, .022, .045]] },
-  { name: 'Gold Vreneli', need: 12, c: [[.42, .24, .045], [.022, .020, .018], [.56, .43, .16]] },
+  { name: 'Matterhorn', need: 0, c: [[.120, .0035, .005], [.015, .0155, .018], [.006, .006, .007]] },
+  { name: 'Glacier', need: 1, c: [[.0072, .0383, .0990], [.1260, .1650, .1800], [.1650, .1650, .1650]] },
+  { name: 'Edelweiss', need: 3, c: [[.1560, .1560, .1500], [.0158, .0585, .0270], [.2250, .1260, .0090]] },
+  { name: 'Föhn', need: 5, c: [[.2340, .0585, .0054], [.0099, .0099, .0126], [.2475, .1710, .0180]] },
+  { name: 'Aletsch', need: 8, c: [[.0054, .0630, .0720], [.2475, .0675, .0495], [.0054, .0099, .0203]] },
+  { name: 'Gold Vreneli', need: 12, c: [[.1890, .1080, .0203], [.0099, .0090, .0081], [.2520, .1935, .0720]] },
 ];
 
 // Capsules (x1,z1,x2,z2,r1,r2) unioned into a height-field body: torso, arms, legs
@@ -51,7 +51,7 @@ function canopyGeometry() {
 export class Flyer {
   constructor(R, ghost = false) {
     const v = x => ({ value: x }), col = () => v(new THREE.Vector3()); this.ghost = ghost;
-    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.08), uFlut: v(1), uSpread: v(0) };
+    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.02), uFlut: v(1), uSpread: v(0) };
     const g = suitGeometry(), o = ghost ? { transparent: true, depthWrite: false, blending: THREE.NormalBlending } : { side: THREE.DoubleSide };
     this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ'; this.body = new THREE.Mesh(g, R.mat(S.MESH_V, S.SUIT_F, this.u, { defines: { SUIT: 1 }, ...o })); this.body.scale.setScalar(1.08); this.body.frustumCulled = false; this.obj.add(this.body); if (ghost) this.body.renderOrder = 20;
     if (!ghost) {
