@@ -236,6 +236,9 @@ void main(){ vec3 q=position,n=normal; mat4 M=modelMatrix; vId=0.;
   gl_Position=uSMat*w;
 #else
   gl_Position=projectionMatrix*viewMatrix*w;
+#ifdef FLY
+  gl_Position.z=max(gl_Position.z,(-1.+1e-4*gl_Position.w)*gl_Position.w); // the boots come closer than the near plane
+#endif
 #endif
 }`;
 const BRDF = /* glsl */`
@@ -448,7 +451,7 @@ void main(){ vec3 m=texture2D(uT,vUv).rgb; vec3 cn=texture2D(uT,vUv+vec2(0.,uPx.
   if(rg>max(.045,hi*.12)){ vec2 d=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se)); float rd=max((nw+ne+sw+se)*.03125,.0078); d=clamp(d/(min(abs(d.x),abs(d.y))+rd),-8.,8.)*uPx; vec3 a=.5*(texture2D(uT,vUv+d*(1./3.-.5)).rgb+texture2D(uT,vUv+d*(2./3.-.5)).rgb),b=a*.5+.25*(texture2D(uT,vUv-d*.5).rgb+texture2D(uT,vUv+d*.5).rgb); float lb=L(b); c=lb<lo||lb>hi?a:b; }
   else c=m+clamp((m*4.-cn-cs-ce-cw)*.09,-.03,.03);
   float g=L(c); vec2 p=floor(gl_FragCoord.xy/1.35); float k=hs(p+floor(uTime*24.)*17.)+hs(p*1.7+floor(uTime*24.)*31.+5.)-1.; c+=k*.007*(.25+smoothstep(0.,.35,g)*smoothstep(1.,.5,g)); gl_FragColor=vec4(c,1.); }`;
-export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc; uniform vec2 uFilm; /* x: how much of the reference film's look (detailed gorge), y: its exposure */
+export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc; uniform vec2 uFilm; uniform float uNightG; /* x: how much of the reference film's look (detailed gorge), y: its exposure */
 bool pil(vec2 u,float z){ float d=90000./(90000.-z*89999.); return abs(d-uPil.z)<2.6&&length((u-uPil.xy)*vec2(uAsp,1.))<uPil.w; }
  uniform vec3 uSunCol,uTintS,uTintH;
 vec3 film(vec3 v){ v=mat3(.842479062,.0423282423,.0423756549,.0784336,.878468636,.0784336,.0792237451,.0791661275,.879142974)*v; v=clamp((log2(max(v,1e-10))+12.47393)/16.5,0.,1.); vec3 a=v*v,b=a*a; v=15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
@@ -463,6 +466,8 @@ void main(){ vec2 q=vUv-.5; float r2=dot(q,q); float z=textureLod(uDepth,vUv,0.)
   c+=uSunCol*texture2D(uRays,vUv).r*.09*uSunVis;
   if(uSunVis>.01){ vec2 s=.5-uSP; vec3 fl=vec3(0.); fl+=vec3(.5,.7,1.)*ghost(uSP+s*1.45,.05,.02)*.035; fl+=vec3(1.,.6,.3)*ghost(uSP+s*1.75,.09,.04)*.022; fl+=vec3(.4,1.,.7)*ghost(uSP+s*.6,.028,.01)*.03; fl+=vec3(1.,.4,.6)*ghost(uSP+s*2.25,.15,.03)*.014; vec2 sq=(vUv-uSP)*vec2(uAsp,1.); fl+=vec3(1.,.8,.55)*exp(-abs(sq.y)*170.)*exp(-abs(sq.x)*3.2)*.05; c+=fl*uSunCol*uSunVis*.30; }
   { float ga=texture2D(uAdapt,vec2(.5)).r,g0=exp2(ga); float e=clamp(pow(.60/max(g0*uExp,1e-3),.84),.6,7.); float lo=0.; for(int i=0;i<5;i++) lo+=dot(texture2D(uLoc,vUv+vec2(i==1?.03:i==2?-.03:0.,i==3?.05:i==4?-.05:0.)).rgb,vec3(.2126,.7152,.0722))*.2; e*=clamp(pow(max(lo,1e-4)/g0,-.11),.93,1.35); c*=mix(e*uExp,uFilm.y*clamp(e*uExp/max(uFilm.y,1e-6),.8,1.35),uFilm.x); }
+  /* moonlight: the day picture stopped far down and turned blue, warm lights left alone, stars in the open sky */
+  if(uNightG>0.){ float l=dot(c,vec3(.25,.6,.15)),hot=smoothstep(.25,1.2,(c.r-c.b)-l*.45); vec3 n=mix(vec3(l),c,me?.62:.30)*vec3(.135,.22,.43)*(me?2.1:1.); n*=mix(1.,.42,step(.9999999,z)); if(z>=.9999999){ vec3 d=normalize(a.xyz/a.w-uCamP); vec2 sp=vec2(atan(d.x,-d.z)*150.,asin(d.y)*150.),ce=floor(sp),fr=fract(sp)-.5; float h=fract(sin(dot(ce,vec2(12.98,78.23)))*43758.5); n+=vec3(.8,.9,1.)*smoothstep(.16,.0,length(fr))*step(.965,h)*(.25+2.*fract(h*97.))*smoothstep(.02,.25,d.y); } c=mix(n,c,hot); }
   c*=1.-r2*.30; c=film(c); c=mix(c,c*c*(3.-2.*c),.24*(1.-uFilm.x));
   if(uFilm.x<.99){ vec3 c0=c; float gn=max(c.g-max(c.r*.97,c.b),0.); c.g-=gn*.42; c.r+=gn*.16; c*=1.-.55*smoothstep(0.,.22,gn); float yl=max(min(c.r,c.g)-c.b*1.9,0.); c.b+=yl*.16; c*=1.-.30*smoothstep(.02,.30,yl); c=mix(c,c0,uFilm.x); } /* film greens: olive and deep, never lime */ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,vec3(g),uCon*(1.-.6*uFilm.x)); c=max(mix(vec3(g),c,1.+.24*uFilm.x),0.); c+=uTintS*(1.-g)*(1.-g)*.012+uTintH*g*.02;
   c=mix(c,vec3(g)*vec3(.94,.98,1.05),uFear*.16); c*=1.-uFear*smoothstep(.10,.50,dot(q*vec2(1.,.9),q*vec2(1.,.9)))*.62; c=mix(c,vec3(1.),uFlash); c=mix(c,vec3(g*.9,g*.12,g*.1),uHurt*(.35+r2*1.6));

@@ -27,10 +27,10 @@ export class Flyer {
     const v = x => ({ value: x }), col = () => v(new THREE.Vector3()); this.ghost = ghost;
     this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.02), uFlut: v(1), uSpread: v(0) };
     const g = lite ? LITE : GEO, o = ghost ? { transparent: true, depthWrite: false, blending: THREE.NormalBlending } : { side: THREE.DoubleSide };
-    this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ'; this.body = new THREE.Mesh(g, R.mat(S.MESH_V, S.SUIT_F, this.u, { defines: { SUIT: 1, FLY: 1 }, ...o })); this.body.scale.setScalar(1.02); this.body.frustumCulled = false; this.obj.add(this.body); if (ghost) this.body.renderOrder = 20;
+    this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ'; this.body = new THREE.Mesh(g, R.mat(S.MESH_V, S.SUIT_F, this.u, { defines: { SUIT: 1, FLY: 1 }, ...o })); this.body.scale.setScalar(1.17); this.body.frustumCulled = false; this.obj.add(this.body); if (ghost) this.body.renderOrder = 20;
     if (!ghost) {
       this.canopy = new THREE.Mesh(canopyGeometry(), R.mat(S.MESH_V, S.SUIT_F, this.u, { side: THREE.DoubleSide })); this.canopy.visible = false; this.canopy.frustumCulled = false; this.obj.add(this.canopy);
-      this.sh = new THREE.Group(); this.sh.rotation.order = 'YXZ'; const dm = d => R.mat(S.MESH_V, S.DEPTH_F, this.u, { defines: d, side: THREE.DoubleSide }); this.shB = new THREE.Mesh(LITE, dm({ SUIT: 1, FLY: 1, DEPTH: 1 })); this.shB.scale.setScalar(1.02); this.shC = new THREE.Mesh(this.canopy.geometry, dm({ DEPTH: 1 })); this.shB.frustumCulled = this.shC.frustumCulled = false; this.sh.add(this.shB, this.shC); R.smScene.add(this.sh);
+      this.sh = new THREE.Group(); this.sh.rotation.order = 'YXZ'; const dm = d => R.mat(S.MESH_V, S.DEPTH_F, this.u, { defines: d, side: THREE.DoubleSide }); this.shB = new THREE.Mesh(LITE, dm({ SUIT: 1, FLY: 1, DEPTH: 1 })); this.shB.scale.setScalar(1.17); this.shC = new THREE.Mesh(this.canopy.geometry, dm({ DEPTH: 1 })); this.shB.frustumCulled = this.shC.frustumCulled = false; this.sh.add(this.shB, this.shC); R.smScene.add(this.sh);
     }
     R.scene.add(this.obj); this.suit(0);
   }

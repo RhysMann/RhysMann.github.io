@@ -8,7 +8,7 @@ import { Audio } from './audio.js';
 import { Intro } from './intro.js';
 import { Rivals, RIVALS, PLACES } from './rivals.js';
 import { Gorge } from './gorge.js';
-import { HD } from './hd.js';
+import { HD, TIMES } from './hd.js';
 import { Props } from './props.js';
 import { Strew } from './strew.js';
 import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js';
@@ -57,7 +57,7 @@ class FX {
 
 // ------------------------------------------------------------------ flow
 function load(id, daily) {
-  dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(daily ? daily.mood : qs.get('mood') || def.mood);
+  dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint();
   course = buildCourse(def, daily ? 17 : 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); R.terrU.uSnowLine.value = R.moodName === 'noon' ? 2850 : 2950;
 }
 function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
@@ -75,7 +75,7 @@ function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hin
 function drop() {
   const P = course.pts, i = P.findIndex(p => p[3] > hd.s0 - 230), a = P[i], b = P[i + 4]; sim.x = a[0]; sim.y = a[1]; sim.z = a[2]; sim.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); sim.gam = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])); sim.bank = 0; sim.idx = i; sim.d = 99; sim.stray = false; sim.lost = 0;
   sim.gate = course.gates.findIndex(g => { let k = 0, m = 1e18; for (let j = 0; j < P.length; j += 2) { const q = (P[j][0] - g.p[0]) ** 2 + (P[j][2] - g.p[2]) ** 2; if (q < m) { m = q; k = j; } } return k > i + 4; });
-  for (const r of riv.all) { r.s = a[3] + (r.d.k === 1 ? 9 : -9); r.v = sim.v; r.ahead = null; } riv.t = 0; for (const k in pv) pv[k] = sim[k]; acc = 0; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 4, 1.1, Math.cos(sim.yaw) * 4)); me.obj.rotation.set(0, 0, 0); fx.trails.forEach(t => { t.pts = []; }); R.cut = true; R.post.flash = calm ? .3 : .8;
+  for (const r of riv.all) { r.s = a[3] + (r.d.k === 1 ? 9 : -9); r.v = sim.v; r.ahead = null; } riv.t = 0; for (const k in pv) pv[k] = sim[k]; acc = 0; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5, .76, Math.cos(sim.yaw) * 2.5)); me.obj.rotation.set(0, 0, 0); fx.trails.forEach(t => { t.pts = []; }); R.cut = true; R.post.flash = calm ? .3 : .8;
 }
 let line = -1; const LINES = [[2.6, 'Breathe.'], [7, "Don't look down."], [12, 'You can still walk away.'], [18, 'Nobody walks away.'], [24, '']];
 function ready(dt) {
@@ -109,6 +109,7 @@ function sizeNote() { $('snote').textContent = `Running on ${quality}: drawing $
 function pause() { if (mode !== 'play') return; mode = 'pause'; $('ptitle').textContent = 'Paused'; $('resume').textContent = 'Resume'; sizeNote(); show('pause'); }
 function unpause() { if ($('ptitle').textContent === 'Settings') { mode = 'menu'; show('menu'); } else { mode = 'play'; show('hud'); } }
 function drawMenu() {
+  if (hd) { $('times').hidden = false; $('times').innerHTML = Object.entries(TIMES).map(([k, t]) => `<button class="alt" role="radio" data-t="${k}" aria-checked="${k === hd.now}">${t.name}</button>`).join(''); }
   $('courses').innerHTML = COURSES.map(c => `<button class="course" role="radio" data-id="${c.id}" aria-checked="${c.id === sel}"><div><b>${c.name}</b><em>${c.sub}</em></div><div class="meta"><span>${save.best[c.id] ? fmt(save.best[c.id]) : c.grade}</span><span class="md">${[0, 1, 2].map(i => `<i class="${i < (save.medals[c.id] || 0) ? 'on' : ''}"></i>`).join('')}</span></div></button>`).join('');
   const n = stars(), css = c => `rgb(${c.map(v => Math.round(255 * Math.pow(v, 1 / 2.2))).join()})`; $('suits').innerHTML = SUITS.map((s, i) => `<button class="suit" role="radio" data-i="${i}" aria-checked="${i === save.suit}" aria-disabled="${s.need > n}" title="${s.name}${s.need > n ? `: unlocks at ${s.need} medals` : ''}" aria-label="${s.name} suit${s.need > n ? `, unlocks at ${s.need} medals` : ''}" style="--a:${css(s.c[0])};--b:${css(s.c[1])};--c:${css(s.c[2])}"><i></i></button>`).join('');
   const d = save.daily[today()]; $('daily').textContent = d ? `Daily jump ${fmt(d)}` : 'Daily jump';
@@ -117,6 +118,7 @@ function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t 
 
 // ------------------------------------------------------------------ input
 function bind() {
+  $('times').onclick = async e => { const b = e.target.closest('[data-t]'); if (!b || b.dataset.t === hd.now || hd.busy) return; hd.busy = true; snd.init(); snd.click(); b.textContent = 'Loading'; try { await hd.time(b.dataset.t); save.tod = hd.now; persist(); } catch { /* keeps the hour it had */ } hd.busy = false; if (mode === 'menu') { R.post.flash = calm ? 0 : .5; menu(); } };
   $('courses').onclick = e => { const b = e.target.closest('[data-id]'); if (!b || b.dataset.id === sel) return; sel = b.dataset.id; snd.init(); snd.click(); R.post.flash = calm ? 0 : .5; menu(); $('courses').querySelector('[aria-checked=true]').focus({ preventScroll: true }); };
   $('suits').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (SUITS[i].need > stars()) { b.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 160); return; } snd.init(); snd.click(); setSuit(i); drawMenu(); };
   $('fly').onclick = () => start(sel); $('daily').onclick = () => { const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { sel = COURSES[(COURSES.findIndex(c => c.id === course.def.id) + 1) % 4].id; start(sel); };
@@ -169,8 +171,8 @@ function goggles(dt) {
   const l = calm ? 0 : sh * 5; $('gog').firstElementChild.style.transform = `translate(${(-s.bank * 5 + Math.sin(t * .9) * l).toFixed(1)}px,${(Math.sin(t * 1.1) * l).toFixed(1)}px) scale(1.012)`;
 }
 function chase(dt) {
-  const s = sim, o = me.obj, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), sp = clamp((s.v - 35) / 60, 0, 1.3), narrow = R.cam.aspect < 1 ? 1.25 : 1; let dist = (3.35 + sp * .75 - s.boosting * .25) * narrow;
-  const want = V3().copy(o.position).addScaledVector(f, -dist).add(V3(0, 1.06 + .25 * (narrow - 1) * 4, 0)); const side = V3(Math.cos(s.yaw), 0, Math.sin(s.yaw)); want.addScaledVector(side, -Math.sin(s.bank) * .7);
+  const s = sim, o = me.obj, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), sp = clamp((s.v - 35) / 60, 0, 1.3), narrow = R.cam.aspect < 1 ? 1.15 : 1; let dist = (2.35 + sp * .14 - s.boosting * .10) * narrow;
+  const want = V3().copy(o.position).addScaledVector(f, -dist).add(V3(0, .74 + .2 * (narrow - 1) * 4, 0)); const side = V3(Math.cos(s.yaw), 0, Math.sin(s.yaw)); want.addScaledVector(side, -Math.sin(s.bank) * .7);
   const k = 1 - Math.exp(-dt * 13), vel = V3().copy(f).multiplyScalar(s.v * dt * slow * PACE); camP.add(vel).lerp(want, k); const g = height(camP.x, camP.z) + 1.3; if (camP.y < g) camP.y = g;
   const tgt = V3().copy(o.position).addScaledVector(f, 16).add(V3(0, .9, 0)).addScaledVector(side, Math.sin(s.bank) * 1.8); const m = new THREE.Matrix4().lookAt(camP, tgt, V3(0, 1, 0)); q1.setFromRotationMatrix(m); q1.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), -s.bank * .36)); camQ.slerp(q1, R.cut ? 1 : 1 - Math.exp(-dt * 12));
   const F = narrow > 1 ? Math.min(112, 84 + sp * 20 + s.boosting * 12) : 72 + sp * 9 + s.boosting * 12; fov += (F - fov) * (1 - Math.exp(-dt * 5)); const sh = calm ? 0 : shake * .5 + clamp((s.v - 60) / 50, 0, 1) * .08 + s.prox * .045 + s.boosting * .05, t = time * 43; R.cam.position.copy(camP).add(V3(Math.sin(t) * sh * .13, Math.sin(t * 1.37 + 1) * sh * .13, Math.sin(t * .83 + 2) * sh * .13)); R.cam.quaternion.copy(camQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.1) * sh * .012, Math.sin(t * .9 + 4) * sh * .012, Math.sin(t * 1.3 + 2) * sh * .02))); setFov(fov);
@@ -250,8 +252,8 @@ function guess() { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(
   try {
     const scans = Intro.load(), things = Props.load(); scans.catch(() => {}); things.catch(() => {}); await loadWorld(p => { $('loadbar').style.width = p * 82 + '%'; if (p > .6) $('loadtxt').textContent = 'Carving the canyons'; }, () => carve(COURSES)); await new Promise(r => setTimeout(r, 30));
     let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); R.resize(innerWidth, innerHeight); $('loadbar').style.width = '92%'; await new Promise(r => setTimeout(r, 30));
-    await loadFlyer(R.quality === 'low'); me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Loading the scanned gorge'; hd = await new HD(R, gorge).load(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); $('loadbar').style.width = '100%';
-    if (qs.has('test')) window.__t = { me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 3.95 * Math.cos(sim.gam), 1.08 - Math.sin(sim.gam) * 3.95, Math.cos(sim.yaw) * 3.95 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
+    await loadFlyer(R.quality === 'low'); me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Loading the scanned gorge'; hd = await new HD(R, gorge).load(); await hd.time(qs.get('t') || save.tod || 'sunset'); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); $('loadbar').style.width = '100%';
+    if (qs.has('test')) window.__t = { me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
     document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900);
   } catch (e) { console.error(e); $('loadtxt').textContent = 'The mountain would not load: ' + e.message + '. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.'; $('loadbar').parentNode.hidden = true; }

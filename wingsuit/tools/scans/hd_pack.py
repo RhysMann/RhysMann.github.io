@@ -7,6 +7,7 @@ import scipy.sparse as sp
 out=sys.argv[1]; AP=pieces(*RANGE); KS=['coastal_cliff_02','namaqualand_cliff_02']; meta=dict(models=[],pieces=[])
 def octa(n):
     n=n/np.abs(n).sum(1,keepdims=True); x,y=n[:,0].copy(),n[:,1].copy(); m=n[:,2]<0; a=(1-np.abs(y))*np.where(x>=0,1,-1); b=(1-np.abs(x))*np.where(y>=0,1,-1); return np.clip(np.c_[np.where(m,a,x),np.where(m,b,y)]*127,-127,127).round().astype('i1')
+math_sin=lambda d:float(np.sin(np.radians(d)))
 gz=lambda n,b:open(f'{out}/{n}','wb').write(gzip.compress(b,9))
 info={}
 for mi,k in enumerate(KS):
@@ -38,6 +39,30 @@ for f in sorted(by,key=lambda f:int(os.path.basename(f)[:-4])):
         X,_,_,_=place(p,3); m=model(p['k'],3); fa,c,_w=FC[p['k']]; m1=-1 if p['m'] else 1; ss=p['s']+(m['P'][:,0]-c)*p['sc']*m1; hh=p['h']+m['P'][:,1]*p['sc']; oo=lean(0,np.float64(p['h']+4))+p['o']-(m['P'][:,2]-fa)*p['sc']; a=np.round(ss-sm[0]).astype(int); b=(hh//4).astype(int); k=(a>=0)&(a<len(sm))&(b>=0)&(b<30); np.minimum.at(CL,(a[k],p['sd'],b[k]),oo[k])
 T=4096; H=-(-base//T); L=np.zeros((H*T,4),'u1'); L[:base]=np.concatenate(light); gz('light.bin',L.tobytes())
 sp1=np.arange(7940,8861.); q=C(sp1); gz('path.bin',np.concatenate([np.c_[q[:,0],q[:,1],q[:,2],q[:,5]],np.c_[q[:,3],q[:,4],q[:,6],sp1*0]]).astype('<f4').tobytes())
+# other times of day: open sky, and for each sun its bounced light and where it shines; mixed with the hour's colours when the game loads
+if glob.glob('bk3/*.npz'):
+    O={k:np.zeros((H*T,)+((2,) if k!='sky' else ()),'u1') for k in('sky','set','rise')}; pos={(f,i):None for f in by for i in by[f]}; b0=0; miss=0; WA=np.zeros((5,56,900)); 
+    for f in sorted(by,key=lambda f:int(os.path.basename(f)[:-4])):
+        f3=f.replace('bk/','bk3/'); z=np.load(f3) if os.path.exists(f3) else None
+        for i in by[f]:
+            q=info[AP[i]['k']]; n=q['n']; G=q['G']; o=Z[i][1]
+            if z is None: miss+=1; O['sky'][b0:b0+n]=130; O['set'][b0:b0+n]=[60,0]; O['rise'][b0:b0+n]=[60,0]; b0+=n; continue
+            def soft(a,lit):
+                w=lit.astype(float)
+                for _ in range(2): a=np.where(lit,(a*2+G@(a*w))/(2+G@w),a)
+                return a
+            sk=np.clip(z['sky'][o:o+n],0,None); lit=sk>.0015; O['sky'][b0:b0+n]=np.round(np.sqrt(np.clip(soft(sk,lit),0,1))*255)
+            for k in('set','rise'):
+                bo=soft(np.clip(z[k+'_b'][o:o+n],0,None),lit); l=z[k+'_n'][o:o+n]; vis=np.clip(z[k+'_s'][o:o+n]/np.maximum(l,.12),0,1); wv=np.clip(l,0,.3)*lit+1e-4
+                for _ in range(2): vis=(vis*wv*3+G@(vis*wv))/(wv*3+G@wv)
+                O[k][b0:b0+n]=np.c_[np.sqrt(np.clip(bo/.5,0,1))*255,vis*255].round()
+            b0+=n
+    for k in O: gz(k+'.bin',O[k].tobytes())
+    from scipy.ndimage import gaussian_filter
+    for f in glob.glob('bk3/w*.npz'):
+        z=np.load(f); i=int(os.path.basename(f)[1:-4])-7946
+        for c,(k,m) in enumerate((('sky',1),('set_b',1),('set_s',math_sin(17)),('rise_b',1),('rise_s',math_sin(24)))): a=(z[k]/m).reshape(-1,56); e=min(len(a),900-i); WA[c][:,i:i+e]=a[:e].T
+    WA=np.stack([gaussian_filter(a,1.) for a in WA]); WA=np.clip(WA,0,1); WA[[1,3]]=np.clip(WA[[1,3]]*2,0,1); WA[[0,1,3]]=np.sqrt(WA[[0,1,3]]); gz('water3.bin',np.moveaxis(WA*255,0,-1).round().astype('u1').tobytes()); print('times: pieces without light',miss)
 from scipy.ndimage import minimum_filter1d; CL=minimum_filter1d(CL,3,axis=0); gz('room.bin',np.clip(CL,-20,100).astype('<f4').tobytes())
 ws=np.arange(7946,8846.); WL=np.zeros((56,len(ws),4),'f4'); got=np.zeros(len(ws),bool)
 for f in glob.glob('bk/w*.npz'):

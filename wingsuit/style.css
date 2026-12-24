@@ -82,3 +82,5 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #place{margin-left:-52px}#multi{margin-left:14px}#hint{transition:opacity .12s;text-shadow:0 1px 3px rgba(0,0,0,.6),0 1px 12px rgba(0,10,30,.6)}
 #hint.hold{font-size:clamp(28px,4vw,52px);font-weight:850;color:#ffd23e}
 @media(max-aspect-ratio:1/1){#place{top:calc(92px + var(--safe-t))}#multi{top:calc(84px + var(--safe-t))}}
+
+.times{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.times[hidden]{display:none}.times [aria-checked=true]{background:#fff;color:#0b1420}
