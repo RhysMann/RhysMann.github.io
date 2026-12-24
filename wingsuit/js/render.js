@@ -11,7 +11,7 @@ export const QUALITY = {
 // Lighting setups. az: 0 = north, 90 = east. Sun and sky colours are derived from the atmosphere model.
 export const MOODS = {
   morning: { sk: 1.25, el: 30, sky: 1, src: 34, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.24, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
-  afternoon: { sk: 1.25, sk: 1.35, el: 47, sky: 1, src: 34, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
+  afternoon: { sk: 1.35, el: 47, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
   noon: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
   golden: { sk: 1.6, el: 24, sky: 2, src: 12.9, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.24, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
   alpenglow: { sk: 1.7, el: 11, sky: 3, src: 7.8, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.24, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
@@ -64,7 +64,7 @@ export class Renderer {
     U.uAmb.value.set(...amb).multiplyScalar(3.3 / w); const s = U.uSunCol.value, A = U.uAmb.value;
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
     // skylight in photographs is far less blue than single scattering predicts
-    for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .97), .38); }
+    for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .95), .60); }
     U.uHazeK.value = m.haze; U.uCloudShadow.value = .55; { const u = this.sky.material.uniforms; u.uSkyT.value = W.tex.sky[m.sky]; u.uSkyA.value.set(a > Math.PI ? a - 2 * Math.PI : a, e, m.src * R, 0); let t = [0, 0, 0], n = 0; for (let y = 140; y < 170; y += 5) for (let x = 0; x < 384; x += 16) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) t[c] += Math.min(6, THREE.DataUtils.fromHalfFloat(buf[o + c])); n++; } const l = (t[0] * .2126 + t[1] * .7152 + t[2] * .0722) / n; u.uSkyK.value.setScalar(l * (m.sk || 1.15)); }
     this.cloudMat.uniforms.uCl.value.set(m.cl[0], m.cl[1], 0); this.cloudMat.uniforms.uCloudY.value.set(...m.cy);
     if (!this.shadeRT) { this.shadeRT = this.rt(this.q.shade, this.q.shade); this.shadeMat = this.mat(S.FSV, S.BAKE_SHADE, {}, { depthTest: false }); }

@@ -13,6 +13,8 @@ Run locally from the repository root: `python3 -m http.server`, then open `/wing
 - `tools/scans/` downloads Poly Haven scans, photographs the fir models into impostor sheets and packs the materials
 
 - `js/intro.js` the cliff edge: scanned ledge, standing pilots, film cameras, the leap, rockfall
+- `js/gorge.js` draws the flight corridor: scanned cliffs, river, ice and road
+- `js/props.js` standing rocks, stone viaducts and crash barriers
 - `js/rivals.js` the two pilots you race
 - `tools/routes/` finds the long flight lines (`long2.py`, then `export2.py`); `tools/scans/pilot.py` and `ledge.py` build the standing pilot and the launch ledge. They expect the working files described at the top of each script
 
@@ -20,8 +22,10 @@ Courses in `assets/courses.json` are a smoothed path plus the index ranges of th
 
 When changing any JS or CSS, bump the `?v=` numbers in `index.html` so browsers do not mix old and new files.
 
-`js/canyon.js` carves the slot canyons into the elevation data at load time; each course's `gorge` settings in `js/game.js` control width, wall height and bends.
+`js/canyon.js` plans each course at load time: it keeps the first 640 m straight, splits the rest into sections (rock, ice, river, forest, road, standing rocks) from the course's `mix` list in `js/game.js`, and carves them into the elevation data. The `gorge` settings control width, wall height and bends.
+
+Cliff sheets `assets/k*.webp` come from `tools/scans/get.py`, `bake.py` (Blender, scans to height and colour) and `tile.py` (seamless sheets). `sky.py` packs the photographed skies and `rocks.py` the standing rocks.
 
 URL options: `?q=low|medium|high`, `?mood=morning|afternoon|noon|golden|alpenglow`.
 
-Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Contains modified Copernicus Sentinel data 2022, 2025. Rock, boulder, ground, snow and fir scans: Poly Haven (CC0). three.js is MIT licensed (`vendor/LICENSE`).
+Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Contains modified Copernicus Sentinel data 2022, 2025. Rock, boulder, ground, snow, fir, cliff, stone and road scans and sky photographs: Poly Haven (CC0). three.js is MIT licensed (`vendor/LICENSE`).
