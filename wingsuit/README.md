@@ -29,3 +29,16 @@ Cliff sheets `assets/k*.webp` come from `tools/scans/get.py`, `bake.py` (Blender
 URL options: `?q=low|medium|high`, `?mood=morning|afternoon|noon|golden|alpenglow`.
 
 Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Contains modified Copernicus Sentinel data 2022, 2025. Rock, boulder, ground, snow, fir, cliff, stone and road scans and sky photographs: Poly Haven (CC0). three.js is MIT licensed (`vendor/LICENSE`).
+
+## Picture quality, ground and plants
+
+- `js/render.js` draws a slightly different sub-pixel picture each frame and blends them (temporal anti-aliasing), then shows the result at a higher resolution than it was drawn.
+- `js/main.js` (`adapt`) finds the sharpest picture the device can hold. The size in use is shown under Graphics in the pause menu.
+- `js/strew.js` places grass blades, plants and broken rock along the flight line on the GPU, and thins them on slow devices.
+- `tools/scans/turf.py` makes the two close-up ground layers (`m0`, `m1`). `tools/scans/plants.py` makes the plant pictures. All scans are from Poly Haven (CC0).
+- `tools/scans/cliffs.py` makes the two cliff sheets (`k0`, `k1`) from real limestone faces. The block shape of the walls comes from `blk()` in `js/shaders.js`. `stone_*` is the Poly Haven `rough_block_wall` scan.
+
+### Spruces and rock grain
+- `spruce.webp`, `spruce_n.webp`: branches grown from single scanned shoots of Poly Haven `fir_tree_01` (CC0) by `tools/scans/grow.py` (with `br.py`) and packed by `spruce_pack.py`; `bark.webp` is that model's bark.
+- `js/spruce.js` builds the 3D trees from them. `fir.webp`, `fir_n.webp` are photographs of the same trees for the distance: `tools/scans/firs.js` (page `firs.html`), then `pack.py t`.
+- `grain.webp`: close-up limestone from Poly Haven `marble_rock_01` (CC0), `tools/scans/grain.py`.

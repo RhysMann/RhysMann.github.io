@@ -1,0 +1,12 @@
+<!doctype html><script type="importmap">{"imports":{"three":"../../vendor/three.module.min.js"}}</script><script type="module">
+// Photographs js/spruce.js from 8 sides x 3 heights for the distant-tree sheets (fir.webp, fir_n.webp)
+import * as T from 'three'; import { spruce } from '../../js/spruce.js';
+const ld = new T.TextureLoader(), A = '../../assets/', [c, n, b] = await Promise.all(['spruce.webp', 'spruce_n.webp', 'bark.webp'].map(f => ld.loadAsync(A + f)));
+for (const t of [c, n, b]) { t.flipY = false; t.anisotropy = 8; } b.wrapS = b.wrapT = T.RepeatWrapping;
+const r = new T.WebGLRenderer({ preserveDrawingBuffer: true, antialias: false }); r.outputColorSpace = T.LinearSRGBColorSpace; document.body.append(r.domElement); const mode = { value: 0 };
+const mk = k => { const s = spruce(k), g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.P, 3)); g.setAttribute('normal', new T.BufferAttribute(s.N, 3)); g.setAttribute('uv', new T.BufferAttribute(s.U, 2)); g.setAttribute('k', new T.BufferAttribute(s.K, 3)); g.setIndex(new T.BufferAttribute(s.I, 1)); console.log('tris', s.I.length / 3, 'verts', s.P.length / 3);
+  const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { c: { value: c }, n: { value: n }, b: { value: b }, mode }, vertexShader: 'attribute vec3 k;varying vec3 N,K;varying vec2 U;void main(){N=normal;K=k;U=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 N,K;varying vec2 U;uniform sampler2D c,n,b;uniform float mode;void main(){ bool w=K.x>.5; vec4 t=w?vec4(texture2D(b,U).rgb,1.):texture2D(c,U,-1.); if(t.a<.45) discard; if(mode<.5) gl_FragColor=vec4(t.rgb*pow(K.y,.45),1.); else { vec3 m=w?vec3(0.):texture2D(n,U).rgb*2.-1.; gl_FragColor=vec4(normalize(normalize(N)+vec3(m.x,m.y,-m.x)*.45)*.5+.5,1.); } }` })); m.frustumCulled = false; return m; };
+const trees = [mk(0), mk(1)];
+window.shot = (k, el, a, md, W, H, persp) => { const s = new T.Scene(); s.add(trees[k]); r.setSize(W, H, false); const hh = .53, hw = .3533, e = el * Math.PI / 180, th = a / 8 * Math.PI * 2, cam = persp ? new T.PerspectiveCamera(40, W / H, .01, 9) : new T.OrthographicCamera(-hw, hw, hh, -hh, .1, 20), o = new T.Vector3(0, .5, 0); if (persp) o.y = persp[1]; cam.position.set(Math.sin(th) * Math.cos(e), Math.sin(e), Math.cos(th) * Math.cos(e)).multiplyScalar(persp ? persp[0] : 5).add(o); cam.lookAt(o); mode.value = md; r.setClearColor(0, 0); r.clear(); r.render(s, cam); return r.domElement.toDataURL(); };
+window.ok = 1;
+</script>

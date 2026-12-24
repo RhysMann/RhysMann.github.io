@@ -3,20 +3,20 @@ import * as S from './shaders.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export const SUITS = [
-  { name: 'Matterhorn', need: 0, c: [[.40, .014, .016], [.55, .55, .54], [.018, .018, .020]] },
-  { name: 'Glacier', need: 1, c: [[.016, .085, .22], [.42, .55, .60], [.55, .55, .55]] },
-  { name: 'Edelweiss', need: 3, c: [[.52, .52, .50], [.035, .13, .06], [.50, .28, .02]] },
-  { name: 'Föhn', need: 5, c: [[.52, .13, .012], [.022, .022, .028], [.55, .38, .04]] },
-  { name: 'Aletsch', need: 8, c: [[.012, .14, .16], [.55, .15, .11], [.012, .022, .045]] },
-  { name: 'Gold Vreneli', need: 12, c: [[.42, .24, .045], [.022, .020, .018], [.56, .43, .16]] },
+  { name: 'Matterhorn', need: 0, c: [[.120, .0035, .005], [.015, .0155, .018], [.006, .006, .007]] },
+  { name: 'Glacier', need: 1, c: [[.0072, .0383, .0990], [.1260, .1650, .1800], [.1650, .1650, .1650]] },
+  { name: 'Edelweiss', need: 3, c: [[.1560, .1560, .1500], [.0158, .0585, .0270], [.2250, .1260, .0090]] },
+  { name: 'Föhn', need: 5, c: [[.2340, .0585, .0054], [.0099, .0099, .0126], [.2475, .1710, .0180]] },
+  { name: 'Aletsch', need: 8, c: [[.0054, .0630, .0720], [.2475, .0675, .0495], [.0054, .0099, .0203]] },
+  { name: 'Gold Vreneli', need: 12, c: [[.1890, .1080, .0203], [.0099, .0090, .0081], [.2520, .1935, .0720]] },
 ];
 
 // Capsules (x1,z1,x2,z2,r1,r2) unioned into a height-field body: torso, arms, legs
-const CAPS = [[0, -.60, 0, .12, .155, .135], [0, -.52, .17, -.52, .13, .085], [.17, -.53, .56, -.40, .078, .058], [.56, -.40, .93, -.24, .056, .040], [.07, .10, .15, .50, .105, .078], [.15, .50, .24, .93, .074, .048]];
+const CAPS = [[0, -.60, 0, .12, .165, .145], [0, -.52, .17, -.52, .14, .098], [.17, -.53, .56, -.40, .092, .070], [.56, -.40, .93, -.24, .067, .046], [.07, .10, .15, .50, .122, .092], [.15, .50, .24, .93, .087, .058]];
 const halfWidth = z => z < -.46 ? lerp(.10, .30, ss(-.70, -.46, z)) : z < -.22 ? lerp(.30, .97, (z + .46) / .24) : z < .30 ? lerp(.97, .245, Math.pow((z + .22) / .52, .72)) : lerp(.245, .44, ss(.30, .96, z));
 function thick(x, z, W) {
   let s = 0; for (const [x1, z1, x2, z2, r1, r2] of CAPS) { const dx = x2 - x1, dz = z2 - z1, t = Math.min(1, Math.max(0, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(x - x1 - dx * t, z - z1 - dz * t), r = lerp(r1, r2, t); if (d < r) { const y = Math.sqrt(r * r - d * d); s = Math.hypot(s * .55, y) > s ? Math.max(s, y) + Math.min(s, y) * .10 : s; } }
-  const e = Math.max(0, 1 - (x / W) ** 2), m = .034 * Math.pow(e, .35) * (1 + .30 * Math.abs(Math.sin(x * 40)));
+  const e = Math.max(0, 1 - (x / W) ** 2), m = .021 * Math.pow(e, .35) * (1 + .30 * Math.abs(Math.sin(x * 40)));
   return Math.max(s, m) + Math.min(s, m) * .4;
 }
 
@@ -38,7 +38,7 @@ export function suitGeometry() {
   const pack = new THREE.BoxGeometry(.27, .13, .47, 20, 10, 24), pp = pack.attributes.position; for (let i = 0; i < pp.count; i++) { let x = pp.getX(i) / .135, y = pp.getY(i) / .065, z = pp.getZ(i) / .235; const l = Math.pow(Math.abs(x) ** 5 + Math.abs(y) ** 5 + Math.abs(z) ** 5, .2) || 1; pp.setXYZ(i, x / l * .128, y / l * .065 * (1 - .35 * z * z) + .188 - z * .022 - x * x * .018, z / l * .235 - .20); } add(pack, 3);
   for (const s of [1, -1]) { ell(.034, .019, .044, s * .945, .024, -.285, 4, 16, 10); ell(.013, .013, .034, s * .915, .02, -.315, 4, 10, 8); ell(.036, .040, .074, s * .243, .018, .985, 4, 18, 12); ell(.030, .024, .050, s * .245, -.012, 1.045, 4, 14, 10); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
-  for (let s = 0; s < 2; s++) for (let j = 3; j < nz - 2; j++) for (let i = 3; i < nx - 2; i++) { const o = s * (nz + 1) * (nx + 1), at = (a, b) => P[(o + b * (nx + 1) + a) * 3 + 1] * (s ? -1 : 1), c = (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) / 4 - at(i, j); A[o + j * (nx + 1) + i] *= Math.min(1.05, Math.max(.35, 1 - c * 22)); }
+  for (let s = 0; s < 2; s++) for (let j = 3; j < nz - 2; j++) for (let i = 3; i < nx - 2; i++) { const o = s * (nz + 1) * (nx + 1), at = (a, b) => P[(o + b * (nx + 1) + a) * 3 + 1] * (s ? -1 : 1), c = (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) / 4 - at(i, j); A[o + j * (nx + 1) + i] *= Math.min(1.05, Math.max(.35, 1 - c * 34)); }
   g.setAttribute('mat', new THREE.Float32BufferAttribute(M, 1)); g.setAttribute('aAo', new THREE.Float32BufferAttribute(A, 1)); return g;
 }
 function canopyGeometry() {
@@ -51,7 +51,7 @@ function canopyGeometry() {
 export class Flyer {
   constructor(R, ghost = false) {
     const v = x => ({ value: x }), col = () => v(new THREE.Vector3()); this.ghost = ghost;
-    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.08), uFlut: v(1), uSpread: v(0) };
+    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.02), uFlut: v(1), uSpread: v(0) };
     const g = suitGeometry(), o = ghost ? { transparent: true, depthWrite: false, blending: THREE.NormalBlending } : { side: THREE.DoubleSide };
     this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ'; this.body = new THREE.Mesh(g, R.mat(S.MESH_V, S.SUIT_F, this.u, { defines: { SUIT: 1 }, ...o })); this.body.scale.setScalar(1.08); this.body.frustumCulled = false; this.obj.add(this.body); if (ghost) this.body.renderOrder = 20;
     if (!ghost) {
