@@ -9,6 +9,14 @@ export function densePath(a) {
   for (let k = 0; k < 2; k++) for (let i = 2; i < n - 1; i++) for (let c = 0; c < 3; c++) P[i][c] = (P[i - 1][c] + 2 * P[i][c] + P[i + 1][c]) / 4;
   const pts = [];
   for (let i = 0; i < n - 1; i++) { const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(n - 1, i + 2)]; for (let k = 0; k < 6; k++) { const t = k / 6; pts.push([0, 1, 2].map(c => .5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3))); } }
+  // at these speeds only long, sweeping bends are flyable
+  for (let k = 0; k < 2; k++) { const o = pts.map(p => p.slice()); for (let i = 1; i < o.length - 1; i++) { const R = Math.min(38, i, o.length - 1 - i); let w = 0, q = [0, 0, 0]; for (let j = -R; j <= R; j++) { const e = 1 + Math.cos(j / (R + 1) * Math.PI); w += e; for (let c = 0; c < 3; c++) q[c] += o[i + j][c] * e; } pts[i] = q.map(v => v / w); } }
+  // then keep relaxing whatever is still tighter than a 420 m radius
+  for (let k = 0; k < 60; k++) {
+    const n = pts.length, K = pts.map((q, i) => { if (i < 8 || i > n - 9) return 0; const a = pts[i - 8], b = pts[i + 8], h = Math.atan2(b[0] - q[0], q[2] - b[2]) - Math.atan2(q[0] - a[0], a[2] - q[2]); return Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) / (Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 || 1); });
+    if (Math.max(...K) < 1 / 420) break; const m = blur(K.map(v => v > 1 / 420 ? 1 : 0), 24), o = pts.map(p => p.slice());
+    for (let i = 1; i < n - 1; i++) if (m[i] > 0) { const R = Math.min(20, i, n - 1 - i); let w = 0, x = 0, z = 0; for (let j = -R; j <= R; j++) { const e = 1 + Math.cos(j / (R + 1) * Math.PI); w += e; x += o[i + j][0] * e; z += o[i + j][2] * e; } const t = Math.min(1, m[i] * 2); pts[i][0] = lerp(o[i][0], x / w, t); pts[i][2] = lerp(o[i][2], z / w, t); }
+  }
   return pts;
 }
 const blur = (a, r) => a.map((_, i) => { let s = 0, w = 0; for (let k = -r; k <= r; k++) { const v = a[clamp(i + k, 0, a.length - 1)], q = 1 + Math.cos(k / (r + 1) * Math.PI); s += v * q; w += q; } return s / w; });
@@ -26,8 +34,8 @@ export function carve(defs) {
     });
     // drop slivers, then ease in and out
     for (let i = 0; i < n;) { let j = i; while (j < n && w[j] === w[i]) j++; if (w[i] && S[j - 1] - S[i] < 200) for (let k = i; k < j; k++) w[k] = 0; i = j; }
-    w = blur(w, 13); const Y = blur(p.map(q => q[1]), 9), deep = blur(p.map((q, i) => Math.max(0, q[1] - height(q[0], q[2]) - 34)), 16), path = p.map((q, i) => {
-      const a = p[Math.max(0, i - 3)], b = p[Math.min(n - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = w[i] * g.sway * Math.sin(S[i] / g.wave * 6.2832);
+    w = blur(w, 13); const ease = blur(w, 55); const Y = blur(p.map(q => q[1]), 9), deep = blur(p.map((q, i) => Math.max(0, q[1] - height(q[0], q[2]) - 34)), 16), path = p.map((q, i) => {
+      const a = p[Math.max(0, i - 3)], b = p[Math.min(n - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = ease[i] * g.sway * Math.sin(S[i] / g.wave * 6.2832);
       return [q[0] - (b[2] - a[2]) / l * o, lerp(q[1], Y[i] - (g.cut + deep[i]) * w[i], Math.min(1, w[i] * 3)), q[2] + (b[0] - a[0]) / l * o, S[i], w[i]];
     });
     // a wingsuit cannot climb out: bring the floor up early instead

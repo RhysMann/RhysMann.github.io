@@ -5,20 +5,23 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
 export const PACE = 1.9;
 export const COURSES = [
-  { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 25, medals: [12000, 30000, 55000], gorge: { start: 420, on: 520, off: 260, half: 11.5, wall: 75, cut: 26, sway: 8, wave: 460 } },
-  { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 57, medals: [18000, 45000, 75000], gorge: { start: 450, on: 760, off: 280, half: 11.5, wall: 90, cut: 32, sway: 11, wave: 430 } },
-  { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 45, medals: [35000, 85000, 130000], gorge: { start: 420, on: 900, off: 240, half: 10, wall: 95, cut: 32, sway: 12, wave: 420 } },
-  { id: 'eiger', name: 'Eiger', sub: 'Summit to Grindelwald', grade: 'Pro', mood: 'alpenglow', par: 45, medals: [35000, 110000, 180000], gorge: { start: 420, on: 1000, off: 220, half: 9, wall: 105, cut: 34, sway: 12, wave: 400 } },
+  { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 25, medals: [11000, 27000, 48000], gorge: { start: 420, on: 520, off: 260, half: 11.5, wall: 75, cut: 26, sway: 9, wave: 1000 } },
+  { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 57, medals: [13000, 32000, 55000], gorge: { start: 450, on: 760, off: 280, half: 11.5, wall: 90, cut: 32, sway: 11, wave: 950 } },
+  { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 45, medals: [30000, 80000, 120000], gorge: { start: 420, on: 900, off: 240, half: 10, wall: 95, cut: 32, sway: 13, wave: 900 } },
+  { id: 'eiger', name: 'Eiger', sub: 'Summit to Grindelwald', grade: 'Pro', mood: 'alpenglow', par: 45, medals: [30000, 95000, 150000], gorge: { start: 420, on: 1000, off: 220, half: 9, wall: 105, cut: 34, sway: 14, wave: 850 } },
 ];
 
-export function buildCourse(def, gateR = 17) {
+export function buildCourse(def, gateR = 22) {
   const pts = W.lines[def.id].map(p => p.slice()); let s = 0;
   // clear terrain, tree tops and roofs, then smooth the lift
   const lift = pts.map(([x, y, z, , w], i) => { let g = -1e9; const e = w > .3 ? .25 : 1; for (const [u, v] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]]) g = Math.max(g, height(x + u * e, z + v * e)); return i < 14 ? 0 : Math.max(0, g + (w > .3 ? 11 : forestAt(x, z) > .15 ? 27 : 17) - y); });
   const sm = lift.map((_, i) => { let m = 0; for (let k = -14; k <= 14; k++) m = Math.max(m, (lift[i + k] || 0) * Math.cos(k / 15 * 1.57) ** .7); return m; });
   pts.forEach((p, i) => { p[1] += sm[i]; if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]); p[3] = s; });
-  const C = { def, pts, len: s, gates: [] }, step = 265, cnt = Math.round((s - 330) / step);
-  for (let i = 0; i <= cnt; i++) { const at = 330 + i * (s - 340) / cnt, j = Math.min(pts.length - 3, idxAt(C, at)), p = pts[j], q = pts[Math.min(pts.length - 1, j + 3)], o = pts[Math.max(0, j - 3)], d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], l = Math.hypot(...d); C.gates.push({ p: p.slice(0, 3), d: d.map(v => v / l), r: i === cnt ? 34 : lerp(gateR, Math.min(gateR, def.gorge.half + 1), clamp(p[4] * 1.5, 0, 1)), last: i === cnt, s: at }); }
+  const C = { def, pts, len: s, gates: [] }, step = 560, cnt = Math.round((s - 330) / step);
+  for (let i = 0; i <= cnt; i++) { let at = 330 + i * (s - 340) / cnt;
+    // nudge each ring to the straightest, least steep spot nearby
+    if (i < cnt) { let best = 1e9, a0 = at; for (let o = -120; o <= 120; o += 20) { const k = clamp(idxAt(C, a0 + o), 10, pts.length - 11), A = pts[k - 8], M = pts[k], B = pts[k + 8], h = Math.atan2(B[0] - M[0], M[2] - B[2]) - Math.atan2(M[0] - A[0], A[2] - M[2]), c = Math.max(0, (A[1] - B[1]) / Math.hypot(B[0] - A[0], B[2] - A[2]) - .5) * 2 + Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) * 3 + Math.abs(o) / 600; if (c < best) { best = c; at = a0 + o; } } }
+    const j = Math.min(pts.length - 3, idxAt(C, at)), p = pts[j], q = pts[Math.min(pts.length - 1, j + 3)], o = pts[Math.max(0, j - 3)], d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]], l = Math.hypot(...d); C.gates.push({ p: p.slice(0, 3), d: d.map(v => v / l), r: i === cnt ? 34 : lerp(gateR, Math.min(gateR, def.gorge.half + 3.5), clamp(p[4] * 1.5, 0, 1)), last: i === cnt, s: at }); }
   return C;
 }
 export function idxAt(C, s) { let a = 0, b = C.pts.length - 1; while (a < b) { const m = a + b + 1 >> 1; C.pts[m][3] <= s ? a = m : b = m - 1; } return a; }
@@ -45,7 +48,7 @@ export class Sim {
   }
   step(dt, ix, iy, bst) {
     if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base;
-    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 6.5)); this.yaw += clamp(Math.max(34, v * v * .0072) * Math.sin(this.bank) / v, -.95, .95) * dt + this.turn * v * Math.cos(this.gam) * (1 - Math.abs(ix)) * dt; // same turning circle at any speed
+    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2)); this.yaw += clamp(Math.max(34, v * v * .0058) * Math.sin(this.bank) / v, -.95, .95) * dt + this.turn * v * Math.cos(this.gam) * (1 - Math.abs(ix)) * dt; // same turning circle at any speed
     const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * 3.1));
     const b = bst && this.boost > 0 ? 1 : 0; if (b) this.boost = Math.max(0, this.boost - .36 * dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
     // steady push while descending: normal flight sits where boost used to
@@ -64,7 +67,7 @@ export class Sim {
     const g = this.C.gates[this.gate]; if (g) {
       const s0 = (px - g.p[0]) * g.d[0] + (py - g.p[1]) * g.d[1] + (pz - g.p[2]) * g.d[2], s1 = (this.x - g.p[0]) * g.d[0] + (this.y - g.p[1]) * g.d[1] + (this.z - g.p[2]) * g.d[2];
       if (s1 >= 0) { const r = Math.hypot(this.x - g.p[0], this.y - g.p[1], this.z - g.p[2]); if (g.last) { if (r < 260) { const hit = r < g.r + 3; if (hit) { this.hits++; this.chain++; } this.finish(hit); } }
-        else if (r < g.r + 3 && s0 < 0.01) { this.hits++; this.chain++; const pts = 250 * m + 100 * Math.min(10, this.chain); this.score += pts; this.boost = Math.min(1, this.boost + .24); this.heat = Math.min(11.99, this.heat + .5); this.ev.push(['gate', this.gate, pts, this.chain]); this.gate++; }
+        else if (r < g.r + 3 && s0 < 0.01) { this.hits++; this.chain++; const pts = 500 * m + 100 * Math.min(10, this.chain); this.score += pts; this.boost = Math.min(1, this.boost + .42); this.heat = Math.min(11.99, this.heat + .5); this.ev.push(['gate', this.gate, pts, this.chain]); this.gate++; }
         else { this.ev.push(['miss', this.gate]); this.chain = 0; this.heat *= .5; this.gate++; } } }
   }
   finish(hit) { this.state = 'done'; this.finishBonus = 1500 + (hit ? 1500 : 0); this.timeBonus = Math.round(Math.max(0, this.C.def.par - this.t) * 120); this.score += this.finishBonus + this.timeBonus; this.ev.push(['done']); }
