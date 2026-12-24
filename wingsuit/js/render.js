@@ -12,11 +12,11 @@ export const QUALITY = {
 const HAL = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 // Lighting setups. az: 0 = north, 90 = east. Sun and sky colours are derived from the atmosphere model.
 export const MOODS = {
-  morning: { sk: 1.25, el: 30, sky: 1, src: 34, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.24, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
-  afternoon: { sk: 1.35, el: 47, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
-  noon: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
-  golden: { sk: 1.6, el: 24, sky: 2, src: 12.9, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.24, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
-  alpenglow: { sk: 1.7, el: 11, sky: 3, src: 7.8, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.24, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
+  morning: { sk: 1.25, el: 30, sky: 1, src: 34, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.10, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
+  afternoon: { sk: 1.35, el: 47, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
+  noon: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
+  golden: { sk: 1.6, el: 24, sky: 2, src: 12.9, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.10, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
+  alpenglow: { sk: 1.7, el: 11, sky: 3, src: 7.8, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.10, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
 };
 
 // ---- small CPU port of the sky integral, used for sun colour + ambient ----
