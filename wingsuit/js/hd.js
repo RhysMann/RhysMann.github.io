@@ -53,12 +53,12 @@ vec2 wave(vec2 p,float k){ vec2 e=vec2(.35/k,0.); float a=texture2D(uNoise,p).g;
 void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); vec2 q=vec2(vC.x,vC.y); float t=uTime;
   vec2 g=wave((q-vec2(t*3.2,0.))/vec2(46.,30.),40.)*.9+wave((q-vec2(t*4.4,sin(t*.3)))/vec2(15.,11.),14.)*.55*smoothstep(260.,40.,d)+wave((q-vec2(t*5.5,0.))/vec2(5.2,4.1),5.)*.30*smoothstep(90.,10.,d);
   vec2 gw=f*g.x+vR*g.y; vec3 n=normalize(vec3(-gw.x*.55,1.,-gw.y*.55)); float F=.02+.98*pow(1.-max(dot(-V,n),0.),5.); vec3 r=reflect(V,n); r.y=max(r.y,.015);
-  vec4 wl=texture2D(uWL,vec2((vC.x-uS0)/(uSE-uS0),vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float vis=sunVis(vP,vec3(0.,1.,0.),wl.a);
+  vec4 wl=texture2D(uWL,vec2((vC.x-7946.)/900.,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float vis=sunVis(vP,vec3(0.,1.,0.),wl.a);
   // what the mirror shows: walk to the wall the ray runs into, and see whether the sun reaches it there
   float ro=dot(r.xz,vR),sg=ro>0.?1.:-1.,wall=(ro>0.?vC.w:vC.z)+7.,tw=max(wall-sg*vC.y,.5)/max(abs(ro),.02),hy=tw*r.y; vec3 at=vP+r*tw; float so=dot(uSun.xz,vR),wide=vC.z+vC.w+24.; float line=100.-wide*uSun.y/max(abs(so),.05); 
   float nz=texture2D(uNoise,vec2(dot(at.xz,f)/60.,hy/34.)).r,n2=texture2D(uNoise,vec2(dot(at.xz,f)/19.,hy/9.)).g; float lit=so*sg<-.02?smoothstep(-16.,16.,hy-line+(nz-.5)*46.)*smoothstep(.38,.62,n2)*min(abs(so)+.35,1.):0.;
   vec3 rock=vec3(.27,.25,.22)*(.45+1.1*n2)*(mix(vec3(1.1,1.25,1.4),vec3(3.2,3.9,4.8),clamp(hy/95.,0.,1.))+${SUNLIGHT}*lit*.62); vec3 mir=mix(rock*uK,skyL(r),smoothstep(88.,112.,hy+(nz-.5)*30.));
-  float sun=vis*uSun.y; vec3 deep=vec3(.030,.112,.108)*(amb+${SUNLIGHT}*sun)*uK; float edge=min(vC.z+6.+vC.y,vC.w+6.-vC.y); float shal=smoothstep(7.,0.,edge+(nz-.5)*5.); deep=mix(deep,vec3(.13,.16,.125)*(amb+${SUNLIGHT}*sun)*uK,shal*.55);
+  float sun=vis*uSun.y; vec3 deep=vec3(.016,.060,.060)*(amb+${SUNLIGHT}*sun)*uK; float edge=min(vC.z+6.+vC.y,vC.w+6.-vC.y); float shal=smoothstep(7.,0.,edge+(nz-.5)*5.); deep=mix(deep,vec3(.085,.105,.080)*(amb+${SUNLIGHT}*sun)*uK,shal*.55);
   float foam=smoothstep(.60,.78,texture2D(uNoise,(q-vec2(t*3.2,0.))/vec2(21.,6.)).b*.6+texture2D(uNoise,(q-vec2(t*3.6,0.))/vec2(3.1,1.7)).r*.4)*smoothstep(5.,0.,edge); vec3 c=mix(deep,vec3(.7)*(amb+${SUNLIGHT}*sun)*uK,foam*.55);
   c=mix(c,mir,F); vec3 h=normalize(uSun-V); c+=uSunCol*vis*F*pow(max(dot(n,h),0.),900.)*18.; gl_FragColor=vec4(air(c,vP),1.); }`;
 
@@ -66,7 +66,8 @@ export class HD {
   constructor(R, gorge) { this.R = R; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); }
   async load() {
     const R = this.R, M = this.M = await fetch('hd/hd.json?v=1').then(r => r.json());
-    const [a, b, light, path, room, water, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), get('light.bin', Uint8Array), get('path.bin', Float32Array), get('room.bin', Float32Array), M.water ? get('water.bin', Uint8Array) : new Uint8Array([90, 90, 90, 128]), img(R, 'a_d.webp', 1), img(R, 'a_n.webp'), img(R, 'b_d.webp', 1), img(R, 'b_n.webp'), img(R, 'det.webp')]);
+    const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
+    const [a, b, light, path, room, water, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), get('light.bin', Uint8Array), get('path.bin', Float32Array), get('room.bin', Float32Array), M.water ? get('water.bin', Uint8Array) : new Uint8Array([90, 90, 90, 128]), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp')]);
     const tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f || THREE.NearestFilter; t.needsUpdate = true; return t; };
     this.path = path; this.room = room; const L = tex(light, 4096, M.H, THREE.UnsignedByteType), P = tex(path, M.n, 2, THREE.FloatType), K = this.uK = v(1); this.P = M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] }));
     const c = { uCourse: v(P), uS0: v(M.s0), uSN: v(M.n), uK: K }; this.sets = M.models.map((m, i) => {
@@ -89,7 +90,7 @@ export class HD {
     const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;
     for (const p of this.P) { sp.center.copy(p.c); sp.radius = p.r; const D = p.c.distanceTo(cam.position); if (live) { w.subVectors(p.c, focus || cam.position); const a = w.dot(su); if (a > -160 && w.addScaledVector(su, -a).length() < 150 + p.r) put(this.sets[p.k][D < 90 * q ? 1 : 2].sh, p); }
-      if (!this.fr.intersectsSphere(sp)) continue; const d = Math.max(0, D - p.r * .7), l = d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
+      if (!this.fr.intersectsSphere(sp)) continue; const d = Math.max(0, D - p.r * .7), l = this.R.quality === 'low' ? (d < 26 ? 1 : d < 120 ? 2 : 3) : d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
     this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
   }
 }

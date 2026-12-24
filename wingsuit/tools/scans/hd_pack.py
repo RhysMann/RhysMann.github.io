@@ -39,5 +39,12 @@ for f in sorted(by,key=lambda f:int(os.path.basename(f)[:-4])):
 T=4096; H=-(-base//T); L=np.zeros((H*T,4),'u1'); L[:base]=np.concatenate(light); gz('light.bin',L.tobytes())
 sp1=np.arange(7940,8861.); q=C(sp1); gz('path.bin',np.concatenate([np.c_[q[:,0],q[:,1],q[:,2],q[:,5]],np.c_[q[:,3],q[:,4],q[:,6],sp1*0]]).astype('<f4').tobytes())
 from scipy.ndimage import minimum_filter1d; CL=minimum_filter1d(CL,3,axis=0); gz('room.bin',np.clip(CL,-20,100).astype('<f4').tobytes())
+ws=np.arange(7946,8846.); WL=np.zeros((56,len(ws),4),'f4'); got=np.zeros(len(ws),bool)
+for f in glob.glob('bk/w*.npz'):
+    z=np.load(f); i=int(os.path.basename(f)[1:-4])-7946; a=np.c_[np.clip(z['al'],0,None),z['sn'][:,None]].reshape(-1,56,4); e=min(len(a),len(ws)-i); WL[:,i:i+e]=a[:e].transpose(1,0,2); got[i:i+e]=True
+if got.any():
+    from scipy.ndimage import gaussian_filter
+    for c in range(3): WL[...,c]=gaussian_filter(WL[...,c],1.2)
+    WL[:,~got]=WL[:,got].mean((0,1)); e=np.c_[np.sqrt(np.clip(WL[...,:3]/16,0,1)).reshape(-1,3),np.clip(WL[...,3]/.7314,0,1).reshape(-1,1)]*255; gz('water.bin',e.round().astype('u1').tobytes()); meta['water']=[len(ws),56,7946,8846]; print('water',got.mean().round(2),WL[...,:3].mean().round(2),WL[...,3].max().round(2))
 meta.update(H=H,s0=7940,n=len(sp1),room=[len(sm),2,30]); json.dump(meta,open(f'{out}/hd.json','w'),separators=(',',':'))
 r=CL[60:900,:,2:14]; print('pieces',len(meta['pieces']),'verts',base,'room p1/p10/p50',np.percentile(r[r<9e2],[1,10,50]).round(1),{f:os.path.getsize(f'{out}/{f}')//1000 for f in os.listdir(out)})
