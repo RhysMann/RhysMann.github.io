@@ -48,7 +48,8 @@ export class Sim {
     this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 6.5)); this.yaw += clamp(Math.max(34, v * v * .0072) * Math.sin(this.bank) / v, -.95, .95) * dt + this.turn * v * Math.cos(this.gam) * (1 - Math.abs(ix)) * dt; // same turning circle at any speed
     const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * 3.1));
     const b = bst && this.boost > 0 ? 1 : 0; if (b) this.boost = Math.max(0, this.boost - .36 * dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
-    this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + 10.5 * clamp(-this.gam / .4, 0, 1) + 25 * this.boosting) * dt; this.v = clamp(this.v, 26, 175); // steady push while descending: normal flight sits where boost used to if (this.v > this.top) this.top = this.v;
+    // steady push while descending: normal flight sits where boost used to
+    this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + 10.5 * clamp(-this.gam / .4, 0, 1) + 25 * this.boosting) * dt; this.v = clamp(this.v, 26, 175); if (this.v > this.top) this.top = this.v;
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
     this.clearance(); const safe = this.t < 1.2;
