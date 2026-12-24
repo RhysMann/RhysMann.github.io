@@ -81,7 +81,7 @@ export class Renderer {
     if (this.house) this.house.material.uniforms.uNight.value = m.el < 8 ? 1.6 : m.el < 16 ? .5 : 0;
   }
   buildSky() {
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uClear: { value: 1 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uSkyLo: { value: V3(1, 1, 1) }, uSkyHi: { value: V3(1, 1, 1) }, uClear: { value: 1 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
     this.sky.frustumCulled = false; this.sky.renderOrder = 5; this.scene.add(this.sky);
   }
   buildTerrain() {

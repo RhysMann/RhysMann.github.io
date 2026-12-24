@@ -9,10 +9,10 @@ const img = (R, n, srgb) => fetch('hd/' + n + '?v=2').then(r => r.blob()).then(b
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
 export const TIMES = {
-  sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [58, 33, 16], sky: [3.4, 3.7, 5.6], e: .62 },
+  sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [43, 23.5, 11.5], sky: [7.8, 5.9, 6.9], e: .74, lo: [.62, .36, .26], hi: [.26, .33, .52] },
   noon: { name: 'Midday', mood: 'noon', sun: [51.7, 45, 36.5], e: .36 },
-  sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74 },
-  dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15 },
+  sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
+  dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
   moon: { name: 'Moonlight', mood: 'gNight', sun: [51.7, 45, 36.5], e: .36, night: 1 },
 };
 const FRAME = /* glsl */`
@@ -99,13 +99,13 @@ export class HD {
     this.L.image.data = l; this.L.needsUpdate = true; this.wt.image.data = w; this.wt.needsUpdate = true; this.uSL.value.set(...t.sun); this.now = k;
   }
   // the game's own sun and sky take the same colours, for pilots, haze and trees
-  tint() { const t = TIMES[this.now], U = this.R.U; if (!t.sky) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
+  tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (!t.sky) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
   set(id) {
     this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room[0] }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
   }
   update(cam, focus, s) {
     const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.finalMat.uniforms.uNightG.value = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld(); this.uK.value = this.R.U.uSunCol.value.y / this.uSL.value.y; this.R.finalMat.uniforms.uNightG.value = TIMES[this.now].night || 0;
-    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), TIMES[this.now].e / this.uK.value); this.R.U.uDim.value = 1 - .62 * F.x; }
+    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), TIMES[this.now].e / this.uK.value); this.R.U.uDim.value = 1 - (1 - .38 * (TIMES[this.now].dim || 1)) * F.x; }
     const n = [0, 0, 0, 0], q = { low: .45, medium: .8, high: 1 }[this.R.quality] || .8;  this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const s of this.sets) for (const l of s) l.n = 0; const sp = this.sp ||= new THREE.Sphere();
     const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;

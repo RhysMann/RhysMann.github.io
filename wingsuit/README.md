@@ -46,3 +46,7 @@ Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Spac
 ## Detailed gorge (`?hd`)
 
 A test stretch of the Jungfrau river gorge: scanned cliffs (Poly Haven, CC0) as real geometry, light worked out beforehand in Blender Cycles. `js/hd.js` draws it, `hd/` holds its files. Built by `tools/scans/hd_*.py`: `hd_prep` (detail levels), `hd_layout` (where every piece goes), `hd_film` (reference frame), `hd_bake`, `hd_bake_water`, `hd_pack`, `hd_tex`. The flying pilot comes from `tools/scans/flyer.py` (sculpt and cloth solver) and `flyer_pack.py`.
+
+### Times of day in the gorge
+
+`TIMES` in `js/hd.js` lists them (`?hd&t=sunrise|noon|sunset|dusk|moon`, or the menu). Sunrise and sunset have their own baked sun (`hd/rise.bin`, `hd/set.bin`) and share the baked open sky (`hd/sky.bin`); colours are mixed in when the hour is picked, so dusk reuses the sunset bake. Moonlight is the midday bake graded to night. Baked by `tools/scans/hd_bake_times.py` (cliffs) and `hd_bake_times_water.py` (river), packed by `hd_pack.py`.
