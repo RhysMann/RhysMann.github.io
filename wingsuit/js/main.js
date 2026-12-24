@@ -169,7 +169,7 @@ let iris = 1;
 function eye(dt) {
   const w = sim.state === 'fly' || sim.state === 'crash' ? course.pts[sim.idx][4] || 0 : 0, d = R.U.uSun.value; let sh = 0;
   if (w > .05) for (let i = 1; i < 14 && !sh; i++) { const t = i * 9; if (height(sim.x + d.x * t, sim.z + d.z * t) > sim.y + d.y * t) sh = 1; }
-  iris += (1 + w * (.3 + 2.1 * sh) - iris) * (R.cut ? 1 : 1 - Math.exp(-dt * 3)); R.post.exp = iris;
+  iris += (1 + w * (.3 + 2.5 * sh) - iris) * (R.cut ? 1 : 1 - Math.exp(-dt * 3)); R.post.exp = iris;
 }
 function setFov(f) { if (Math.abs(R.cam.fov - f) > .01) { R.cam.fov = f; R.cam.updateProjectionMatrix(); } }
 function cinema(dt) { // title-screen cameras
@@ -191,7 +191,7 @@ function hud(dt) {
     if (off) { let x = cs.x, y = cs.y; const l = Math.hypot(x, y) || 1; x /= l; y /= l; a.style.left = 50 + x * 37 + '%'; a.style.top = 50 - y * 30 + '%'; a.firstElementChild.style.transform = `rotate(${Math.atan2(x, y)}rad)`; }
     else { mk.style.left = clamp(50 + top.x * 50, 5, 95) + '%'; mk.style.top = clamp(50 - top.y * 50, 20, 88) + '%'; }
   } else a.style.display = mk.style.display = 'none';
-  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').classList.toggle('on', true); } else if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Skim the rock to build your multiplier'], [10.3, 14.5, T ? 'Hold Boost when the bar fills' : 'Hold Space to boost'], [15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').classList.toggle('on', !!h); if (h) $('hint').textContent = h[2]; } else $('hint').classList.remove('on');
+  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; } else if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Skim the rock to build your multiplier'], [10.3, 14.5, T ? 'Hold Boost when the bar fills' : 'Hold Space to boost'], [15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
 }
 
 // ------------------------------------------------------------------ main loop

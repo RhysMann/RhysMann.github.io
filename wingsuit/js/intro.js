@@ -54,7 +54,7 @@ export class Intro {
       case 'face': C.copy(at(-.85 + k * .10, 1.30 + k * .03, 1.75)); T.copy(at(.12, 1.52, 0)); fv = 36; dof = 1; foc = 1.95; break;
       case 'void': C.copy(at(.15, 3.7 + k * .12, -.95)); T.copy(at(0, -7, 3.2)); fv = 46 + k * 5; break;
       case 'side': C.copy(at(3.6 - k * .12, 1.2, .6 + k * .12)); T.copy(at(-.2, 1.0, .5)); fv = 40; dof = .6; foc = 3.6; break;
-      default: C.copy(at(.85 - k * .03, 2.55 - k * .02, -2.35 + k * .10)); T.copy(at(-.2, -.35, 3)); fv = 62; dof = .25; foc = 3; }
+      default: C.copy(at(w > 1 ? .30 : .85 - k * .03, 2.55 - k * .02, -2.35 + k * .10)); T.copy(at(w > 1 ? .02 : -.2, -.35, 3)); fv = w > 1 ? 74 : 62; dof = .25; foc = 3; }
     if (!eye) { const g = height(C.x, C.z) + .5; if (this.name === 'wide' && C.y < g) C.y = g; }
     const s = calm ? 0 : .006 + gust * .007, a = time; C.add(V3(Math.sin(a * 1.7) * s, Math.sin(a * 2.3 + 1) * s, Math.sin(a * 1.9 + 2) * s)); cam.position.copy(C); cam.up.copy(up); cam.lookAt(T); if (!calm) cam.rotateZ(Math.sin(a * .8) * .006);
     this.lens(fv * (this.name === 'shoulder' || eye ? 1 : w), dof, foc); return false;
