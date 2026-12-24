@@ -42,3 +42,7 @@ Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Spac
 - `spruce.webp`, `spruce_n.webp`: branches grown from single scanned shoots of Poly Haven `fir_tree_01` (CC0) by `tools/scans/grow.py` (with `br.py`) and packed by `spruce_pack.py`; `bark.webp` is that model's bark.
 - `js/spruce.js` builds the 3D trees from them. `fir.webp`, `fir_n.webp` are photographs of the same trees for the distance: `tools/scans/firs.js` (page `firs.html`), then `pack.py t`.
 - `grain.webp`: close-up limestone from Poly Haven `marble_rock_01` (CC0), `tools/scans/grain.py`.
+
+## Detailed gorge (`?hd`)
+
+A test stretch of the Jungfrau river gorge: scanned cliffs (Poly Haven, CC0) as real geometry, light worked out beforehand in Blender Cycles. `js/hd.js` draws it, `hd/` holds its files. Built by `tools/scans/hd_*.py`: `hd_prep` (detail levels), `hd_layout` (where every piece goes), `hd_film` (reference frame), `hd_bake`, `hd_bake_water`, `hd_pack`, `hd_tex`. The flying pilot comes from `tools/scans/flyer.py` (sculpt and cloth solver) and `flyer_pack.py`.

@@ -6,9 +6,9 @@ import { Flyer } from './flyer.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V3 = (...a) => new THREE.Vector3(...a);
 export const PLACES = ['', '1st', '2nd', '3rd'];
-export const RIVALS = [{ name: 'Reto', css: '#ff9a1f', c: [[.30, .095, .006], [.014, .014, .016], [.20, .14, .02]], lane: 1, delay: .13, k: 1 }, { name: 'Mila', css: '#4db4ff', c: [[.008, .055, .175], [.15, .17, .18], [.008, .008, .011]], lane: -1, delay: .27, k: .955 }];
+export const RIVALS = [{ name: 'Reto', css: '#ff9a1f', c: [[.4443, .1298, .0022], [.0175, .0175, .0194], [.3623, .3461, .0214]], lane: 1, delay: .13, k: 1 }, { name: 'Mila', css: '#4db4ff', c: [[.0029, .0824, .3569], [.3461, .3569, .3677], [.3785, .0136, .0917]], lane: -1, delay: .27, k: .955 }];
 export class Rivals {
-  constructor(R) { this.all = RIVALS.map(d => { const f = new Flyer(R); f.set(d.c); f.obj.visible = false; return { d, f, s: 0, v: 118, x: 0, bank: 0, seed: d.lane * 2.1, done: false }; }); this.on = false; }
+  constructor(R) { this.all = RIVALS.map(d => { const f = new Flyer(R, false, true); f.set(d.c); f.obj.visible = false; return { d, f, s: 0, v: 118, x: 0, bank: 0, seed: d.lane * 2.1, done: false }; }); this.on = false; }
   set(course) { this.C = course; this.pace = course.def.rival; this.t = 0; this.adv = 0; for (const r of this.all) { r.s = course.pts[course.i0][3] + (r.d.k === 1 ? 5 : -7); r.v = 118; r.x = r.d.lane * 4.2; r.y = 0; r.bank = 0; r.done = false; r.f.obj.visible = false; r.f.canopy.visible = false; r.ahead = null; } }
   hide() { for (const r of this.all) r.f.obj.visible = false; this.on = false; }
   sAt(sim) { const P = this.C.pts, i = Math.min(sim.idx, P.length - 2), a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return a[3] + clamp(((sim.x - a[0]) * (b[0] - a[0]) + (sim.z - a[2]) * (b[2] - a[2])) / l, -8, 12); }

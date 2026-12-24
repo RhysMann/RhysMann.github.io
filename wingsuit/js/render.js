@@ -38,7 +38,7 @@ export class Renderer {
     this.q = { ...QUALITY[q] }; this.scale = 1; this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fs.frustumCulled = false;
     this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.frame = 0; this.shadowMeshes = [];
     const t = W.tex, v = x => ({ value: x });
-    this.U = { uH: v(t.h), uHF: v(t.hf), uDet: v(t.det), uNoise: v(t.noise), uMask: v(t.mask), uBase: v(null), uBaseF: v(null), uShade: v(null), uSky: v(null),
+    this.U = { uDim: { value: 1 }, uH: v(t.h), uHF: v(t.hf), uDet: v(t.det), uNoise: v(t.noise), uMask: v(t.mask), uBase: v(null), uBaseF: v(null), uShade: v(null), uSky: v(null),
       uSun: v(V3(0, 1, 0)), uSunCol: v(V3()), uAmb: v(V3()), uBounce: v(V3()), uCam: v(V3()), uTime: v(0), uHazeK: v(5e-5), uCloudShadow: v(.5),
       uSM: v(null), uSMat: v(new THREE.Matrix4()), uSMOn: v(0) };
     this.post = { exp: 1, mb: 1, flash: 0, hurt: 0, ca: .012, desat: 0 };

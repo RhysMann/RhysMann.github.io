@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import * as S from './shaders.js';
 import { W } from './world.js';
 
-const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=1'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
-const img = (R, n, srgb) => fetch('hd/' + n + '?v=1').then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
+const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=2'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
+const img = (R, n, srgb) => fetch('hd/' + n + '?v=2').then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
 
 const FRAME = /* glsl */`
 uniform highp sampler2D uCourse; uniform float uS0,uSN;
@@ -65,7 +65,7 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); v
 export class HD {
   constructor(R, gorge) { this.R = R; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); }
   async load() {
-    const R = this.R, M = this.M = await fetch('hd/hd.json?v=1').then(r => r.json());
+    const R = this.R, M = this.M = await fetch('hd/hd.json?v=2').then(r => r.json());
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, light, path, room, water, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), get('light.bin', Uint8Array), get('path.bin', Float32Array), get('room.bin', Float32Array), M.water ? get('water.bin', Uint8Array) : new Uint8Array([90, 90, 90, 128]), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp')]);
     const tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f || THREE.NearestFilter; t.needsUpdate = true; return t; };
@@ -76,7 +76,7 @@ export class HD {
         at(Uint16Array, 0, 3, 'position', true); at(Uint8Array, 6, 2, 'wt', true); at(Uint16Array, 8, 2, 'tc', true); at(Int8Array, 12, 2, 'nr', true); at(Uint16Array, 14, 3, 'ix', false); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(off + nv * 22, off + nv * 22 + ni * 4)), 1));
         for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(this.P.length * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = l => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(this.P.length * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; }); });
     const s = this.P.map(p => p.s); this.s0 = Math.min(...s) - 14; this.s1 = Math.max(...s) + 14;
-    const wt = tex(water, M.water ? M.water[0] : 1, M.water ? M.water[1] : 1, THREE.UnsignedByteType, THREE.LinearFilter), rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, { ...c, uWL: v(wt), uSE: v(this.s1 - 6) }, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
+    const wt = tex(water, M.water ? M.water[0] : 1, M.water ? M.water[1] : 1, THREE.UnsignedByteType, THREE.LinearFilter), rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, { ...c, uWL: v(wt), uSE: v(M.s0 + M.n - 3) }, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
     for (const p of this.P) { const i = Math.round((p.s - M.s0)) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, o = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]); p.c = new THREE.Vector3(path[i] + path[j] / e * o * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * o * g); p.r = M.models[p.k].w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
     this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); return this;
   }
@@ -84,13 +84,13 @@ export class HD {
     this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room[0] }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
   }
   update(cam, focus, s) {
-    const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; return; } cam.updateMatrixWorld();
-    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), .46 * 45 / this.R.U.uSunCol.value.y); }
+    const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld();
+    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), .36 * 45 / this.R.U.uSunCol.value.y); this.R.U.uDim.value = 1 - .62 * F.x; }
     const n = [0, 0, 0, 0], q = { low: .45, medium: .8, high: 1 }[this.R.quality] || .8; this.uK.value = this.R.U.uSunCol.value.y / 45; this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const s of this.sets) for (const l of s) l.n = 0; const sp = this.sp ||= new THREE.Sphere();
     const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;
     for (const p of this.P) { sp.center.copy(p.c); sp.radius = p.r; const D = p.c.distanceTo(cam.position); if (live) { w.subVectors(p.c, focus || cam.position); const a = w.dot(su); if (a > -160 && w.addScaledVector(su, -a).length() < 150 + p.r) put(this.sets[p.k][D < 90 * q ? 1 : 2].sh, p); }
-      if (!this.fr.intersectsSphere(sp)) continue; const d = Math.max(0, D - p.r * .7), l = this.R.quality === 'low' ? (d < 26 ? 1 : d < 120 ? 2 : 3) : d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
+      if (!this.fr.intersectsSphere(sp) || (this.R.quality === 'low' && (p.s > s + 430 || p.s < s - 60))) continue; const d = Math.max(0, D - p.r * .7), l = this.R.quality === 'low' ? (d < 16 ? 1 : d < 70 ? 2 : 3) : d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
     this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
   }
 }

@@ -3,7 +3,7 @@ import * as S from './shaders.js';
 import { W, loadWorld, height } from './world.js';
 import { carve } from './canyon.js';
 import { Renderer, QUALITY, MOODS } from './render.js';
-import { Flyer, SUITS } from './flyer.js';
+import { Flyer, SUITS, loadFlyer } from './flyer.js';
 import { Audio } from './audio.js';
 import { Intro } from './intro.js';
 import { Rivals, RIVALS, PLACES } from './rivals.js';
@@ -227,7 +227,7 @@ export function frame(ms, forced) {
   if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
     riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; sim.boost = Math.min(1, sim.boost + dt * .16); } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
-  if (hd?.on && !qs.has('full') && mode === 'play' && sim.state === 'fly' && sim.along > hd.s1 + 60) drop();
+  if (hd?.on && !qs.has('full') && mode === 'play' && sim.state === 'fly' && sim.along > hd.s1 - 70) drop();
   if (sim.state === 'done') { const k = Math.min(1, stateT * 1.5); me.canopy.scale.set(.15 + .85 * k, .3 + .7 * k, .3 + .7 * k); me.body.rotation.x = 1.15 * k; me.body.position.y = -.4 * k; slow += (1 - slow) * dt; if (live && stateT > 1.5) finish(false); if (demo && stateT > 5) newSim(); } else me.body.position.y = 0;
   if (sim.state === 'crash') { me.body.rotation.x += dt * slow * 9; me.body.rotation.z += dt * slow * 6; R.post.hurt = Math.min(1, stateT * 3) * (live || mode === 'over' ? .55 : 0); R.post.desat = Math.min(.6, stateT); slow = Math.max(.02, slow - dt * .15); if (live && stateT > .75) finish(true); if (demo && stateT > 1.5) newSim(); }
   if (sim.state === 'fly' && dt && !rdy) fx.emit(me.obj, .8 + sim.boosting * .6);
@@ -250,7 +250,7 @@ function guess() { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(
   try {
     const scans = Intro.load(), things = Props.load(); scans.catch(() => {}); things.catch(() => {}); await loadWorld(p => { $('loadbar').style.width = p * 82 + '%'; if (p > .6) $('loadtxt').textContent = 'Carving the canyons'; }, () => carve(COURSES)); await new Promise(r => setTimeout(r, 30));
     let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); R.resize(innerWidth, innerHeight); $('loadbar').style.width = '92%'; await new Promise(r => setTimeout(r, 30));
-    me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Loading the scanned gorge'; hd = await new HD(R, gorge).load(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); $('loadbar').style.width = '100%';
+    await loadFlyer(R.quality === 'low'); me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Loading the scanned gorge'; hd = await new HD(R, gorge).load(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); $('loadbar').style.width = '100%';
     if (qs.has('test')) window.__t = { me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 3.95 * Math.cos(sim.gam), 1.08 - Math.sin(sim.gam) * 3.95, Math.cos(sim.yaw) * 3.95 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
     document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900);
