@@ -36,8 +36,8 @@ function tex(img, { srgb = false, repeat = false, aniso = 8, mip = true } = {}) 
   return t;
 }
 // photo-scanned materials packed into one array texture: cliff, broken cliff, scree, alpine rock, meadow, snow
-function layers(imgs, srgb) {
-  const n = 1024, a = new Uint8Array(n * n * 4 * imgs.length); imgs.forEach((im, i) => a.set(pixels(im), i * n * n * 4));
+function layers(imgs, srgb, n = 1024) {
+  const a = new Uint8Array(n * n * 4 * imgs.length); imgs.forEach((im, i) => a.set(pixels(im), i * n * n * 4));
   const t = new THREE.DataArrayTexture(a, n, n, imgs.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
@@ -47,14 +47,14 @@ function floatTex(a, n) {
 }
 
 export async function loadWorld(progress, carve) {
-  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp',
+  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
   const json = f => fetch('assets/' + f).then(r => { if (!r.ok) throw new Error('Could not load ' + f); return r.json(); }).then(tick);
   const [imgs, chalets, courses] = await Promise.all([
     Promise.all(names.map(n => loadImg('assets/' + n).then(tick))), json('chalets.json'), json('courses.json')]);
-  const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, ...scans] = imgs;
+  const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, k0, k1, k0n, k1n, road, s0, s1, s2, s3, ...scans] = imgs;
   W.h = decodeHeight(hi, N, .2); W.hf = decodeHeight(hf, FN, 1);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
   // CPU copy of detail mip 2 (what the finest terrain level displaces with)
@@ -65,10 +65,10 @@ export async function loadWorld(progress, carve) {
     W.det[(y * m + x) * 2 + c] = s / 16 / 255;
   }
   carve(); // canyons first: every texture below is built from the carved heights
-  const mc = document.createElement('canvas'); mc.width = mc.height = N; const mg = mc.getContext('2d'), mi = new ImageData(mp, N, N); for (let i = 0; i < N * N; i++) if (W.cut[i]) mp[i * 4 + 1] = 0; mg.putImageData(mi, 0, 0);
+  const mc = document.createElement('canvas'); mc.width = mc.height = N; const mg = mc.getContext('2d'), mi = new ImageData(mp, N, N); for (let i = 0; i < N * N; i++) mp[i * 4 + 1] = W.cut[i] ? 0 : W.forest[i]; mg.putImageData(mi, 0, 0);
   W.tex = {
     h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mc),
-    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), snow: tex(snow, { repeat: true, aniso: 16 }),
+    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), sky: [s0, s1, s2, s3].map(s => { const t = tex(s, { aniso: 1, mip: false }); t.wrapS = THREE.RepeatWrapping; return t; }), road: tex(road, { repeat: true, aniso: 16 }), kd: layers([k0, k1], true, 2048), kn: layers([k0n, k1n], false, 2048), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), snow: tex(snow, { repeat: true, aniso: 16 }),
     det: tex(detail, { repeat: true, aniso: 1 }), noise: tex(noise, { repeat: true, aniso: 1 }), vol: volumeNoise(),
   };
 }
@@ -129,6 +129,6 @@ export function treeAt(i, j) {
   const [a, b, c] = hash3(i, j), x = (i + .15 + a * .7) * TREE_CELL, z = (j + .15 + b * .7) * TREE_CELL;
   if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 500) return null;
   const f = forestAt(x, z); if (f < .25 + c * .5) return null; if (rockAmt(x, z) > .75) return null;
-  const y = height(x, z); if (y > 2050) return null;
-  return { x, y, z, h: (9 + 11 * hash3(i + 7919, j)[0]) * (1 - .45 * smooth(1500, 2050, y)) };
+  const y = height(x, z); if (y > 2350) return null;
+  return { x, y, z, h: (13 + 15 * hash3(i + 7919, j)[0]) * (1 - .35 * smooth(1700, 2350, y)) };
 }
