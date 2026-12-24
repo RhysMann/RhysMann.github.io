@@ -5,10 +5,10 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
 export const PACE = 1.9;
 export const COURSES = [
-  { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 25, medals: [11000, 27000, 48000], gorge: { start: 420, on: 520, off: 260, half: 11.5, wall: 75, cut: 26, sway: 9, wave: 1000 } },
-  { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 57, medals: [13000, 32000, 55000], gorge: { start: 450, on: 760, off: 280, half: 11.5, wall: 90, cut: 32, sway: 11, wave: 950 } },
-  { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 45, medals: [30000, 80000, 120000], gorge: { start: 420, on: 900, off: 240, half: 10, wall: 95, cut: 32, sway: 13, wave: 900 } },
-  { id: 'eiger', name: 'Eiger', sub: 'Summit to Grindelwald', grade: 'Pro', mood: 'alpenglow', par: 45, medals: [30000, 95000, 150000], gorge: { start: 420, on: 1000, off: 220, half: 9, wall: 105, cut: 34, sway: 14, wave: 850 } },
+  { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 25, medals: [10000, 25000, 42000], gorge: { start: 420, on: 520, off: 260, half: 11.5, wall: 75, cut: 26, sway: 9, wave: 1000 } },
+  { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 57, medals: [12000, 30000, 50000], gorge: { start: 450, on: 760, off: 280, half: 11.5, wall: 90, cut: 32, sway: 11, wave: 950 } },
+  { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 45, medals: [25000, 70000, 105000], gorge: { start: 420, on: 900, off: 240, half: 10, wall: 95, cut: 32, sway: 13, wave: 900 } },
+  { id: 'eiger', name: 'Eiger', sub: 'Summit to Grindelwald', grade: 'Pro', mood: 'alpenglow', par: 45, medals: [30000, 90000, 140000], gorge: { start: 420, on: 1000, off: 220, half: 9, wall: 105, cut: 34, sway: 14, wave: 850 } },
 ];
 
 export function buildCourse(def, gateR = 22) {
@@ -30,7 +30,7 @@ export function pointAt(C, s) { const i = Math.min(idxAt(C, s), C.pts.length - 2
 export class Sim {
   constructor(course) {
     this.C = course; const p = course.pts[0], q = course.pts[8]; this.x = p[0]; this.y = Math.max(p[1], height(p[0], p[2]) + 3) + 2; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = -.55; this.bank = 0; this.v = 112; this.t = 0;
-    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = 0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0;
+    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = 0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false;
   }
   clearance() {
     const { x, y, z } = this, h = height(x, z); this.agl = y - h; const e = 5, nx = height(x + e, z) - height(x - e, z), nz = height(x, z + e) - height(x, z - e), ny = 2 * e / Math.hypot(nx, nz, 2 * e); let d = this.agl * Math.max(.35, ny);
@@ -41,15 +41,24 @@ export class Sim {
   }
   // Inside canyons, neutral controls follow the slope and most of the bend; any input takes over.
   assist() {
-    const P = this.C.pts, i = Math.min(this.idx, P.length - 14), w = clamp(P[i][4] * 1.6, 0, 1); this.base = -.44; this.turn = 0; if (w <= 0) return;
+    const P = this.C.pts, i = Math.min(this.idx, P.length - 14), w = clamp(P[i][4] * 1.6, 0, 1); this.base = -.44; this.turn = this.align = 0; let wa = 0; for (let k = i; k < Math.min(P.length, i + 26); k += 3) wa = Math.max(wa, P[k][4]); wa = clamp(wa * 2, 0, 1);
+    if (wa > 0) { const c = P[Math.min(i + 6, P.length - 1)], d = P[i]; let e = Math.atan2(c[0] - d[0], d[2] - c[2]) - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); this.align = wa * clamp(e * 2.4, -.5, .5); } if (w <= 0) return;
     const a = P[i], m = P[i + 5], b = P[i + 10], h = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, f = clamp(((this.x - a[0]) * (b[0] - a[0]) + (this.z - a[2]) * (b[2] - a[2])) / h / h, 0, 1), e = lerp(a[1], b[1], f) - this.y;
     this.base = lerp(-.44, clamp(Math.atan2(b[1] - a[1], h) + clamp(e * .02, -.18, .18), -1, .1), w);
-    let k = Math.atan2(b[0] - m[0], m[2] - b[2]) - Math.atan2(m[0] - a[0], a[2] - m[2]); k = Math.atan2(Math.sin(k), Math.cos(k)); this.turn = w * .8 * k / Math.max(1, (b[3] - a[3]) / 2);
+    let k = Math.atan2(b[0] - m[0], m[2] - b[2]) - Math.atan2(m[0] - a[0], a[2] - m[2]); k = Math.atan2(Math.sin(k), Math.cos(k)); this.turn = w * .6 * k / Math.max(1, (b[3] - a[3]) / 2);
+  }
+  // Automatic height: hold the course's flight line; away from it, follow the ground instead.
+  autoPitch() {
+    const P = this.C.pts, i = this.idx, a = P[i], q = pointAt(this.C, Math.min(this.C.len, a[3] + 12 + this.v * .38)); let cany = false; for (let k = i; k < Math.min(P.length, i + 28); k += 3) if (P[k][4] > .25) { cany = true; break; }
+    const n = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(n[0] - a[0], n[2] - a[2]) || 1, off = Math.abs((this.x - a[0]) * (n[2] - a[2]) - (this.z - a[2]) * (n[0] - a[0])) / l, far = clamp((off - 45) / 45, 0, 1), f = clamp(((this.x - a[0]) * (n[0] - a[0]) + (this.z - a[2]) * (n[2] - a[2])) / l / l, 0, 1);
+    const dh = Math.max(20, q[3] = Math.hypot(q[0] - lerp(a[0], n[0], f), q[2] - lerp(a[2], n[2], f))); let g = Math.atan2(q[1] - this.y, dh);
+    if (far > 0 || !cany) { let need = -9; for (const t of [.12, .3, .55, .85]) { const k = 8 + this.v * t, x = this.x + Math.sin(this.yaw) * k, z = this.z - Math.cos(this.yaw) * k; need = Math.max(need, Math.atan2(height(x, z) + (forestAt(x, z) > .12 ? 25 : 11) - this.y, k)); } g = cany ? lerp(g, Math.max(need, -1), far) : Math.max(lerp(g, need, far), need); }
+    return clamp(g, -1.2, .6);
   }
   step(dt, ix, iy, bst) {
     if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base;
-    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2)); this.yaw += clamp(Math.max(34, v * v * .0058) * Math.sin(this.bank) / v, -.95, .95) * dt + this.turn * v * Math.cos(this.gam) * (1 - Math.abs(ix)) * dt; // same turning circle at any speed
-    const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * 3.1));
+    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2)); this.yaw += clamp(Math.max(34, v * v * .0058) * Math.sin(this.bank) / v, -.95, .95) * dt + this.turn * v * Math.cos(this.gam) * dt + this.align * (1 - Math.min(1, Math.abs(ix) * 1.6)) * dt; // same turning circle at any speed
+    const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = this.auto ? this.autoPitch() : lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * (this.auto ? 9 : 3.1)));
     const b = bst && this.boost > 0 ? 1 : 0; if (b) this.boost = Math.max(0, this.boost - .36 * dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
     // steady push while descending: normal flight sits where boost used to
     this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + 10.5 * clamp(-this.gam / .4, 0, 1) + 25 * this.boosting) * dt; this.v = clamp(this.v, 26, 175); if (this.v > this.top) this.top = this.v;
@@ -57,6 +66,8 @@ export class Sim {
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
     this.clearance(); const safe = this.t < 1.2;
     if (safe && this.agl < 2) this.y = height(this.x, this.z) + 2; else if (this.agl < 1.0 || (this.tree && !safe)) { this.state = 'crash'; this.ev.push(['crash']); return; }
+    const o = this.C.pts[this.idx], away = Math.hypot(this.x - o[0], this.z - o[2]);
+    if (away > 170) { if (!this.lost) this.ev.push(['stray']); this.lost += dt; if (this.lost > 5 || away > 520) { this.state = 'crash'; this.stray = true; this.ev.push(['crash']); return; } } else this.lost = 0;
     // proximity -> score, multiplier, boost
     const c = this.t < 2 ? 0 : clamp(1 - (this.d - 3) / 30, 0, 1); this.prox += (c - this.prox) * (1 - Math.exp(-dt * 9)); if (this.t > 2) this.close = Math.min(this.close, this.d);
     if (c > .25) { this.heat = Math.min(11.99, this.heat + (.18 + c * .75) * dt); this.cool = 1.8; } else if ((this.cool -= dt) < 0) this.heat = Math.max(0, this.heat - 1.5 * dt);

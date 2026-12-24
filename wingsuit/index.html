@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1420">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/world.js":"./js/world.js?v=6","./js/render.js":"./js/render.js?v=6","./js/shaders.js":"./js/shaders.js?v=6","./js/flyer.js":"./js/flyer.js?v=6","./js/audio.js":"./js/audio.js?v=6","./js/canyon.js":"./js/canyon.js?v=6","./js/game.js":"./js/game.js?v=6"}}</script>
+<link rel="stylesheet" href="style.css?v=7">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/world.js":"./js/world.js?v=7","./js/render.js":"./js/render.js?v=7","./js/shaders.js":"./js/shaders.js?v=7","./js/flyer.js":"./js/flyer.js?v=7","./js/audio.js":"./js/audio.js?v=7","./js/canyon.js":"./js/canyon.js?v=7","./js/game.js":"./js/game.js?v=7"}}</script>
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
@@ -30,6 +30,7 @@
   </div>
 </section>
 
+<div id="gog" hidden aria-hidden="true"><i></i></div>
 <section id="hud" hidden aria-live="off">
   <div class="tl"><div id="score">0</div><div id="best"></div></div>
   <div class="tr"><span id="time">0.0</span><small id="gates"></small></div>
@@ -43,6 +44,7 @@
   <div id="arrow" aria-hidden="true"><i></i><b id="arrowd"></b></div>
   <div id="hint"></div>
   <button id="pausebtn" aria-label="Pause"></button>
+  <button id="viewbtn" aria-label="Goggles view" aria-pressed="false"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M5 2h22q4 0 4 5v4q0 7-7 7h-2q-3 0-4-3-2-3-4 0-1 3-4 3H8q-7 0-7-7V7q0-5 4-5z"/></svg></button>
   <button id="tboost">Boost</button>
 </section>
 
@@ -53,9 +55,11 @@
 
 <section id="pause" class="screen" hidden><div class="card"><h2 id="ptitle">Paused</h2>
   <div class="set"><label for="sq">Graphics</label><select id="sq"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-  <label for="sinv">Swap up and down</label><input type="checkbox" id="sinv"><label for="smus">Music</label><input type="checkbox" id="smus"><label for="ssnd">Sound</label><input type="checkbox" id="ssnd"><label for="sline">Flight line</label><input type="checkbox" id="sline"></div>
-  <p class="help">Steer with the mouse, arrow keys, WASD, a gamepad, or by dragging on a touch screen. Up dives for speed, down climbs. Hold Space, Shift or the mouse button to boost. R restarts, Esc pauses.</p>
+  <label for="sview">View</label><select id="sview"><option value="0">Behind pilot</option><option value="1">Inside goggles</option></select>
+  <label for="sman">Control height yourself</label><input type="checkbox" id="sman">
+  <label for="sinv" id="linv">Swap up and down</label><input type="checkbox" id="sinv"><label for="smus">Music</label><input type="checkbox" id="smus"><label for="ssnd">Sound</label><input type="checkbox" id="ssnd"><label for="sline">Flight line</label><input type="checkbox" id="sline"></div>
+  <p class="help">Steer left and right with the mouse, arrow keys, A and D, a gamepad, or by dragging on a touch screen. Height is automatic. Hold Space, Shift or the mouse button to boost. V switches the goggles view. R restarts, Esc pauses.</p>
   <div class="row"><button id="resume" class="go">Resume</button><button id="quit" class="alt">Menu</button></div></div></section>
-<script type="module" src="js/main.js?v=6"></script>
+<script type="module" src="js/main.js?v=7"></script>
 </body>
 </html>

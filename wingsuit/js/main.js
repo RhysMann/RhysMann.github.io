@@ -9,9 +9,10 @@ import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
-let save = { best: {}, medals: {}, suit: 0, q: 'auto', inv: false, mus: true, snd: true, line: true, plays: 0, daily: {} };
+let save = { best: {}, medals: {}, suit: 0, q: 'auto', inv: false, mus: true, snd: true, line: true, fp: false, manual: false, plays: 0, daily: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode */ }
-let ghosts = {}; try { ghosts = JSON.parse(localStorage.getItem(KEY + 'g') || '{}'); } catch { /* private mode */ }
+// bump the ghost key whenever the flight lines change, or old ghosts fly through walls
+let ghosts = {}; try { ghosts = JSON.parse(localStorage.getItem(KEY + 'g3') || '{}'); } catch { /* private mode */ }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.body.classList.add('touch');
 
@@ -53,7 +54,7 @@ function load(id, daily) {
   dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(daily ? daily.mood : qs.get('mood') || def.mood);
   course = buildCourse(def, daily ? 17 : 22); fx.setCourse(course); R.terrU.uSnowLine.value = R.moodName === 'noon' ? 2850 : 2950;
 }
-function newSim() { sim = new Sim(course); sim.houses = R.houses; acc = 0; rec = []; shownScore = 0; fx.reset(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = 100; R.cut = true; place(1); }
+function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = 100; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
 function start(id, daily) {
   snd.init(); load(id, daily); newSim(); mode = 'play'; show('hud'); save.plays++; persist(); $('gl').focus({ preventScroll: true });
@@ -65,8 +66,8 @@ function menu() { mode = 'menu'; load(sel); newSim(); ghost.obj.visible = false;
 function finish(crashed) {
   const s = sim, id = course.def.id, md = dailyRun ? 0 : crashed ? 0 : course.def.medals.filter(m => s.score >= m).length, st = Math.round(s.score); let prev, key = dailyRun ? 'd' + dailyRun.key : id, before = stars();
   if (dailyRun) { prev = save.daily[dailyRun.key] || 0; if (st > prev) save.daily = { [dailyRun.key]: st }; } else { prev = save.best[id] || 0; if (st > prev) save.best[id] = st; save.medals[id] = Math.max(save.medals[id] || 0, md); }
-  if (st > prev) { ghosts[key] = rec; for (const k of Object.keys(ghosts)) if (k[0] === 'd' && dailyRun && k !== key) delete ghosts[k]; try { localStorage.setItem(KEY + 'g', JSON.stringify(ghosts)); } catch { /* storage full */ } } persist();
-  const pct = Math.round(s.progress() * 100), M = course.def.medals; $('otitle').textContent = crashed ? ['Wall won.', 'Too close.', 'Impact.', 'So near.'][save.plays % 4] : md === 3 ? 'Gold line.' : md ? 'Clean landing.' : 'Canopy open.';
+  if (st > prev) { ghosts[key] = rec; for (const k of Object.keys(ghosts)) if (k[0] === 'd' && dailyRun && k !== key) delete ghosts[k]; try { localStorage.setItem(KEY + 'g3', JSON.stringify(ghosts)); } catch { /* storage full */ } } persist();
+  const pct = Math.round(s.progress() * 100), M = course.def.medals; $('otitle').textContent = crashed ? sim.stray ? 'Off course.' : ['Wall won.', 'Too close.', 'Impact.', 'So near.'][save.plays % 4] : md === 3 ? 'Gold line.' : md ? 'Clean landing.' : 'Canopy open.';
   $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + course.def.name + (crashed ? `. ${pct}% of the way down.` : ' complete.') + (st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
   $('omedals').innerHTML = dailyRun ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [['Time', (s.t / PACE).toFixed(1) + ' s'], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m'], ['Best multiplier', '×' + s.maxMult], ['Gates', s.hits + ' / ' + course.gates.length], ['Time bonus', fmt(s.timeBonus || 0)]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   const un = SUITS.filter(u => u.need > before && u.need <= stars()), nx = SUITS.find(u => u.need > stars()); $('ounlock').textContent = un.length ? `${un.map(u => u.name).join(' and ')} suit unlocked.` : crashed && s.score >= M[0] && !dailyRun ? 'That score was good for a medal. You have to land it.' : !crashed && !dailyRun && md < 3 ? `${fmt(M[md] - s.score)} more for ${['bronze', 'silver', 'gold'][md]}.` : nx && !dailyRun ? `${nx.need - stars()} more medal${nx.need - stars() > 1 ? 's' : ''} unlocks the ${nx.name} suit.` : '';
@@ -89,9 +90,9 @@ function bind() {
   $('suits').onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i; if (SUITS[i].need > stars()) { b.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], 160); return; } snd.init(); snd.click(); setSuit(i); drawMenu(); };
   $('fly').onclick = () => start(sel); $('daily').onclick = () => { const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { sel = COURSES[(COURSES.findIndex(c => c.id === course.def.id) + 1) % 4].id; start(sel); };
   $('pausebtn').onclick = pause; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('resume').textContent = 'Done'; show('pause'); };
-  $('sq').value = save.q; $('sinv').checked = save.inv; $('smus').checked = save.mus; $('ssnd').checked = save.snd; $('sline').checked = save.line;
+  $('sq').value = save.q; $('sinv').checked = save.inv; $('smus').checked = save.mus; $('ssnd').checked = save.snd; $('sline').checked = save.line; $('sman').checked = save.manual; const inv = () => { $('sinv').hidden = $('linv').hidden = !save.manual; }; inv(); $('sman').onchange = e => { save.manual = e.target.checked; sim.auto = !save.manual; inv(); persist(); }; $('sview').onchange = e => setView(e.target.value === '1'); $('viewbtn').onclick = e => { setView(!save.fp); e.currentTarget.blur(); $('gl').focus({ preventScroll: true }); }; setView(save.fp);
   $('sq').onchange = e => { save.q = e.target.value; persist(); location.reload(); }; $('sinv').onchange = e => { save.inv = e.target.checked; persist(); }; $('smus').onchange = e => { snd.music = save.mus = e.target.checked; persist(); }; $('ssnd').onchange = e => { save.snd = e.target.checked; snd.setOn(save.snd); persist(); }; $('sline').onchange = e => { save.line = e.target.checked; persist(); };
-  addEventListener('keydown', e => { if (e.target.closest?.('select,input')) return; const k = e.code; if (/^(Arrow|Space)/.test(k) && mode === 'play') e.preventDefault(); if (e.repeat) return; inp.keys[k] = 1; if (/Arrow|Key[WASD]$/.test(k)) inp.useMouse = false;
+  addEventListener('keydown', e => { if (e.target.closest?.('select,input')) return; const k = e.code; if (/^(Arrow|Space)/.test(k) && mode === 'play') e.preventDefault(); if (e.repeat) return; inp.keys[k] = 1; if (k === 'KeyV' && mode !== 'menu') setView(!save.fp); if (/Arrow|Key[WASD]$/.test(k)) inp.useMouse = false;
     if (k === 'KeyR' && (mode === 'play' || mode === 'over')) retry(); else if (mode === 'over' && (k === 'Space' || k === 'Enter') && !(k === 'Enter' && e.target.closest?.('button')) && stateT > .35) { e.preventDefault(); retry(); } else if (k === 'Escape' || k === 'KeyP') mode === 'play' ? pause() : mode === 'pause' ? unpause() : mode === 'over' ? menu() : 0; else if (mode === 'menu' && (k === 'Space' || k === 'Enter') && !e.target.closest?.('button')) { e.preventDefault(); start(sel); } });
   addEventListener('keyup', e => { delete inp.keys[e.code]; if (e.code === 'Space' && mode === 'over') e.preventDefault(); }); addEventListener('blur', () => { inp.keys = {}; inp.down = false; pause(); }); document.addEventListener('visibilitychange', () => document.hidden && pause());
   const c = $('gl'); addEventListener('pointermove', e => { if (e.pointerType === 'touch') { if (inp.touch && e.pointerId === inp.touch.id) { const r = Math.min(innerWidth, innerHeight) * .17; inp.tx = clamp((e.clientX - inp.touch.x) / r, -1, 1); inp.ty = clamp((e.clientY - inp.touch.y) / r, -1, 1); } return; } if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) inp.useMouse = true; const m = Math.min(innerWidth, innerHeight) * .42; inp.mx = clamp((e.clientX - innerWidth / 2) / m, -1, 1); inp.my = clamp((e.clientY - innerHeight * .5) / m, -1, 1); });
@@ -104,7 +105,7 @@ function read(dt) {
   const K = inp.keys; let x = (K.ArrowRight || K.KeyD || 0) - (K.ArrowLeft || K.KeyA || 0), y = (K.ArrowDown || K.KeyS || 0) - (K.ArrowUp || K.KeyW || 0), b = K.Space || K.ShiftLeft || K.ShiftRight || inp.down || inp.tb;
   if (inp.touch) { x = inp.tx; y = inp.ty; } else if (inp.useMouse && !x && !y) { const cv = v => Math.sign(v) * Math.max(0, Math.abs(v) - .05) ** 1.25; x = cv(inp.mx); y = cv(inp.my); }
   let p; try { p = [...navigator.getGamepads()].find(Boolean); } catch { /* blocked */ } if (p) { const dz = v => Math.abs(v) < .12 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { x = dz(p.axes[0]); y = dz(p.axes[1]); } const a = p.buttons[0]?.pressed || p.buttons[7]?.pressed; b = b || a; if (a && !padWas && stateT > .4) { if (mode === 'over') retry(); else if (mode === 'menu') start(sel); } padWas = a; }
-  if (!save.inv) y = -y; /* up dives, down flares; the setting flips it */ const k = 1 - Math.exp(-dt * 11); inp.sx += (x - inp.sx) * k; inp.sy += (y - inp.sy) * k; return [clamp(inp.sx, -1, 1), clamp(inp.sy, -1, 1), !!b];
+  if (!save.inv) y = -y; /* up dives, down flares; the setting flips it */ const dig = !inp.touch && !inp.useMouse && Math.abs(x) === 1, k = 1 - Math.exp(-dt * 11); if (dig) x *= .62; /* keys are all or nothing, so soften them */ inp.sx += (x - inp.sx) * k; inp.sy += (y - inp.sy) * k; return [clamp(inp.sx, -1, 1), clamp(inp.sy, -1, 1), !!b];
 }
 
 // ------------------------------------------------------------------ presentation
@@ -113,7 +114,7 @@ function call(t, p) { $('call').textContent = t; $('pop').textContent = p; resta
 function events() {
   const live = mode === 'play'; for (const [k, a, b, c] of sim.ev) {
     if (k === 'gate') { fx.gates[a].burst = 1; if (live) { snd.gate(c - 1); $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); R.post.kick = 1; } }
-    else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'miss') { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
+    else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss') { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
     if (k === 'crash') { const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
     if (k === 'done') { stateT = 0; slow = .45; me.canopy.visible = true; me.canopy.scale.setScalar(.05); if (live) { snd.canopy(); fx.gates[sim.C.gates.length - 1].burst = 1; } }
   } sim.ev.length = 0;
@@ -123,6 +124,17 @@ let pv = { x: 0, y: 0, z: 0, yaw: 0, gam: 0, bank: 0 };
 function place(a) { // interpolated pose between fixed steps
   const s = sim, o = me.obj, L = k => lerp(pv[k], s[k], a); if (Math.abs(pv.x - s.x) + Math.abs(pv.z - s.z) > 20) for (const k in pv) pv[k] = s[k];
   o.position.set(L('x'), L('y'), L('z')); E.set(L('gam') + .10, -L('yaw'), -L('bank')); o.quaternion.setFromEuler(E); me.u.uRel.value = s.agl; me.u.uFlut.value = clamp(s.v / 60, .4, 1.6); me.u.uSpread.value = clamp(s.gam + .6, 0, 1) * .8;
+}
+function setView(v) { save.fp = v; persist(); $('sview').value = v ? '1' : '0'; $('viewbtn').setAttribute('aria-pressed', v); }
+const fpOn = () => save.fp && sim.state === 'fly' && (mode === 'play' || mode === 'pause');
+// inside the goggles: eyes at the pilot's head, looking along the flight path and leaning with the turns
+function goggles(dt) {
+  const s = sim, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), side = V3(Math.cos(s.yaw), 0, Math.sin(s.yaw)), sp = clamp((s.v - 35) / 60, 0, 1.3);
+  camP.copy(me.obj.position).addScaledVector(f, .75).add(V3(0, .22, 0)); const tgt = V3().copy(camP).addScaledVector(f, 16).addScaledVector(side, Math.sin(s.bank) * 2.6).add(V3(0, .7, 0));
+  q1.setFromRotationMatrix(new THREE.Matrix4().lookAt(camP, tgt, V3(0, 1, 0))); q1.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), -s.bank * .55)); camQ.slerp(q1, R.cut ? 1 : 1 - Math.exp(-dt * 16));
+  const F = Math.min(108, 76 + sp * 18 + s.boosting * 12); fov += (F - fov) * (1 - Math.exp(-dt * 5)); const sh = calm ? 0 : shake * .5 + clamp((s.v - 60) / 50, 0, 1) * .10 + s.prox * .06 + s.boosting * .08, t = time * 43;
+  R.cam.position.copy(camP); R.cam.quaternion.copy(camQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.1) * sh * .016, Math.sin(t * .9 + 4) * sh * .012, Math.sin(t * 1.3 + 2) * sh * .02))); setFov(fov);
+  const l = calm ? 0 : sh * 5; $('gog').firstElementChild.style.transform = `translate(${(-s.bank * 5 + Math.sin(t * .9) * l).toFixed(1)}px,${(Math.sin(t * 1.1) * l).toFixed(1)}px) scale(1.012)`;
 }
 function chase(dt) {
   const s = sim, o = me.obj, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), sp = clamp((s.v - 35) / 60, 0, 1.3), narrow = R.cam.aspect < 1 ? 1.25 : 1; let dist = (4.3 + sp * 1.0 - s.boosting * .3) * narrow;
@@ -156,7 +168,7 @@ function hud(dt) {
     if (off) { let x = cs.x, y = cs.y; const l = Math.hypot(x, y) || 1; x /= l; y /= l; a.style.left = 50 + x * 37 + '%'; a.style.top = 50 - y * 30 + '%'; a.firstElementChild.style.transform = `rotate(${Math.atan2(x, y)}rad)`; }
     else { mk.style.left = clamp(50 + top.x * 50, 5, 95) + '%'; mk.style.top = clamp(50 - top.y * 50, 20, 88) + '%'; }
   } else a.style.display = mk.style.display = 'none';
-  if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Fly close to the ground to build your multiplier'], [10.3, 14.5, T ? 'Hold Boost when the bar fills' : 'Hold Space to boost'], [15.3, 19, T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').classList.toggle('on', !!h); if (h) $('hint').textContent = h[2]; } else $('hint').classList.remove('on');
+  if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Skim the rock to build your multiplier'], [10.3, 14.5, T ? 'Hold Boost when the bar fills' : 'Hold Space to boost'], [15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').classList.toggle('on', !!h); if (h) $('hint').textContent = h[2]; } else $('hint').classList.remove('on');
 }
 
 // ------------------------------------------------------------------ main loop
@@ -174,7 +186,8 @@ export function frame(ms, forced) {
   if (sim.state === 'crash') { me.body.rotation.x += dt * slow * 9; me.body.rotation.z += dt * slow * 6; R.post.hurt = Math.min(1, stateT * 3) * (live || mode === 'over' ? .55 : 0); R.post.desat = Math.min(.6, stateT); slow = Math.max(.02, slow - dt * .15); if (live && stateT > .75) finish(true); if (demo && stateT > 1.5) newSim(); }
   if (sim.state === 'fly' && dt) fx.emit(me.obj, .8 + sim.boosting * .6);
   shake *= Math.exp(-dt * 4.5); R.post.flash *= Math.exp(-dt * 5); R.post.kick = (R.post.kick || 0) * Math.exp(-dt * 6); R.post.ca = calm ? .004 : 0.003 + sim.boosting * .012 + R.post.kick * .03; R.post.mb = calm ? .08 : .25; eye(dt);
-  if (dt || forced) { if (demo) cinema(dt); else if (sim.state === 'fly') chase(dt); else endCam(dt); } if (paused) R.post.mb = 0;
+  const fp = fpOn(); me.obj.visible = !fp; if ($('gog').hidden === fp) { $('gog').hidden = !fp; if (sim.state === 'fly') { R.cut = true; if (!fp) { const c = Math.cos(sim.gam); camP.copy(me.obj.position).add(V3(-Math.sin(sim.yaw) * 5 * c, 1.3 - Math.sin(sim.gam) * 5, Math.cos(sim.yaw) * 5 * c)); } } }
+  if (dt || forced) { if (demo) cinema(dt); else if (sim.state === 'fly') fpOn() ? goggles(dt) : chase(dt); else endCam(dt); } if (paused) R.post.mb = 0;
   if (gRun && ghost.obj.visible) { const u = sim.t * 10, i = Math.floor(u), a = gRun[i], b = gRun[i + 1]; if (a && b && !demo) { const t = u - i, l = k => lerp(a[k], b[k], t); ghost.obj.position.set(l(0), l(1), l(2)); E.set(l(4) / 100 + .1, -l(3) / 100, -l(5) / 100); ghost.obj.quaternion.setFromEuler(E); const near = ghost.obj.position.distanceTo(R.cam.position); ghost.u.uGhost.value = clamp((near - 3) / 7, 0, .9); } else ghost.obj.position.y = -1e4; }
   const su = fx.streak.material.uniforms, vf = clamp((sim.v - 38) / 55, 0, 1); su.uVel.value.set(Math.sin(sim.yaw), Math.tan(sim.gam), -Math.cos(sim.yaw)); su.uLen.value = .5 + vf * 6 + sim.boosting * 5; su.uA.value = demo || sim.state !== 'fly' ? 0 : vf * .10 + sim.boosting * .10; su.uCol.value.setScalar(.5 / R.mood.exp / 3);
   fx.update(dt, sim, live && sim.state === 'fly'); me.sync(); if (live) hud(dt);
