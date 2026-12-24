@@ -1,0 +1,5 @@
+const { chromium } = require('playwright'), fs = require('fs'); (async () => { const [,, out, mode] = process.argv; const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('console', m => console.log(m.text().slice(0, 400))); p.on('pageerror', e => console.log(e.message)); await p.goto('http://localhost:8123/wingsuit/tools/scans/firs.html'); await p.waitForFunction('window.ok', null, { timeout: 15000 });
+  const save = async (f, a) => fs.writeFileSync(`${out}/${f}.png`, Buffer.from((await p.evaluate(a => shot(...a), a)).split(',')[1], 'base64'));
+  if (mode === 'look') { await save('l0', [0, 8, 1, 0, 700, 1000]); await save('l1', [1, 8, 1, 0, 700, 1000]); await save('l2', [0, 3, 1, 0, 700, 1000, [.62, .32]]); }
+  else for (const k of [0, 1]) for (const el of [5, 30, 62]) for (let a = 0; a < 8; a++) for (const m of [0, 1]) await save(`im_t${k}_${el}_${a}_${m}`, [k, el, a, m, 1024, 1536]);
+  await b.close(); })();

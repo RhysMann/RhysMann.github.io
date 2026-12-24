@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import * as S from './shaders.js';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height } from './world.js';
+import { spruce } from './spruce.js';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
 export const QUALITY = {
-  low: { mp: .5, out: 1, msaa: 0, shade: 1024, near: 0, far: 900, cloud: 0, shadow: false, grid: 1.9, hi: 0 },
-  medium: { mp: 1, out: 2.3, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1 },
-  high: { mp: 2.1, out: 4.2, msaa: 4, shade: 2048, near: 190, far: 1800, cloud: 34, shadow: true, grid: 1.35, hi: 1 },
+  low: { mp: .5, out: 1, msaa: 0, shade: 1024, near: 0, far: 900, cloud: 0, shadow: false, grid: 1.9, hi: 0, fir3: 38 },
+  medium: { mp: 1, out: 2.3, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1, fir3: 62 },
+  high: { mp: 2.1, out: 4.2, msaa: 4, shade: 2048, near: 190, far: 1800, cloud: 34, shadow: true, grid: 1.35, hi: 1, fir3: 95 },
 };
 const HAL = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 // Lighting setups. az: 0 = north, 90 = east. Sun and sky colours are derived from the atmosphere model.
@@ -95,6 +96,18 @@ export class Renderer {
       const o = new THREE.Mesh(l ? g1 : g0, m); o.frustumCulled = false; o.renderOrder = l; this.scene.add(o); this.levels.push(o);
     }
   }
+  // only the trees in view, nearest shapes in full; places come from the same lattice the GPU uses
+  updateFirs() {
+    const c = this.cam.position, R = this.q.fir3 + 12, e = this.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, full = this.q.fir3 < 50 ? 14 : 26, half = Math.min(1.45, Math.atan(Math.tan(this.cam.fov * .00873) * this.cam.aspect) + .12), cs = Math.cos(half);
+    if (this.firAt.size > 6000) this.firAt.clear(); for (const f of this.firs) f.c = 0;
+    const steep = Math.abs(e[9]) > .6, i0 = Math.floor((c.x - R) / TREE_CELL), i1 = Math.floor((c.x + R) / TREE_CELL), j0 = Math.floor((c.z - R) / TREE_CELL), j1 = Math.floor((c.z + R) / TREE_CELL);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = i * 65536 + j; let t = this.firAt.get(k); if (t === undefined) { t = treeAt(i, j); if (t) { const a = hash3(i, j), b = hash3(i + 7919, j); t.a = b[1] * 6.2832; t.t = b[2]; t.p = t.x * .05 + t.z * .07 + a[0] * 3; } this.firAt.set(k, t); } if (!t) continue;
+      const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d >= R || (!steep && d > 9 && ((dx + fx / fl * 6) * fx + (dz + fz / fl * 6) * fz) / fl < (d + 6) * cs - 6)) continue;
+      const f = this.firs[(t.t >= .8 ? 1 : 0) + (d > full ? 2 : 0)], o = f.c * 4; if (f.c >= f.n) continue; f.b[0].array.set([t.x, t.y, t.z, t.h], o); f.b[1].array.set([t.a, t.t, t.p, d], o); f.c++;
+    }
+    for (const f of this.firs) { f.g.instanceCount = f.c; f.m.visible = f.c > 0; for (const b of f.b) { b.clearUpdateRanges(); b.addUpdateRange(0, f.c * 4); b.needsUpdate = true; } }
+  }
   updateTerrain() {
     const c = this.cam.position;
     this.levels.forEach((o, l) => { const s = this.q.grid * 2 ** l, u = o.material.uniforms; u.uS.value = s; u.uC.value.set(Math.round(c.x / s / 2) * 2, Math.round(c.z / s / 2) * 2); });
@@ -103,7 +116,14 @@ export class Renderer {
     const q = this.q, geo = grid => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const c = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { c[i * 2] = i % grid; c[i * 2 + 1] = i / grid | 0; } g.setAttribute('cell', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = grid * grid; return g; };
     const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
       const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: depth ? { DEPTH: 1 } : a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
-    this.scene.add(mk(q.far, false)); if (q.shadow) this.shadowMeshes.push(mk(q.near, true));
+    const flat = mk(q.far, false); flat.material.uniforms.uR0.value = q.fir3; this.scene.add(flat);
+    // whole 3D spruces around the camera; the flat ones take over past fir3 metres
+    this.firs = [0, 1, 2, 3].map(i => {
+      const s = spruce(i & 1, i > 1), g = new THREE.InstancedBufferGeometry(), n = 420, b = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('position', new THREE.BufferAttribute(s.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(s.U, 2)); g.setAttribute('k', new THREE.BufferAttribute(s.K, 3)); g.setIndex(new THREE.BufferAttribute(s.I, 1)); g.setAttribute('at', b[0]); g.setAttribute('ab', b[1]); g.instanceCount = 0;
+      const a2c = q.msaa > 0, m = new THREE.Mesh(g, this.mat(S.SPRUCE_V, S.SPRUCE_F, { uR1: { value: q.fir3 }, uSp: { value: W.tex.sp }, uSpN: { value: W.tex.spN }, uBark: { value: W.tex.bark } }, { side: THREE.DoubleSide, defines: a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return { g, b, m, n, c: 0 };
+    }); this.firAt = new Map();
+    if (q.shadow) this.shadowMeshes.push(mk(q.near, true));
   }
   buildChalets() {
     const p = [], n = [], mt = [], ao = []; const quad = (a, b, c, d, m, o = 1) => { const A = V3(...a), B = V3(...b), C = V3(...c), nn = B.clone().sub(A).cross(C.clone().sub(A)).normalize(); for (const v of [a, b, c, a, c, d]) { p.push(...v); n.push(nn.x, nn.y, nn.z); mt.push(m); ao.push(o); } };
@@ -145,7 +165,7 @@ export class Renderer {
     const v = x => ({ value: x }), fsm = (f, u) => new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false });
     this.invVP = new THREE.Matrix4(); this.prevVP = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.sp = new THREE.Vector2();
     this.cloudMat = this.mat(S.FSV, S.CLOUD_F, { uDepth: v(null), uVol: v(W.tex.vol), uInvVP: v(this.invVP), uCl: v(V3()), uCloudY: v(new THREE.Vector2()), uFrame: v(0), uSteps: v(this.q.cloud) }, { depthTest: false, depthWrite: false });
-    this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)), uAO: v(0), uAR: v(new THREE.Vector2()), uSS: v(null) });
+    this.beamMat = fsm(S.BEAM_F, { ...this.U, uDepth: v(null), uInvVP: v(this.invVP), uFrame: v(0), uBeam: v(.00042) }); this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)), uAO: v(0), uAR: v(new THREE.Vector2()), uSS: v(null) });
     this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
     this.adaptMat = fsm(S.ADAPT_F, { uT: v(null), uPrev: v(null), uK: v(1) }); this.adapt = [0, 1].map(() => this.rt(1, 1)); this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
@@ -163,15 +183,15 @@ export class Renderer {
   setScale(s) { this.scale = s; this.resize(this.w, this.h); }
   render(time, focus) {
     const r = this.r, U = this.U, cam = this.cam, P = this.post, m = this.mood; r.info.reset(); this.frame++; cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uTime.value = time;
-    const snap = this.cut; this.updateTerrain(); this.renderShadow(focus || cam.position);
+    const snap = this.cut; this.updateTerrain(); this.updateFirs(); this.renderShadow(focus || cam.position);
     // draw a fraction of a pixel off centre; everything after this uses the straight camera
     const P0 = cam.projectionMatrix.clone(), jn = this.frame % 16 + 1, jx = HAL(jn, 2) - .5, jy = HAL(jn, 3) - .5; cam.projectionMatrix.elements[8] -= jx * 2 / this.rw; cam.projectionMatrix.elements[9] -= jy * 2 / this.rh;
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, cam); cam.projectionMatrix.copy(P0);
     this.prevVP.copy(this.frame > 1 && !this.cut ? this.VP : this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.cut = false;
     this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.invVP.copy(this.VP).invert();
-    const D = this.main.depthTexture, on = 0; // clouds are in the photographed sky
+    const D = this.main.depthTexture, on = this.q.shadow ? 1 : 0;
     { const u = this.finalMat.uniforms.uPil.value; this.pil0 = (this.pil0 || u.clone()).copy(u); if (P.pilot) { const q = V3().copy(P.pilot).project(cam), z = V3().copy(P.pilot).applyMatrix4(cam.matrixWorldInverse).z; u.set(q.x * .5 + .5, q.y * .5 + .5, -z, 1.5 / Math.max(1, -z) / Math.tan(cam.fov * .00873) * .5 * 1.5); } else u.set(0, 0, -99, 0); }
-    if (on) { const c = this.cloudMat.uniforms; c.uDepth.value = D; c.uFrame.value = this.frame % 8; this.pass(this.cloudMat, this.cloud); }
+    if (on) { const c = this.beamMat.uniforms; c.uDepth.value = D; c.uFrame.value = this.frame % 8; this.pass(this.beamMat, this.cloud); }
     { const V = cam.matrixWorldInverse.clone(); V.setPosition(0, 0, 0); this.relVP.multiplyMatrices(cam.projectionMatrix, V).invert(); }
     const aoOn = this.q.shadow || this.tight; if (aoOn) { const a = this.aoMat.uniforms; a.uDepth.value = D; a.uAsp.value = this.w / this.h; a.uTan.value = Math.tan(cam.fov * .00873); a.uPx.value.set(1 / this.rw, 1 / this.rh); this.pass(this.aoMat, this.ao); }
     let c = this.compMat.uniforms; c.uAO.value = aoOn ? 1 : 0; c.uSS.value = this.ao.texture; c.uAR.value.set(this.ao.width, this.ao.height); c.uNF.value.x = cam.near; c.uScene.value = this.main.texture; c.uCloud.value = this.cloud.texture; c.uDepth.value = D; c.uOn.value = on; c.uCR.value.set(this.cloud.width, this.cloud.height); this.pass(this.compMat, this.comp);
@@ -185,7 +205,7 @@ export class Renderer {
     // sun on screen -> god rays + flare
     const s = U.uSun.value, q = V3().copy(cam.position).addScaledVector(s, 5e4).project(cam), f = V3(); cam.getWorldDirection(f); const facing = f.dot(s); this.sp.set(q.x * .5 + .5, q.y * .5 + .5);
     const edge = Math.max(Math.abs(q.x), Math.abs(q.y)); let vis = facing > .1 ? Math.max(0, 1 - Math.max(0, edge - .7) / .9) : 0;
-    if (vis > 0) { const t = this.sunHit(s); this.sunV = (this.sunV ?? t) + (t - (this.sunV ?? t)) * .2; c = this.raysMat.uniforms; c.uDepth.value = D; c.uCloud.value = this.cloud.texture; c.uOn.value = on; this.pass(this.raysMat, this.rays); }
+    if (vis > 0) { const t = this.sunHit(s); this.sunV = (this.sunV ?? t) + (t - (this.sunV ?? t)) * .2; c = this.raysMat.uniforms; c.uDepth.value = D; c.uCloud.value = this.cloud.texture; c.uOn.value = 0; this.pass(this.raysMat, this.rays); }
     c = this.finalMat.uniforms; c.uScene.value = this.sharp.texture; c.uBloom.value = this.mips[0].texture; c.uRays.value = this.rays.texture; c.uDepth.value = D; c.uExp.value = m.exp * P.exp; c.uMB.value = P.mb; c.uTime.value = time % 10; c.uFlash.value = P.flash; c.uDof.value = P.dof || 0; c.uFoc.value = P.foc || 3; c.uFear.value = P.fear || 0; c.uHurt.value = P.hurt; c.uSat.value = m.sat * (1 - P.desat); c.uCon.value = m.con; c.uCA.value = P.ca; c.uAsp.value = this.w / this.h; c.uSunVis.value = vis * (this.sunV ?? 1); c.uTintS.value.set(...m.ts); c.uTintH.value.set(...m.th);
     this.pass(this.finalMat, this.ldr); c = this.lensMat.uniforms; c.uT.value = this.ldr.texture; c.uPx.value.set(1 / this.ow, 1 / this.oh); c.uTime.value = time % 10; this.pass(this.lensMat, null);
   }

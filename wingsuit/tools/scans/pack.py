@@ -23,7 +23,7 @@ def trees():
             for r,e in enumerate((5,30,62)):
                 for a in range(8):
                     im=np.asarray(Image.open(f'im_t{t}_{e}_{a}_{k}.png').convert('RGBA'),np.float32)/255;al=im[...,3:];rgb=im[...,:3]
-                    pm=(rgb*al).reshape(384,2,256,2,3).mean((1,3));m=al.reshape(384,2,256,2,1).mean((1,3))
+                    pm=(rgb*al).reshape(384,4,256,4,3).mean((1,3));m=al.reshape(384,4,256,4,1).mean((1,3))
                     c=pm.copy();w=m.copy()   # bleed colour into transparent texels
                     out=np.where(w>0,c/np.maximum(w,1e-4),0)
                     for s in(2,6,18,50):

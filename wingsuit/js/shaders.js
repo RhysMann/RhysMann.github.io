@@ -146,12 +146,12 @@ void main(){ vec3 P=vP; dX=dFdx(P); dY=dFdy(P); float D=length(P-uCam); vec3 V=(
 
 // ---------- conifers: relightable impostors of scanned firs (2 trees x 3 elevations x 8 azimuths) ----------
 export const TREE_V = COMMON + TREEPLACE + /* glsl */`
-attribute vec2 cell; uniform float uGrid,uR0,uR1; varying vec3 vP; varying vec4 vCell; varying vec2 vQ; varying vec3 vT; varying float vRel;
+attribute vec2 cell; uniform float uGrid,uR0,uR1; varying vec3 vP; varying float vF; varying vec4 vCell; varying vec2 vQ; varying vec3 vT; varying float vRel;
 #ifdef DEPTH
 uniform mat4 uSMat;
 #endif
 void main(){ vec2 cc=floor(uCam.xz/${f(TREE_CELL)}); vec2 c=cell+uGrid*floor((cc-cell)/uGrid+.5); ivec2 ic=ivec2(c); vec3 a=vec3(h3(ic))/1023.; vec3 b=vec3(h3(ic+ivec2(7919,0)))/1023.;
-  vec2 p=(c+.15+a.xy*.7)*${f(TREE_CELL)}; float d=distance(p,uCam.xz); gl_Position=vec4(2.,2.,2.,1.); vP=vec3(0.); vCell=vec4(0.); vQ=vec2(0.); vT=vec3(0.); vRel=0.;
+  vec2 p=(c+.15+a.xy*.7)*${f(TREE_CELL)}; float d=distance(p,uCam.xz); gl_Position=vec4(2.,2.,2.,1.); vP=vec3(0.); vCell=vec4(0.); vQ=vec2(0.); vT=vec3(0.); vRel=0.; vF=1.;
   if(d<uR0||d>=uR1||max(abs(p.x),abs(p.y))>${f(HALF - 500)}) return;
   if(textureLod(uMask,uvI(p),0.).g<.25+a.z*.5) return; if(textureLod(uBase,uvI(p),0.).z>.75) return;
   float y=terrainH(p,2.); if(y>2350.) return; float hh=(13.+15.*b.x)*(1.-.35*smoothstep(1700.,2350.,y)); hh*=smoothstep(uR1,uR1*.9,d)*.999+.001;
@@ -163,7 +163,7 @@ void main(){ vec2 cc=floor(uCam.xz/${f(TREE_CELL)}); vec2 c=cell+uGrid*floor((cc
 #endif
   vec3 rt=normalize(vec3(v.z,0.,-v.x)+vec3(1e-5,0.,0.)); vec3 up=cross(v,rt); float el=degrees(asin(clamp(v.y,-1.,1.)))+(a.x-.5)*8.; float row=el<17.?0.:el<46.?1.:2.;
   float az=(atan(v.x,v.z)-an)/6.2832*8.; az=mod(az,8.); vCell=vec4(floor(az),mod(floor(az)+1.,8.),var*3.+row,fract(az)); vQ=position.xy*.5+.5; vT=vec3(cos(an),sin(an),b.z);
-  float sw=(position.y+1.)*.006*hh*sin(uTime*1.7+p.x*.05+p.y*.07+a.x*3.); float wide=var<.5?1.12:1.; vP=ce+rt*(position.x*.3533*hh*wide+sw)+up*position.y*.53*hh; vRel=max(vP.y-y,0.);
+  float sw=(position.y+1.)*.006*hh*sin(uTime*1.7+p.x*.05+p.y*.07+a.x*3.); float wide=var<.5?1.12:1.; vP=ce+rt*(position.x*.3533*hh*wide+sw)+up*position.y*.53*hh; vRel=max(vP.y-y,0.); vF=uR0>1.?clamp((d-uR0)/12.,0.,1.):1.;
 #ifdef DEPTH
   gl_Position=uSMat*vec4(vP,1.);
 #else
@@ -174,16 +174,36 @@ const FIR = /* glsl */`uniform sampler2D uFir,uFirN; varying vec4 vCell; varying
 vec2 firUV(){ float dz=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); float col=dz<vCell.w?vCell.y:vCell.x; return vec2((floor(col+.5)+vQ.x)/8.,(floor(vCell.z+.5)+1.-vQ.y)/6.); }
 `;
 export const TREE_DEPTH_F = FIR + /* glsl */`void main(){ if(textureLod(uFir,firUV(),1.).a<.4) discard; gl_FragColor=vec4(1.); }`;
-export const TREE_F = COMMON + NEARSHADOW + FIR + /* glsl */`varying vec3 vP; varying float vRel;
-void main(){ vec2 q=vQ*vec2(.125,-1./6.),gx=dFdx(q),gy=dFdy(q),u=firUV(); vec4 t=textureGrad(uFir,u,gx*.8,gy*.8); float mip=max(0.,log2(max(length(gx*vec2(2048.,2304.)),length(gy*vec2(2048.,2304.))))); float al=t.a*(1.+mip*.32);
+export const TREE_F = COMMON + NEARSHADOW + FIR + /* glsl */`varying vec3 vP; varying float vRel,vF;
+void main(){ if(vF<1.&&vF<=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))) discard; vec2 q=vQ*vec2(.125,-1./6.),gx=dFdx(q),gy=dFdy(q),u=firUV(); vec4 t=textureGrad(uFir,u,gx*.8,gy*.8); float mip=max(0.,log2(max(length(gx*vec2(2048.,2304.)),length(gy*vec2(2048.,2304.))))); float al=t.a*(1.+mip*.20);
 #ifdef A2C
   al=clamp((al-.42)/max(fwidth(al),.08)+.5,0.,1.); if(al<.02) discard;
 #else
   if(al<.42) discard; al=1.;
 #endif
-  vec3 V=normalize(uCam-vP); vec3 m=textureGrad(uFirN,u,gx,gy).rgb*2.-1.; vec3 N=normalize(vec3(m.x*vT.x+m.z*vT.y,m.y+.12,m.z*vT.x-m.x*vT.y)); vec3 alb=t.rgb*mix(vec3(.62,.80,.66),vec3(.95,1.04,.78),vT.z);
+  vec3 V=normalize(uCam-vP); vec3 m=textureGrad(uFirN,u,gx,gy).rgb*2.-1.; vec3 N=normalize(vec3(m.x*vT.x+m.z*vT.y,m.y+.12,m.z*vT.x-m.x*vT.y)); float lu=dot(t.rgb,vec3(.3,.6,.1)); vec3 alb=mix(vec3(lu),t.rgb,.86)*clamp(pow(lu/.085,1.2),.15,2.4)*mix(vec3(.28,.36,.38),vec3(.42,.45,.38),vT.z);
   float sh=bigShadow(vP.xz,vRel)*cloudShade(vP)*nearShadow(vP+uSun*1.6); float nl=max(dot(N,uSun)*.8+.2,0.); float bk=pow(max(dot(-V,uSun),0.),4.); float low=smoothstep(-.1,.75,vQ.y);
   float ao=texture2D(uBase,uvI(vP.xz)).a*(.48+.52*low); vec3 c=alb*(uSunCol*sh*(nl*(.45+.55*low)+bk*.35*vec3(1.,1.1,.55))+uAmb*ao*(N.y*.4+.6)*1.75+uSunCol*ao*vec3(1.,.95,.7)*.022); gl_FragColor=vec4(air(c,vP),al); }`;
+
+// ---------- conifers close by: whole 3D spruces (spruce.js), same lattice, same places ----------
+export const SPRUCE_V = COMMON + /* glsl */`
+attribute vec3 k; attribute vec4 at,ab; uniform float uR1; varying vec3 vP,vN,vK; varying vec2 vU; varying float vRel,vF,vTint; // at: place and height, ab: turn, tint, sway phase, distance
+void main(){ float hh=at.w,ca=cos(ab.x),sa=sin(ab.x),ph=ab.z,s=k.z*hh; vec3 q=position*hh; q.xz*=ab.y<.8?1.12:1.; q.x+=.012*hh*position.y*position.y*sin(uTime*1.7+ph); q.y+=s*(.020*sin(uTime*3.1+ph+position.y*40.+position.x*30.)+.010*sin(uTime*7.3+position.z*70.+ph));
+  vP=vec3(at.x+q.x*ca+q.z*sa,at.y-.35+q.y,at.z+q.z*ca-q.x*sa); vN=vec3(normal.x*ca+normal.z*sa,normal.y,normal.z*ca-normal.x*sa); vK=vec3(k.xy,position.y); vU=uv; vRel=max(q.y,0.); vTint=ab.y; vF=1.-clamp((ab.w-uR1)/12.,0.,1.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
+export const SPRUCE_F = COMMON + NEARSHADOW + /* glsl */`uniform sampler2D uSp,uSpN,uBark; varying vec3 vP,vN,vK; varying vec2 vU; varying float vRel,vF,vTint;
+void main(){ if(vF<1.&&vF<=1.-fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))) discard; bool wood=vK.x>.5; vec2 gx=dFdx(vU),gy=dFdy(vU); vec4 t=wood?vec4(textureGrad(uBark,vU,gx,gy).rgb*.8,1.):textureGrad(uSp,vU,gx*.7,gy*.7); float al=t.a;
+  if(!wood){ float mip=max(0.,log2(max(length(gx*vec2(1024.,2048.)),length(gy*vec2(1024.,2048.)))*.7)); al*=1.+mip*.13;
+#ifdef A2C
+    al=clamp((al-.45)/max(fwidth(al),.08)+.5,0.,1.); if(al<.02) discard;
+#else
+    if(al<.45) discard; al=1.;
+#endif
+  }
+  vec3 V=normalize(uCam-vP),N=normalize(vN); if(!wood){ vec3 m=textureGrad(uSpN,vU,gx,gy).rgb*2.-1.; vec3 T=normalize(cross(N,vec3(.3,.1,.9))); N=normalize(N+(T*m.x+cross(N,T)*m.y)*.75); }
+  float lu=dot(t.rgb,vec3(.3,.6,.1)); vec3 alb=wood?t.rgb:mix(vec3(lu),t.rgb,.86)*clamp(pow(lu/.115,1.7),.12,2.6)*mix(vec3(.23,.31,.33),vec3(.35,.38,.33),vTint)*mix(.80,1.12,smoothstep(.3,1.,vK.y));
+  float sh=bigShadow(vP.xz,vRel)*cloudShade(vP)*nearShadow(vP+uSun*.9+N*.25); float occ=vK.y,nl=max(dot(N,uSun)*.85+.15,0.); float bk=wood?0.:pow(max(dot(-V,uSun),0.),3.)*(.35+.65*occ);
+  float ao=texture2D(uBase,uvI(vP.xz)).a; vec3 H=normalize(V+uSun); float sp=wood?0.:pow(max(dot(N,H),0.),18.)*.05*occ;
+  vec3 c=alb*(uSunCol*sh*(nl*(.35+.65*occ)+bk*.8*vec3(1.05,1.15,.45))+uAmb*ao*occ*(N.y*.4+.6)*1.55+uSunCol*ao*occ*vec3(1.,.95,.7)*.022)+uSunCol*sh*sp*.5; gl_FragColor=vec4(air(c,vP),al); }`;
 
 // ---------- lit meshes: flyer, chalets, props ----------
 export const MESH_V = COMMON + /* glsl */`
@@ -338,6 +358,12 @@ void main(){ float z=textureLod(uDepth,vUv,0.).r; vec4 a=uInvVP*vec4(vUv*2.-1.,z
   if(dw>.001){ vec3 Q=uCam+d*(tw/dw); vec3 c=air(S/dw,Q); S=c*dw; }
   float fade=smoothstep(32000.,18000.,t0); gl_FragColor=vec4(S*fade,mix(1.,T,fade)); }`;
 
+// sunlight you can see: marches through the shadow maps so beams stop where trees and walls block them
+export const BEAM_F = COMMON + NEARSHADOW + /* glsl */`varying vec2 vUv; uniform highp sampler2D uDepth; uniform mat4 uInvVP; uniform float uFrame,uBeam;
+void main(){ float z=textureLod(uDepth,vUv,0.).r; vec4 a=uInvVP*vec4(vUv*2.-1.,z*2.-1.,1.); vec3 d=a.xyz/a.w-uCam; float L=length(d); d/=L; L=min(z>=1.?160.:L,700.); float mu=max(dot(d,uSun),0.); float ph=.035+.45*mu*mu*mu+1.6*pow(mu,14.);
+  float j=fract(52.98*fract(dot(gl_FragCoord.xy+uFrame*5.588,vec2(.0671,.00584)))),s=0.; for(int i=0;i<14;i++){ float u=(float(i)+j)/14.,t=L*u*u,dt=L*2.*u/14.; vec3 p=uCam+d*t; float w=exp(-t*.0021)*dt; if(w<.01) continue; float g=max(p.y-terrainH(p.xz,3.),0.); float m=.55+.9*exp(-g*.035)+.5*(textureLod(uNoise,(p.xz+p.y*.6)*.0045+uTime*.004,0.).b-.5); s+=w*m*bigShadow(p.xz,g)*nearShadow(p); }
+  gl_FragColor=vec4(uSunCol*vec3(1.,.93,.80)*s*ph*uBeam,exp(-s*uBeam*1.6)); }`;
+
 // ---------- post ----------
 export const COMP_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uCloud; uniform highp sampler2D uDepth; uniform vec2 uCR; uniform float uOn,uAO; uniform vec2 uNF,uAR; uniform sampler2D uSS;
 float lz(float z){ return uNF.x*uNF.y/(uNF.y-z*(uNF.y-uNF.x)); }
@@ -408,7 +434,7 @@ export const RING_V = /* glsl */`uniform vec3 uCam; uniform float uPxW,uTube; va
 export const GATE_F = /* glsl */`varying vec3 vL,vP,vN; uniform vec3 uCol,uCam; uniform float uTime,uA,uNext; void main(){ float f=abs(dot(normalize(uCam-vP),normalize(vN))); float an=atan(vL.y,vL.x);
   float run=smoothstep(.80,1.,fract(an*.4775-uTime*.9)); vec3 c=uCol*(1.+uNext*run*1.2); c=mix(uCol*.01,c,smoothstep(.50,.66,f)); gl_FragColor=vec4(c,uA); }`;
 export const TRAIL_V = `attribute float a; attribute float side; varying float vA,vS; varying vec3 vP; void main(){ vA=a; vS=side; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
-export const TRAIL_F = COMMON + /* glsl */`varying float vA,vS; varying vec3 vP; uniform vec3 uCol; void main(){ float e=1.-vS*vS; float n=texture2D(uNoise,vP.xz*.045+vP.y*.03).b*.6+texture2D(uNoise,vP.zy*.013).g*.6; float al=vA*e*e*smoothstep(.36,.82,n+e*.2)*.06; if(al<.004) discard; vec3 c=uCol*(uSunCol*.5+uAmb)*(.75+.4*n); gl_FragColor=vec4(air(c,vP),al); }`;
+export const TRAIL_F = COMMON + /* glsl */`varying float vA,vS; varying vec3 vP; uniform vec3 uCol; void main(){ float e=1.-vS*vS; float n=texture2D(uNoise,vP.xz*.045+vP.y*.03).b*.6+texture2D(uNoise,vP.zy*.013).g*.6; float al=vA*e*e*smoothstep(.36,.82,n+e*.2)*.06; if(al<.004) discard; float dc=distance(vP,uCam); al*=smoothstep(5.,16.,dc); vec3 c=mix(uCol,vec3(.75),.93)*(uSunCol*.35+uAmb)*(.75+.4*n); gl_FragColor=vec4(air(c,vP),al*.8); }`;
 export const STREAK_V = /* glsl */`attribute vec3 off; uniform vec3 uCam,uVel; uniform float uLen,uB; varying float vA; void main(){ vec3 p=mod(off-uCam+uB*.5,uB)-uB*.5; float d=length(p); vec3 dir=normalize(uVel); vec3 sd=normalize(cross(dir,p+vec3(.001))); vec3 w=uCam+p+dir*position.y*uLen+sd*position.x*.012*(1.+d*.05); vA=smoothstep(uB*.5,uB*.2,d)*smoothstep(1.5,5.,d); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 export const STREAK_F = `varying float vA; uniform vec3 uCol; uniform float uA; void main(){ gl_FragColor=vec4(uCol,vA*uA); }`;
 export const PUFF_V = `attribute vec3 vel; attribute vec2 dat; uniform float uAge,uPx; varying float vA; void main(){ float t=uAge; vec3 p=position+vel*(1.-exp(-t*2.2))/2.2+vec3(0.,-2.2*t*t*dat.y,0.); vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(uPx*dat.x*(1.+t*3.)/max(-m.z,.5),420.); vA=exp(-t*1.5)*(1.-exp(-t*30.)); }`;
