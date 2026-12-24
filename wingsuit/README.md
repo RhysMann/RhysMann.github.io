@@ -14,6 +14,8 @@ Run locally from the repository root: `python3 -m http.server`, then open `/wing
 
 When changing any JS or CSS, bump the `?v=` numbers in `index.html` so browsers do not mix old and new files.
 
+`js/canyon.js` carves the slot canyons into the elevation data at load time; each course's `gorge` settings in `js/game.js` control width, wall height and bends.
+
 URL options: `?q=low|medium|high`, `?mood=morning|afternoon|noon|golden|alpenglow`.
 
 Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Contains modified Copernicus Sentinel data 2022, 2025. Rock, ground, snow and fir scans: Poly Haven (CC0). three.js is MIT licensed (`vendor/LICENSE`).

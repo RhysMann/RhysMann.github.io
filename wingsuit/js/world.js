@@ -46,7 +46,7 @@ function floatTex(a, n) {
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
 
-export async function loadWorld(progress) {
+export async function loadWorld(progress, carve) {
   const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
   let done = 0; const total = names.length + 2;
@@ -58,17 +58,19 @@ export async function loadWorld(progress) {
   W.h = decodeHeight(hi, N, .2); W.hf = decodeHeight(hf, FN, 1);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
   // CPU copy of detail mip 2 (what the finest terrain level displaces with)
+  W.chalets = chalets; W.courses = courses; W.lines = {};
   const dp = pixels(detail), m = 128; W.det = new Float32Array(m * m * 2);
   for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) for (let c = 0; c < 2; c++) {
     let s = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) s += dp[((y * 4 + j) * 512 + x * 4 + i) * 4 + c];
     W.det[(y * m + x) * 2 + c] = s / 16 / 255;
   }
+  carve(); // canyons first: every texture below is built from the carved heights
+  const mc = document.createElement('canvas'); mc.width = mc.height = N; const mg = mc.getContext('2d'), mi = new ImageData(mp, N, N); for (let i = 0; i < N * N; i++) if (W.cut[i]) mp[i * 4 + 1] = 0; mg.putImageData(mi, 0, 0);
   W.tex = {
-    h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mask),
+    h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mc),
     md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), snow: tex(snow, { repeat: true, aniso: 16 }),
     det: tex(detail, { repeat: true, aniso: 1 }), noise: tex(noise, { repeat: true, aniso: 1 }), vol: volumeNoise(),
   };
-  W.chalets = chalets; W.courses = courses;
 }
 
 // Tileable 48^3 billow noise for volumetric clouds
