@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1420">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/world.js":"./js/world.js?v=2","./js/render.js":"./js/render.js?v=2","./js/shaders.js":"./js/shaders.js?v=2","./js/flyer.js":"./js/flyer.js?v=2","./js/audio.js":"./js/audio.js?v=2","./js/game.js":"./js/game.js?v=2"}}</script>
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
@@ -26,7 +26,7 @@
       <span class="sp"></span>
       <button id="opts" class="alt">Settings</button>
     </div>
-    <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Imagery: contains modified Copernicus Sentinel data 2022, 2025.</p>
+    <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Imagery: contains modified Copernicus Sentinel data 2022, 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
   </div>
 </section>
 
@@ -52,9 +52,9 @@
 
 <section id="pause" class="screen" hidden><div class="card"><h2 id="ptitle">Paused</h2>
   <div class="set"><label for="sq">Graphics</label><select id="sq"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-  <label for="sinv">Invert pitch</label><input type="checkbox" id="sinv"><label for="smus">Music</label><input type="checkbox" id="smus"><label for="ssnd">Sound</label><input type="checkbox" id="ssnd"><label for="sline">Flight line</label><input type="checkbox" id="sline"></div>
-  <p class="help">Steer with the mouse, arrow keys, WASD, a gamepad, or by dragging on a touch screen. Down dives for speed, up flares. Hold Space, Shift or the mouse button to boost. R restarts, Esc pauses.</p>
+  <label for="sinv">Swap up and down</label><input type="checkbox" id="sinv"><label for="smus">Music</label><input type="checkbox" id="smus"><label for="ssnd">Sound</label><input type="checkbox" id="ssnd"><label for="sline">Flight line</label><input type="checkbox" id="sline"></div>
+  <p class="help">Steer with the mouse, arrow keys, WASD, a gamepad, or by dragging on a touch screen. Up dives for speed, down climbs. Hold Space, Shift or the mouse button to boost. R restarts, Esc pauses.</p>
   <div class="row"><button id="resume" class="go">Resume</button><button id="quit" class="alt">Menu</button></div></div></section>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

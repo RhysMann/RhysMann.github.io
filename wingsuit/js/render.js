@@ -4,17 +4,17 @@ import { W, HALF, N, PX, FN, FPX, TREE_CELL, height } from './world.js';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 export const QUALITY = {
-  low: { px: .75, msaa: 0, shade: 1024, near: 0, far: 620, cloud: 0, shadow: false, grid: 1.9, hi: 0 },
-  medium: { px: 1, msaa: 2, shade: 1024, near: 120, far: 900, cloud: 20, shadow: true, grid: 1.6, hi: 1 },
-  high: { px: 1.5, msaa: 4, shade: 2048, near: 200, far: 1250, cloud: 34, shadow: true, grid: 1.35, hi: 1 },
+  low: { px: .75, msaa: 0, shade: 1024, near: 0, far: 900, cloud: 0, shadow: false, grid: 1.9, hi: 0 },
+  medium: { px: 1, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1 },
+  high: { px: 1.5, msaa: 4, shade: 2048, near: 190, far: 1800, cloud: 34, shadow: true, grid: 1.35, hi: 1 },
 };
 // Lighting setups. az: 0 = north, 90 = east. Sun and sky colours are derived from the atmosphere model.
 export const MOODS = {
-  morning: { el: 26, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .205, sat: 1.18, con: .16, ts: [0, .1, .25], th: [.3, .1, -.15] },
-  afternoon: { el: 34, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .180, sat: 1.22, con: .16, ts: [0, .08, .18], th: [.15, .06, -.08] },
-  noon: { el: 47, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [3300, 4400], cirrus: .45, exp: .135, sat: 1.22, con: .16, ts: [0, .08, .18], th: [.1, .05, -.05] },
-  golden: { el: 27, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .235, sat: 1.16, con: .16, ts: [0, .08, .28], th: [.42, .12, -.22] },
-  alpenglow: { el: 9, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .40, sat: 1.18, con: .16, ts: [.02, .05, .35], th: [.5, .06, -.12] },
+  morning: { el: 26, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.24, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
+  afternoon: { el: 34, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
+  noon: { el: 47, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.24, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
+  golden: { el: 27, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.24, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
+  alpenglow: { el: 9, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.24, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
 };
 
 // ---- small CPU port of the sky integral, used for sun colour + ambient ----
@@ -63,6 +63,8 @@ export class Renderer {
     for (let y = 97; y < 192; y += 3) { const s = (y + .5) / 96 - 1, el = s * s * Math.PI / 2, k = Math.sin(el) * Math.cos(el) * s; for (let x = 0; x < 384; x += 8) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) amb[c] += Math.min(THREE.DataUtils.fromHalfFloat(buf[o + c]), 12) * k; w += k; } }
     U.uAmb.value.set(...amb).multiplyScalar(3.3 / w); const s = U.uSunCol.value, A = U.uAmb.value;
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
+    // skylight in photographs is far less blue than single scattering predicts
+    for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .97), .38); }
     U.uHazeK.value = m.haze; U.uCloudShadow.value = .55; this.sky.material.uniforms.uCirrus.value = m.cirrus;
     this.cloudMat.uniforms.uCl.value.set(m.cl[0], m.cl[1], 0); this.cloudMat.uniforms.uCloudY.value.set(...m.cy);
     if (!this.shadeRT) { this.shadeRT = this.rt(this.q.shade, this.q.shade); this.shadeMat = this.mat(S.FSV, S.BAKE_SHADE, {}, { depthTest: false }); }
@@ -84,7 +86,7 @@ export class Renderer {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); return g;
     };
     const g0 = grid(false), g1 = grid(true), t = W.tex; this.levels = [];
-    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uRock: { value: t.rock }, uGrass: { value: t.grass }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
+    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
     this.terrU = shared;
     for (let l = 0; l < 10; l++) {
       const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } });
@@ -95,27 +97,11 @@ export class Renderer {
     const c = this.cam.position;
     this.levels.forEach((o, l) => { const s = this.q.grid * 2 ** l, u = o.material.uniforms; u.uS.value = s; u.uC.value.set(Math.round(c.x / s / 2) * 2, Math.round(c.z / s / 2) * 2); });
   }
-  treeGeo(tiers, seg, grid) {
-    const p = [], n = [], inf = [], id = []; let k = 0; const add = (x, y, z, nx, ny, nz, a) => { p.push(x, y, z); n.push(nx, ny, nz); inf.push(a, 0); return k++; };
-    if (seg > 5) { const a = []; for (let i = 0; i < 5; i++) { const t = i / 5 * 6.283; a.push(add(Math.cos(t) * .09, 0, Math.sin(t) * .09, Math.cos(t), 0, Math.sin(t), .1), add(Math.cos(t) * .05, .3, Math.sin(t) * .05, Math.cos(t), 0, Math.sin(t), .05)); } for (let i = 0; i < 5; i++) { const q = i * 2, r = (i + 1) % 5 * 2; id.push(a[q], a[q + 1], a[r], a[r], a[q + 1], a[r + 1]); } }
-    for (let t = 0; t < tiers; t++) {
-      const f = t / tiers, y0 = .08 + f * .86, r = (1 - f) ** .85 * (seg > 5 ? 1.08 : .92) + .05, hh = (seg > 5 ? 2.3 : 1.5) / tiers * (1 - f * .35), top = Math.min(1, y0 + hh), ring = [];
-      const c = add(0, top, 0, 0, 1, 0, .25);
-      for (let i = 0; i < seg; i++) { const a = (i + t * .5) / seg * 6.283, j = seg > 5 ? (i & 1 ? .66 : 1.06) * (.9 + .2 * Math.abs(Math.sin(i * 12.9 + t * 78.2))) : 1, x = Math.cos(a), z = Math.sin(a); ring.push(add(x * r * j, y0 + (seg > 5 && !(i & 1) ? -.035 : .0), z * r * j, x * .8, .6, z * .8, 1)); }
-      for (let i = 0; i < seg; i++) id.push(c, ring[(i + 1) % seg], ring[i]);
-      if (seg > 5) { const u = add(0, y0 + .03, 0, 0, -1, 0, .0); for (let i = 0; i < seg; i++) id.push(u, ring[i], ring[(i + 1) % seg]); }
-    }
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('info', new THREE.Float32BufferAttribute(inf, 2)); g.setIndex(id);
-    const cells = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { cells[i * 2] = i % grid; cells[i * 2 + 1] = i / grid | 0; }
-    g.setAttribute('cell', new THREE.InstancedBufferAttribute(cells, 2)); g.instanceCount = grid * grid; return g;
-  }
   buildTrees() {
-    const q = this.q, mk = (tiers, seg, r0, r1, far) => {
-      const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: r0 }, uR1: { value: r1 }, uFar: { value: far } }, g = this.treeGeo(tiers, seg, grid);
-      const m = new THREE.Mesh(g, this.mat(S.TREE_V, S.TREE_F, u, { side: far ? THREE.FrontSide : THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -1; this.scene.add(m); return { m, g, u };
-    };
-    if (q.near) { const a = mk(8, 12, 0, q.near, 0); const d = new THREE.Mesh(a.g, this.mat(S.TREE_V, S.DEPTH_F, a.u, { defines: { DEPTH: 1 }, side: THREE.DoubleSide })); d.frustumCulled = false; this.shadowMeshes.push(d); }
-    this.farTrees = mk(3, 5, q.near, q.far, 1);
+    const q = this.q, geo = grid => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const c = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { c[i * 2] = i % grid; c[i * 2 + 1] = i / grid | 0; } g.setAttribute('cell', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = grid * grid; return g; };
+    const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
+      const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: depth ? { DEPTH: 1 } : a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
+    this.scene.add(mk(q.far, false)); if (q.shadow) this.shadowMeshes.push(mk(q.near, true));
   }
   buildChalets() {
     const p = [], n = [], mt = [], ao = []; const quad = (a, b, c, d, m, o = 1) => { const A = V3(...a), B = V3(...b), C = V3(...c), nn = B.clone().sub(A).cross(C.clone().sub(A)).normalize(); for (const v of [a, b, c, a, c, d]) { p.push(...v); n.push(nn.x, nn.y, nn.z); mt.push(m); ao.push(o); } };

@@ -2,6 +2,8 @@
 import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
+// Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
+export const PACE = 1.45;
 export const COURSES = [
   { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 44, medals: [7000, 20000, 45000] },
   { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 92, medals: [18000, 40000, 60000] },
@@ -27,7 +29,7 @@ export function pointAt(C, s) { const i = Math.min(idxAt(C, s), C.pts.length - 2
 
 export class Sim {
   constructor(course) {
-    this.C = course; const p = course.pts[0], q = course.pts[8]; this.x = p[0]; this.y = Math.max(p[1], height(p[0], p[2]) + 3) + 2; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = -.55; this.bank = 0; this.v = 32; this.t = 0;
+    this.C = course; const p = course.pts[0], q = course.pts[8]; this.x = p[0]; this.y = Math.max(p[1], height(p[0], p[2]) + 3) + 2; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = -.55; this.bank = 0; this.v = 44; this.t = 0;
     this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = 0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0;
   }
   clearance() {

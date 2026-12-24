@@ -35,19 +35,26 @@ function tex(img, { srgb = false, repeat = false, aniso = 8, mip = true } = {}) 
   if (!mip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
   return t;
 }
+// photo-scanned materials packed into one array texture: cliff, broken cliff, scree, alpine rock, meadow, snow
+function layers(imgs, srgb) {
+  const n = 1024, a = new Uint8Array(n * n * 4 * imgs.length); imgs.forEach((im, i) => a.set(pixels(im), i * n * n * 4));
+  const t = new THREE.DataArrayTexture(a, n, n, imgs.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+}
 function floatTex(a, n) {
   const t = new THREE.DataTexture(a, n, n, THREE.RedFormat, THREE.FloatType);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
 }
 
 export async function loadWorld(progress) {
-  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'rock.jpg', 'grass.jpg', 'snow.jpg', 'detail.png', 'noise.png'];
+  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp',
+    ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
   const json = f => fetch('assets/' + f).then(r => { if (!r.ok) throw new Error('Could not load ' + f); return r.json(); }).then(tick);
   const [imgs, chalets, courses] = await Promise.all([
     Promise.all(names.map(n => loadImg('assets/' + n).then(tick))), json('chalets.json'), json('courses.json')]);
-  const [hi, hf, sat, satf, mask, rock, grass, snow, detail, noise] = imgs;
+  const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, ...scans] = imgs;
   W.h = decodeHeight(hi, N, .2); W.hf = decodeHeight(hf, FN, 1);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
   // CPU copy of detail mip 2 (what the finest terrain level displaces with)
@@ -58,7 +65,7 @@ export async function loadWorld(progress) {
   }
   W.tex = {
     h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mask),
-    rock: tex(rock, { repeat: true, aniso: 16 }), grass: tex(grass, { repeat: true, aniso: 16 }), snow: tex(snow, { repeat: true, aniso: 16 }),
+    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), snow: tex(snow, { repeat: true, aniso: 16 }),
     det: tex(detail, { repeat: true, aniso: 1 }), noise: tex(noise, { repeat: true, aniso: 1 }), vol: volumeNoise(),
   };
   W.chalets = chalets; W.courses = courses;

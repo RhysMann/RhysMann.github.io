@@ -3,12 +3,12 @@ import * as S from './shaders.js';
 
 const lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export const SUITS = [
-  { name: 'Matterhorn', need: 0, c: [[.72, .02, .03], [.86, .86, .86], [.03, .03, .035]] },
-  { name: 'Glacier', need: 1, c: [[.03, .20, .42], [.62, .85, .95], [.9, .9, .9]] },
-  { name: 'Edelweiss', need: 3, c: [[.82, .82, .80], [.10, .30, .16], [.85, .55, .05]] },
-  { name: 'Föhn', need: 5, c: [[.90, .30, .02], [.05, .05, .07], [.95, .75, .10]] },
-  { name: 'Aletsch', need: 8, c: [[.02, .32, .34], [.95, .35, .30], [.02, .05, .10]] },
-  { name: 'Gold Vreneli', need: 12, c: [[.80, .50, .10], [.04, .035, .03], [.95, .80, .35]] },
+  { name: 'Matterhorn', need: 0, c: [[.40, .014, .016], [.55, .55, .54], [.018, .018, .020]] },
+  { name: 'Glacier', need: 1, c: [[.016, .085, .22], [.42, .55, .60], [.55, .55, .55]] },
+  { name: 'Edelweiss', need: 3, c: [[.52, .52, .50], [.035, .13, .06], [.50, .28, .02]] },
+  { name: 'Föhn', need: 5, c: [[.52, .13, .012], [.022, .022, .028], [.55, .38, .04]] },
+  { name: 'Aletsch', need: 8, c: [[.012, .14, .16], [.55, .15, .11], [.012, .022, .045]] },
+  { name: 'Gold Vreneli', need: 12, c: [[.42, .24, .045], [.022, .020, .018], [.56, .43, .16]] },
 ];
 
 // Capsules (x1,z1,x2,z2,r1,r2) unioned into a height-field body: torso, arms, legs
@@ -35,9 +35,11 @@ export function suitGeometry() {
   const ell = (sx, sy, sz, x, y, z, mat, a = 28, b = 20) => { const g = new THREE.SphereGeometry(1, a, b); g.scale(sx, sy, sz); g.translate(x, y, z); add(g, mat); };
   ell(.118, .132, .158, 0, .075, -.815, 1); ell(.108, .080, .075, 0, .045, -.905, 2); ell(.075, .055, .06, 0, -.030, -.860, 1); // helmet, visor, chin bar
   ell(.018, .022, .035, .115, .13, -.83, 4, 10, 8); // action cam
-  const pack = new THREE.BoxGeometry(.27, .13, .47, 10, 8, 12), pp = pack.attributes.position; for (let i = 0; i < pp.count; i++) { let x = pp.getX(i) / .135, y = pp.getY(i) / .065, z = pp.getZ(i) / .235; const l = Math.pow(Math.abs(x) ** 5 + Math.abs(y) ** 5 + Math.abs(z) ** 5, .2) || 1; pp.setXYZ(i, x / l * .135, y / l * .065 + .205 - z * .015, z / l * .235 - .20); } add(pack, 3);
-  for (const s of [1, -1]) { ell(.050, .028, .062, s * .955, .02, -.275, 4, 14, 10); ell(.045, .055, .10, s * .245, .02, 1.00, 4, 16, 12); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); g.setAttribute('mat', new THREE.Float32BufferAttribute(M, 1)); g.setAttribute('aAo', new THREE.Float32BufferAttribute(A, 1)); return g;
+  const pack = new THREE.BoxGeometry(.27, .13, .47, 20, 10, 24), pp = pack.attributes.position; for (let i = 0; i < pp.count; i++) { let x = pp.getX(i) / .135, y = pp.getY(i) / .065, z = pp.getZ(i) / .235; const l = Math.pow(Math.abs(x) ** 5 + Math.abs(y) ** 5 + Math.abs(z) ** 5, .2) || 1; pp.setXYZ(i, x / l * .128, y / l * .065 * (1 - .35 * z * z) + .188 - z * .022 - x * x * .018, z / l * .235 - .20); } add(pack, 3);
+  for (const s of [1, -1]) { ell(.034, .019, .044, s * .945, .024, -.285, 4, 16, 10); ell(.013, .013, .034, s * .915, .02, -.315, 4, 10, 8); ell(.036, .040, .074, s * .243, .018, .985, 4, 18, 12); ell(.030, .024, .050, s * .245, -.012, 1.045, 4, 14, 10); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  for (let s = 0; s < 2; s++) for (let j = 3; j < nz - 2; j++) for (let i = 3; i < nx - 2; i++) { const o = s * (nz + 1) * (nx + 1), at = (a, b) => P[(o + b * (nx + 1) + a) * 3 + 1] * (s ? -1 : 1), c = (at(i - 3, j) + at(i + 3, j) + at(i, j - 3) + at(i, j + 3)) / 4 - at(i, j); A[o + j * (nx + 1) + i] *= Math.min(1.05, Math.max(.35, 1 - c * 22)); }
+  g.setAttribute('mat', new THREE.Float32BufferAttribute(M, 1)); g.setAttribute('aAo', new THREE.Float32BufferAttribute(A, 1)); return g;
 }
 function canopyGeometry() {
   const P = [], M = [], A = [], I = [], nx = 63, nz = 14; let k = 0;
@@ -49,7 +51,7 @@ function canopyGeometry() {
 export class Flyer {
   constructor(R, ghost = false) {
     const v = x => ({ value: x }), col = () => v(new THREE.Vector3()); this.ghost = ghost;
-    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.35), uFlut: v(1), uSpread: v(0) };
+    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.08), uFlut: v(1), uSpread: v(0) };
     const g = suitGeometry(), o = ghost ? { transparent: true, depthWrite: false, blending: THREE.NormalBlending } : { side: THREE.DoubleSide };
     this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ'; this.body = new THREE.Mesh(g, R.mat(S.MESH_V, S.SUIT_F, this.u, { defines: { SUIT: 1 }, ...o })); this.body.scale.setScalar(1.08); this.body.frustumCulled = false; this.obj.add(this.body); if (ghost) this.body.renderOrder = 20;
     if (!ghost) {

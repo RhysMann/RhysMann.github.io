@@ -10,7 +10,10 @@ Run locally from the repository root: `python3 -m http.server`, then open `/wing
 - `js/game.js` flight model, scoring, courses, medals, autopilot
 - `js/main.js` menus, input, cameras, HUD, effects
 - `tools/` Python scripts that bake `assets/`. Run inside `tools/`: `fetch.py`, then `bake_h.py`, `bake_i.py`, `bake_t.py`, `path.py`
+- `tools/scans/` downloads Poly Haven scans, photographs the fir models into impostor sheets and packs the materials
+
+When changing any JS or CSS, bump the `?v=` numbers in `index.html` so browsers do not mix old and new files.
 
 URL options: `?q=low|medium|high`, `?mood=morning|afternoon|noon|golden|alpenglow`.
 
-Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Contains modified Copernicus Sentinel data 2022, 2025. three.js is MIT licensed (`vendor/LICENSE`).
+Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA. Contains modified Copernicus Sentinel data 2022, 2025. Rock, ground, snow and fir scans: Poly Haven (CC0). three.js is MIT licensed (`vendor/LICENSE`).
