@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+import * as S from './shaders.js';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height } from './world.js';
+
+const V3 = (...a) => new THREE.Vector3(...a);
+export const QUALITY = {
+  low: { px: .75, msaa: 0, shade: 1024, near: 0, far: 620, cloud: 0, shadow: false, grid: 1.9, hi: 0 },
+  medium: { px: 1, msaa: 2, shade: 1024, near: 120, far: 900, cloud: 20, shadow: true, grid: 1.6, hi: 1 },
+  high: { px: 1.5, msaa: 4, shade: 2048, near: 200, far: 1250, cloud: 34, shadow: true, grid: 1.35, hi: 1 },
+};
+// Lighting setups. az: 0 = north, 90 = east. Sun and sky colours are derived from the atmosphere model.
+export const MOODS = {
+  morning: { el: 26, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .205, sat: 1.18, con: .16, ts: [0, .1, .25], th: [.3, .1, -.15] },
+  afternoon: { el: 34, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .180, sat: 1.22, con: .16, ts: [0, .08, .18], th: [.15, .06, -.08] },
+  noon: { el: 47, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [3300, 4400], cirrus: .45, exp: .135, sat: 1.22, con: .16, ts: [0, .08, .18], th: [.1, .05, -.05] },
+  golden: { el: 27, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .235, sat: 1.16, con: .16, ts: [0, .08, .28], th: [.42, .12, -.22] },
+  alpenglow: { el: 9, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .40, sat: 1.18, con: .16, ts: [.02, .05, .35], th: [.5, .06, -.12] },
+};
+
+// ---- small CPU port of the sky integral, used for sun colour + ambient ----
+const RG = 6360e3, RA = 6440e3, bR = [5.802e-6, 13.558e-6, 33.1e-6], bO = [.65e-6, 1.881e-6, .085e-6];
+function transmittance(alt, dirY, turb) {
+  const o = RG + alt, b = o * dirY, L = -b + Math.sqrt(b * b - o * o + RA * RA), n = 60; let r = 0, m = 0, z = 0;
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n * L, h = Math.max(0, Math.sqrt(o * o + t * t + 2 * o * t * dirY) - RG), d = L / n; r += Math.exp(-h / 8000) * d; m += Math.exp(-h / 1200) * d; z += Math.max(0, 1 - Math.abs(h - 25e3) / 15e3) * d; }
+  return bR.map((k, i) => Math.exp(-(k * r + 4.4e-6 * turb * m + bO[i] * z)));
+}
+
+export class Renderer {
+  constructor(canvas, q) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
+    if (!r.getContext().getExtension('EXT_color_buffer_float') && !r.getContext().getExtension('EXT_color_buffer_half_float')) throw new Error('This device cannot render to floating-point targets.');
+    this.cam = new THREE.PerspectiveCamera(70, 1, 1, 90000); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true;
+    this.q = { ...QUALITY[q] }; this.scale = 1; this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fs.frustumCulled = false;
+    this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.frame = 0; this.shadowMeshes = [];
+    const t = W.tex, v = x => ({ value: x });
+    this.U = { uH: v(t.h), uHF: v(t.hf), uDet: v(t.det), uNoise: v(t.noise), uMask: v(t.mask), uBase: v(null), uBaseF: v(null), uShade: v(null), uSky: v(null),
+      uSun: v(V3(0, 1, 0)), uSunCol: v(V3()), uAmb: v(V3()), uBounce: v(V3()), uCam: v(V3()), uTime: v(0), uHazeK: v(5e-5), uCloudShadow: v(.5),
+      uSM: v(null), uSMat: v(new THREE.Matrix4()), uSMOn: v(0) };
+    this.post = { exp: 1, mb: 1, flash: 0, hurt: 0, ca: .012, desat: 0 };
+    this.bakeBase(); this.buildSky(); this.buildTerrain(); this.buildTrees(); this.buildChalets(); this.buildFalls(); this.buildShadow(); this.buildPost();
+  }
+  mat(vs, fs, uniforms = {}, o = {}) { return new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { ...this.U, ...uniforms }, ...o }); }
+  rt(w, h, o = {}) { return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, ...o }); }
+  pass(mat, target) { this.fs.material = mat; this.r.setRenderTarget(target); this.r.render(this.fs, this.fsCam); }
+
+  bakeBase() {
+    const u = { uT: { value: null }, uPx: { value: 0 }, uN: { value: 0 }, uAO: { value: 2.5 } }, m = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.BAKE_BASE, uniforms: u, depthTest: false });
+    const o = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 };
+    const a = this.rt(N, N, o), b = this.rt(FN, FN, o);
+    u.uT.value = W.tex.h; u.uPx.value = PX; u.uN.value = N; this.pass(m, a);
+    u.uT.value = W.tex.hf; u.uPx.value = FPX; u.uN.value = FN; u.uAO.value = 1.5; this.pass(m, b);
+    this.U.uBase.value = a.texture; this.U.uBaseF.value = b.texture; m.dispose();
+  }
+  setMood(name) {
+    if (this.moodName === name) return; this.moodName = name; const m = this.mood = MOODS[name], U = this.U, R = Math.PI / 180, e = m.el * R, a = m.az * R;
+    U.uSun.value.set(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)); const E = 22;
+    const T = transmittance(2200, Math.sin(e), m.turb); U.uSunCol.value.set(...T).multiplyScalar(E / Math.PI);
+    if (!this.skyRT) { this.skyRT = this.rt(384, 192, { wrapS: THREE.RepeatWrapping, type: THREE.HalfFloatType }); this.skyMat = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.SKYLUT, uniforms: { uSun: U.uSun, uE: { value: E }, uTurb: { value: 1 } }, depthTest: false }); }
+    this.skyMat.uniforms.uTurb.value = m.turb; this.pass(this.skyMat, this.skyRT); U.uSky.value = this.skyRT.texture;
+    // ambient = cosine-weighted average of the sky we just rendered
+    const buf = new Uint16Array(384 * 192 * 4), amb = [0, 0, 0]; let w = 0; this.r.readRenderTargetPixels(this.skyRT, 0, 0, 384, 192, buf);
+    for (let y = 97; y < 192; y += 3) { const s = (y + .5) / 96 - 1, el = s * s * Math.PI / 2, k = Math.sin(el) * Math.cos(el) * s; for (let x = 0; x < 384; x += 8) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) amb[c] += Math.min(THREE.DataUtils.fromHalfFloat(buf[o + c]), 12) * k; w += k; } }
+    U.uAmb.value.set(...amb).multiplyScalar(3.3 / w); const s = U.uSunCol.value, A = U.uAmb.value;
+    U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
+    U.uHazeK.value = m.haze; U.uCloudShadow.value = .55; this.sky.material.uniforms.uCirrus.value = m.cirrus;
+    this.cloudMat.uniforms.uCl.value.set(m.cl[0], m.cl[1], 0); this.cloudMat.uniforms.uCloudY.value.set(...m.cy);
+    if (!this.shadeRT) { this.shadeRT = this.rt(this.q.shade, this.q.shade); this.shadeMat = this.mat(S.FSV, S.BAKE_SHADE, {}, { depthTest: false }); }
+    U.uShade.value = null; this.pass(this.shadeMat, this.shadeRT); U.uShade.value = this.shadeRT.texture;
+    if (this.house) this.house.material.uniforms.uNight.value = m.el < 8 ? 1.6 : m.el < 16 ? .5 : 0;
+  }
+  buildSky() {
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uCirrus: { value: .6 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+    this.sky.frustumCulled = false; this.sky.renderOrder = 5; this.scene.add(this.sky);
+  }
+  buildTerrain() {
+    const n = 160, H = n / 2, grid = hole => {
+      const p = [], id = [], map = new Int32Array((n + 1) ** 2).fill(-1); let k = 0;
+      const vtx = (i, j) => { const o = j * (n + 1) + i; if (map[o] < 0) { map[o] = k++; p.push(i - H, j - H, 0); } return map[o]; };
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const x = i - H + .5, y = j - H + .5; if (hole && Math.abs(x) < H / 2 - 2 && Math.abs(y) < H / 2 - 2) continue;
+        const a = vtx(i, j), b = vtx(i + 1, j), c = vtx(i, j + 1), d = vtx(i + 1, j + 1); (i + j) & 1 ? id.push(a, c, b, b, c, d) : id.push(a, c, d, a, d, b);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); return g;
+    };
+    const g0 = grid(false), g1 = grid(true), t = W.tex; this.levels = [];
+    const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uRock: { value: t.rock }, uGrass: { value: t.grass }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
+    this.terrU = shared;
+    for (let l = 0; l < 10; l++) {
+      const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } });
+      const o = new THREE.Mesh(l ? g1 : g0, m); o.frustumCulled = false; o.renderOrder = l; this.scene.add(o); this.levels.push(o);
+    }
+  }
+  updateTerrain() {
+    const c = this.cam.position;
+    this.levels.forEach((o, l) => { const s = this.q.grid * 2 ** l, u = o.material.uniforms; u.uS.value = s; u.uC.value.set(Math.round(c.x / s / 2) * 2, Math.round(c.z / s / 2) * 2); });
+  }
+  treeGeo(tiers, seg, grid) {
+    const p = [], n = [], inf = [], id = []; let k = 0; const add = (x, y, z, nx, ny, nz, a) => { p.push(x, y, z); n.push(nx, ny, nz); inf.push(a, 0); return k++; };
+    if (seg > 5) { const a = []; for (let i = 0; i < 5; i++) { const t = i / 5 * 6.283; a.push(add(Math.cos(t) * .09, 0, Math.sin(t) * .09, Math.cos(t), 0, Math.sin(t), .1), add(Math.cos(t) * .05, .3, Math.sin(t) * .05, Math.cos(t), 0, Math.sin(t), .05)); } for (let i = 0; i < 5; i++) { const q = i * 2, r = (i + 1) % 5 * 2; id.push(a[q], a[q + 1], a[r], a[r], a[q + 1], a[r + 1]); } }
+    for (let t = 0; t < tiers; t++) {
+      const f = t / tiers, y0 = .08 + f * .86, r = (1 - f) ** .85 * (seg > 5 ? 1.08 : .92) + .05, hh = (seg > 5 ? 2.3 : 1.5) / tiers * (1 - f * .35), top = Math.min(1, y0 + hh), ring = [];
+      const c = add(0, top, 0, 0, 1, 0, .25);
+      for (let i = 0; i < seg; i++) { const a = (i + t * .5) / seg * 6.283, j = seg > 5 ? (i & 1 ? .66 : 1.06) * (.9 + .2 * Math.abs(Math.sin(i * 12.9 + t * 78.2))) : 1, x = Math.cos(a), z = Math.sin(a); ring.push(add(x * r * j, y0 + (seg > 5 && !(i & 1) ? -.035 : .0), z * r * j, x * .8, .6, z * .8, 1)); }
+      for (let i = 0; i < seg; i++) id.push(c, ring[(i + 1) % seg], ring[i]);
+      if (seg > 5) { const u = add(0, y0 + .03, 0, 0, -1, 0, .0); for (let i = 0; i < seg; i++) id.push(u, ring[i], ring[(i + 1) % seg]); }
+    }
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('info', new THREE.Float32BufferAttribute(inf, 2)); g.setIndex(id);
+    const cells = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { cells[i * 2] = i % grid; cells[i * 2 + 1] = i / grid | 0; }
+    g.setAttribute('cell', new THREE.InstancedBufferAttribute(cells, 2)); g.instanceCount = grid * grid; return g;
+  }
+  buildTrees() {
+    const q = this.q, mk = (tiers, seg, r0, r1, far) => {
+      const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: r0 }, uR1: { value: r1 }, uFar: { value: far } }, g = this.treeGeo(tiers, seg, grid);
+      const m = new THREE.Mesh(g, this.mat(S.TREE_V, S.TREE_F, u, { side: far ? THREE.FrontSide : THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = -1; this.scene.add(m); return { m, g, u };
+    };
+    if (q.near) { const a = mk(8, 12, 0, q.near, 0); const d = new THREE.Mesh(a.g, this.mat(S.TREE_V, S.DEPTH_F, a.u, { defines: { DEPTH: 1 }, side: THREE.DoubleSide })); d.frustumCulled = false; this.shadowMeshes.push(d); }
+    this.farTrees = mk(3, 5, q.near, q.far, 1);
+  }
+  buildChalets() {
+    const p = [], n = [], mt = [], ao = []; const quad = (a, b, c, d, m, o = 1) => { const A = V3(...a), B = V3(...b), C = V3(...c), nn = B.clone().sub(A).cross(C.clone().sub(A)).normalize(); for (const v of [a, b, c, a, c, d]) { p.push(...v); n.push(nn.x, nn.y, nn.z); mt.push(m); ao.push(o); } };
+    const w = 4, l = 5, h = 5.2, r = 8.2, y0 = -4; quad([-w, y0, l], [w, y0, l], [w, h, l], [-w, h, l], 0); quad([w, y0, -l], [-w, y0, -l], [-w, h, -l], [w, h, -l], 0); quad([w + .02, y0, l], [w + .02, y0, -l], [w + .02, h, -l], [w + .02, h, l], 0); quad([-w - .02, y0, -l], [-w - .02, y0, l], [-w - .02, h, l], [-w - .02, h, -l], 0);
+    quad([-w, h, l], [w, h, l], [0, r, l], [0, r, l], 0); quad([w, h, -l], [-w, h, -l], [0, r, -l], [0, r, -l], 0);
+    const e = 1.3, k = (r - h) / w, L = l + 1.5, W2 = w + e, he = h - e * k; for (const s of [1, -1]) { const A = [s * W2, he, s * L], B = [s * W2, he, -s * L], C = [0, r + .25, -s * L], D = [0, r + .25, s * L]; quad(A, B, C, D, 1); quad(D.map((v, i) => i == 1 ? v - .3 : v), C.map((v, i) => i == 1 ? v - .3 : v), B.map((v, i) => i == 1 ? v - .3 : v), A.map((v, i) => i == 1 ? v - .3 : v), 1, .4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('mat', new THREE.Float32BufferAttribute(mt, 1)); g.setAttribute('aAo', new THREE.Float32BufferAttribute(ao, 1));
+    const c = W.chalets, cnt = c.length / 3, u = { uNight: { value: 0 }, uFlut: { value: 0 }, uSpread: { value: 0 } }, m = this.house = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.HOUSE_F, u, { side: THREE.DoubleSide }), cnt), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0);
+    this.houses = new Map();
+    for (let i = 0; i < cnt; i++) { const x = c[i * 3], z = c[i * 3 + 1], y = height(x, z), s = .85 + (i * 37 % 50) / 90; q.setFromAxisAngle(up, -c[i * 3 + 2] / 100 + Math.PI / 2); M.compose(V3(x, y - .3, z), q, V3(s, s * .95, s * 1.1)); m.setMatrixAt(i, M); const k = (Math.floor(x / 32)) + ',' + Math.floor(z / 32); (this.houses.get(k) || this.houses.set(k, []).get(k)).push([x, y, z, s]); }
+    m.frustumCulled = false; this.scene.add(m);
+    const d = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.DEPTH_F, u, { defines: { DEPTH: 1 }, side: THREE.DoubleSide }), cnt); d.instanceMatrix = m.instanceMatrix; d.frustumCulled = false; this.shadowMeshes.push(d);
+  }
+  // Waterfalls down the Lauterbrunnen walls (Staubbach and neighbours): find the lip, hang a sheet
+  buildFalls() {
+    for (const [x0, z0, dir] of [[-4060, -1580, 1], [-3900, 300, 1], [-3950, 1150, 1], [-2730, 20, -1]]) {
+      let best = null; for (let dz = -160; dz <= 160; dz += 20) for (let dx = -420; dx <= 420; dx += 12) { const x = x0 + dx, z = z0 + dz, d = height(x, z) - height(x + dir * 60, z); if (!best || d > best.d) best = { d, x, z }; }
+      if (best.d < 60) continue; let x = best.x, y = height(x, best.z); for (let i = 0; i < 12; i++) { const y2 = height(x - dir * 6, best.z); if (y2 - y < 4) break; x -= dir * 6; y = y2; }
+      // follow the wall down from the lip, never cutting back into the rock
+      const prof = [[x, y]]; let px = x; for (let i = 0; i < 90; i++) { const nx = px + dir * 2.5, ny = height(nx, best.z); if (ny > prof[prof.length - 1][1] - .8) { if (i > 12 && ny > prof[prof.length - 1][1] + 6) break; px = nx; continue; } px = nx; prof.push([nx, ny]); }
+      const len = y - prof[prof.length - 1][1]; if (len < 60) continue; const p = [], n = [], u = [], id = [];
+      prof.forEach(([a, b], j) => { for (let i = 0; i <= 6; i++) { const w = (i / 6 - .5) * 26; p.push(a + dir * 2.2, Math.max(b, height(a, best.z + w)) + 1.2, best.z + w); n.push(dir, .3, 0); u.push(w, b - (y - len), 0); } if (j) for (let i = 0; i < 6; i++) { const q = (j - 1) * 7 + i; id.push(q, q + 7, q + 1, q + 1, q + 7, q + 8); } });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('loc', new THREE.Float32BufferAttribute(u, 3)); g.setIndex(id);
+      const m = new THREE.Mesh(g, this.mat(S.GATE_V.replace('varying vec3 vL', 'attribute vec3 loc; varying vec3 vL').replace('vL=position', 'vL=loc'), S.FALL_F, { uLenY: { value: len } }, { transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 8; m.frustumCulled = false; this.scene.add(m);
+    }
+  }
+  buildShadow() {
+    const s = 2048, t = this.smRT = new THREE.WebGLRenderTarget(s, s, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); t.depthTexture = new THREE.DepthTexture(s, s, THREE.UnsignedIntType); t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.NearestFilter;
+    this.U.uSM.value = t.depthTexture; this.smCam = new THREE.OrthographicCamera(-150, 150, 150, -150, 1, 1400); this.smScene = new THREE.Scene(); this.shadowMeshes.forEach(m => this.smScene.add(m));
+    this.blank = new THREE.DataTexture(new Float32Array([1]), 1, 1, THREE.RedFormat, THREE.FloatType); this.blank.needsUpdate = true;
+  }
+  renderShadow(focus) {
+    if (!this.q.shadow) { this.U.uSMOn.value = 0; return; }
+    const c = this.smCam, s = this.U.uSun.value, texel = 300 / 2048; c.up.set(0, 1, 0); c.position.copy(focus).addScaledVector(s, 700); c.lookAt(focus); c.updateMatrixWorld();
+    const L = focus.clone().applyQuaternion(c.quaternion.clone().invert()), dx = L.x - Math.round(L.x / texel) * texel, dy = L.y - Math.round(L.y / texel) * texel; c.position.add(V3(-dx, -dy, 0).applyQuaternion(c.quaternion)); c.updateMatrixWorld();
+    this.U.uSMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.U.uSM.value = this.blank; this.r.setRenderTarget(this.smRT); this.r.clear(); this.r.render(this.smScene, c); this.U.uSM.value = this.smRT.depthTexture; this.U.uSMOn.value = 1;
+  }
+  buildPost() {
+    const v = x => ({ value: x }), fsm = (f, u) => new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false });
+    this.invVP = new THREE.Matrix4(); this.prevVP = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.sp = new THREE.Vector2();
+    this.cloudMat = this.mat(S.FSV, S.CLOUD_F, { uDepth: v(null), uVol: v(W.tex.vol), uInvVP: v(this.invVP), uCl: v(V3()), uCloudY: v(new THREE.Vector2()), uFrame: v(0), uSteps: v(this.q.cloud) }, { depthTest: false, depthWrite: false });
+    this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)) });
+    this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
+    this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
+    this.finalMat = fsm(S.FINAL_F, { uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
+  }
+  resize(w, h) {
+    this.w = w; this.h = h; const pr = Math.min(devicePixelRatio || 1, this.q.px) * this.scale; this.r.setPixelRatio(pr); this.r.setSize(w, h, false);
+    const W2 = Math.max(2, Math.floor(w * pr)), H2 = Math.max(2, Math.floor(h * pr)); if (W2 === this.rw && H2 === this.rh) return; this.rw = W2; this.rh = H2;
+    [this.main, this.comp, this.cloud, this.rays, ...(this.mips || [])].forEach(t => t && (t.depthTexture && t.depthTexture.dispose(), t.dispose()));
+    this.main = this.rt(W2, H2, { depthBuffer: true, samples: this.q.msaa }); this.main.depthTexture = new THREE.DepthTexture(W2, H2, THREE.UnsignedIntType); this.main.depthTexture.minFilter = this.main.depthTexture.magFilter = THREE.NearestFilter;
+    this.comp = this.rt(W2, H2); this.cloud = this.rt(Math.ceil(W2 / 3), Math.ceil(H2 / 3)); this.rays = this.rt(Math.ceil(W2 / 4), Math.ceil(H2 / 4)); this.mips = []; for (let i = 1; i < 7; i++) this.mips.push(this.rt(Math.max(2, W2 >> i), Math.max(2, H2 >> i)));
+    this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+  }
+  setScale(s) { this.scale = s; this.resize(this.w, this.h); }
+  render(time, focus) {
+    const r = this.r, U = this.U, cam = this.cam, P = this.post, m = this.mood; r.info.reset(); this.frame++; cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uTime.value = time;
+    this.updateTerrain(); this.renderShadow(focus || cam.position);
+    r.setRenderTarget(this.main); r.clear(); r.render(this.scene, cam);
+    this.prevVP.copy(this.frame > 1 && !this.cut ? this.VP : this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); this.cut = false;
+    this.VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.invVP.copy(this.VP).invert();
+    const D = this.main.depthTexture, on = this.q.cloud ? 1 : 0;
+    if (on) { const c = this.cloudMat.uniforms; c.uDepth.value = D; c.uFrame.value = this.frame % 8; this.pass(this.cloudMat, this.cloud); }
+    let c = this.compMat.uniforms; c.uScene.value = this.main.texture; c.uCloud.value = this.cloud.texture; c.uDepth.value = D; c.uOn.value = on; c.uCR.value.set(this.cloud.width, this.cloud.height); this.pass(this.compMat, this.comp);
+    let src = this.comp; c = this.downMat.uniforms; this.mips.forEach((t, i) => { c.uT.value = src.texture; c.uPx.value.set(1 / src.width, 1 / src.height); c.uFirst.value = i ? 0 : 1; this.pass(this.downMat, t); src = t; });
+    c = this.upMat.uniforms; for (let i = this.mips.length - 1; i > 0; i--) { c.uT.value = this.mips[i].texture; c.uPx.value.set(1 / this.mips[i].width, 1 / this.mips[i].height); this.pass(this.upMat, this.mips[i - 1]); }
+    // sun on screen -> god rays + flare
+    const s = U.uSun.value, q = V3().copy(cam.position).addScaledVector(s, 5e4).project(cam), f = V3(); cam.getWorldDirection(f); const facing = f.dot(s); this.sp.set(q.x * .5 + .5, q.y * .5 + .5);
+    const edge = Math.max(Math.abs(q.x), Math.abs(q.y)); let vis = facing > .1 ? Math.max(0, 1 - Math.max(0, edge - .7) / .9) : 0;
+    if (vis > 0) { const t = this.sunHit(s); this.sunV = (this.sunV ?? t) + (t - (this.sunV ?? t)) * .2; c = this.raysMat.uniforms; c.uDepth.value = D; c.uCloud.value = this.cloud.texture; c.uOn.value = on; this.pass(this.raysMat, this.rays); }
+    c = this.finalMat.uniforms; c.uScene.value = this.comp.texture; c.uBloom.value = this.mips[0].texture; c.uRays.value = this.rays.texture; c.uDepth.value = D; c.uExp.value = m.exp * P.exp; c.uMB.value = P.mb; c.uTime.value = time % 10; c.uFlash.value = P.flash; c.uHurt.value = P.hurt; c.uSat.value = m.sat * (1 - P.desat); c.uCon.value = m.con; c.uCA.value = P.ca; c.uAsp.value = this.w / this.h; c.uSunVis.value = vis * (this.sunV ?? 1); c.uTintS.value.set(...m.ts); c.uTintH.value.set(...m.th);
+    this.pass(this.finalMat, null);
+  }
+  sunHit(s) { const c = this.cam.position; for (let t = 20; t < 9000; t *= 1.25) if (height(c.x + s.x * t, c.z + s.z * t) > c.y + s.y * t) return 0; return 1; }
+}
