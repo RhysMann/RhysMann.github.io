@@ -32,7 +32,8 @@ import mathutils
 N.links.clear(); N.links.new(N.nodes['Background'].outputs[0],N.nodes['World Output'].inputs[0]); N.nodes['Background'].inputs[0].default_value=(1,1,1,1); N.nodes['Background'].inputs[1].default_value=1
 R_={}; R_['sky']=go(spp,True,True).mean(1); print('sky',round(time.time()-t0),np.percentile(R_['sky'],[25,50,75]).round(2),flush=True); N.nodes['Background'].inputs[1].default_value=0
 su_l=bpy.data.lights.new('s','SUN'); su_l.energy=math.pi; su_l.angle=.012; so=bpy.data.objects.new('s',su_l); sc.collection.objects.link(so); me=o.data; nn=np.empty(len(me.vertices)*3,'f4'); me.vertices.foreach_get('normal',nn); nn=nn.reshape(-1,3)
-for nm,el,az in(('set',17,248),('rise',24,75)):
+M_=np.array(J['sun'])
+for nm,el,az in(('noon',math.degrees(math.asin(M_[1])),math.degrees(math.atan2(M_[0],-M_[2]))),('set',17,248),('rise',24,75)):
     e_,a_=math.radians(el),math.radians(az); d=np.array([math.sin(a_)*math.cos(e_),math.cos(a_)*math.cos(e_),math.sin(e_)]); so.rotation_euler=mathutils.Vector(d).to_track_quat('Z','Y').to_euler()
     R_[nm+'_b']=go(spp*3//4,False,True).mean(1); R_[nm+'_s']=go(6,True,False)[:,0]; R_[nm+'_n']=np.maximum(0,nn@d); print(nm,round(time.time()-t0),np.percentile(R_[nm+'_b'],[50,75,95]).round(3),(R_[nm+'_s']>.1).mean().round(2),flush=True)
-np.savez(HERE+f'/bk3/w{int(s0)}.npz',**R_)
+np.savez(HERE+f'/{os.environ["OUT"]}/w{int(s0)}.npz',**R_)

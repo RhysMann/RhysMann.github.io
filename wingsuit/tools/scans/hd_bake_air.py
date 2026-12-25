@@ -41,4 +41,4 @@ R_={'sky':f(go(spp,True,True))}; print('sky',round(time.time()-t0),R_['sky'].mea
 su_l=bpy.data.lights.new('s','SUN'); su_l.energy=math.pi; su_l.angle=.012; so=bpy.data.objects.new('s',su_l); sc.collection.objects.link(so); M=np.array(J['sun']); fnb=np.c_[NN[:,0],-NN[:,2],NN[:,1]].reshape(n,6,3)
 for nm,d in [('noon',np.array([M[0],-M[2],M[1]]))]+[(k,np.array([math.sin(math.radians(a))*math.cos(math.radians(e)),math.cos(math.radians(a))*math.cos(math.radians(e)),math.sin(math.radians(e))])) for k,e,a in(('set',17,248),('rise',24,75))]:
     so.rotation_euler=mathutils.Vector(d).to_track_quat('Z','Y').to_euler(); R_[nm+'_b']=f(go(spp,False,True)); s=f(go(8,True,False))[...,0]; c=np.maximum(fnb@d,0); R_[nm+'_s']=(s*c).sum(1)/(c*c).sum(1); print(nm,round(time.time()-t0),R_[nm+'_b'].mean((0,2)).round(3),R_[nm+'_s'].mean().round(2),R_[nm+'_s'].max().round(2),flush=True)
-np.savez(HERE+f'/bk4/{int(s0)}.npz',s=PS,n=n,**R_)
+np.savez(HERE+f'/{os.environ["OUT"]}/p{int(s0)}.npz',s=PS,n=n,**R_)

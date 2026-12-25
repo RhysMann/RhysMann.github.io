@@ -1,8 +1,9 @@
 # Where every scanned piece goes, in corridor coordinates: s along the course, h above the river, o out from the flight line.
-import json,numpy as np
+import json,os,numpy as np
 from scipy.interpolate import CubicSpline
 J=json.load(open('path.json')); n=J['gn']; T=np.array(J['tex'],'f4').reshape(4,n,4); A,B,E=T[0].astype(float),T[1].astype(float),T[2].astype(float); S=A[:,3]
-K=slice(1240,1470); C=CubicSpline(S[K],np.c_[A[K,0],A[K,1],A[K,2],B[K,0],B[K,1],E[K]]) # x F z rx rz aL aR topL topR
+SECS={'a':((7980,8920),3),'b':((9640,10440),5),'d':((15550,16415),7)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC] # river gorges; the draw order depends on range and seed (a: the approved frame)
+_i=np.searchsorted(S,RANGE); K=slice(1240,1470) if SEC=='a' else slice(max(0,_i[0]-60),_i[1]+60); C=CubicSpline(S[K],np.c_[A[K,0],A[K,1],A[K,2],B[K,0],B[K,1],E[K]]) # x F z rx rz aL aR topL topR
 def lean(s,h): return 3.4+15*(1-np.exp(-np.maximum(0,h)/75))
 def world(s,h,o,sd):
     q=C(s); g=sd*2-1; return np.stack([q[...,0]+q[...,3]*o*g,q[...,1]+h,q[...,2]+q[...,4]*o*g],-1)
@@ -10,7 +11,7 @@ SC={'coastal_cliff_02':dict(half=20.4,h=9.8),'namaqualand_cliff_02':dict(half=10
 def face(n): # how far out the wall face stands, by height
     d=np.load(f'pc/{n}_2.npz')['P']; m=(d[:,1]>SC[n]['h']*.25)&(d[:,1]<SC[n]['h']*.7); return float(np.percentile(d[m,2],70)),float((d[:,0].min()+d[:,0].max())/2),float(np.ptp(d[:,0]))
 FC={k:face(k) for k in SC}
-def pieces(s0,s1,H=100,seed=3):
+def pieces(s0,s1,H=100,seed=SEED):
     r=np.random.default_rng(seed); out=[]
     for sd in(0,1):
         h=-3.; row=0
@@ -33,4 +34,3 @@ def place(p,lod):
     g=(1 if p['sd'] else -1)*m
     if g>0: I=I[:,::-1]
     return X,z['U'],I,z['W']
-RANGE=(7980,8920) # the approved frame's layout: the draw order depends on it

@@ -4,16 +4,17 @@ import * as THREE from 'three';
 import * as S from './shaders.js';
 import { W } from './world.js';
 
-const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=2'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
-const img = (R, n, srgb) => fetch('hd/' + n + '?v=2').then(r => r.blob()).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
+const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=3'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
+const img = (R, n, srgb) => fetch('hd/' + n + '?v=3').then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
+const NOON = [[1.91, 3.15, 5.45], [51, 40.7, 29.5]]; // blue sky, and the sun's light after a bounce off the rock
 export const TIMES = {
   sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [43, 23.5, 11.5], sky: [7.8, 5.9, 6.9], e: .74, lo: [.62, .36, .26], hi: [.26, .33, .52] },
-  noon: { name: 'Midday', mood: 'noon', sun: [51.7, 45, 36.5], air: [3.4, 4.0, 4.6], e: .36 },
+  noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
-  moon: { name: 'Moonlight', mood: 'gNight', sun: [51.7, 45, 36.5], air: [3.4, 4.0, 4.6], e: .36, night: 1 },
+  moon: { name: 'Moonlight', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
 const FRAME = /* glsl */`
 uniform highp sampler2D uCourse; uniform float uS0,uSN;
@@ -21,12 +22,12 @@ void frameAt(float s,out vec4 a,out vec4 b){ float c=clamp(s-uS0,0.,uSN-1.001); 
 `;
 const SUNLIGHT = 'uSL'; // the bake's own units; uK turns them into the game's
 const ROCK_V = S.COMMON + FRAME + /* glsl */`
-attribute vec4 iA,iB; attribute vec2 wt,tc,nr; attribute vec3 ix; uniform vec3 uLo,uHi; uniform vec2 uFC; uniform sampler2D uLight;
+attribute vec4 iA,iB; attribute vec2 wt,tc,nr; attribute vec3 ix; uniform vec3 uLo,uHi; uniform vec2 uFC; uniform sampler2D uLight; uniform float uTH;
 varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
 #ifdef DEPTH
 uniform mat4 uSMat;
 #endif
-vec4 lt(float i){ int k=int(iB.z+i+.5); return texelFetch(uLight,ivec2(k&4095,k>>12),0); }
+vec4 lt(float i){ int k=int(i+.5),t=int(iB.z+.5); return texelFetch(uLight,ivec2((t&31)*128+(k&127),(t>>5)*int(uTH)+(k>>7)),0); } // each piece has its own tile
 void main(){ vec3 p=mix(uLo,uHi,position); float m=iA.w,g=iB.y*2.-1.; vec4 a,b; frameAt(iA.x+(p.x-uFC.y)*iA.z*m,a,b); vec2 R=normalize(b.xy);
   float o=(iB.y>.5?b.z:a.w)+iB.w-(p.z-uFC.x)*iA.z; vP=vec3(a.x+R.x*o*g,a.y+iA.y+p.y*iA.z,a.z+R.y*o*g);
 #ifdef DEPTH
@@ -56,12 +57,12 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); if(dot(n0,V)<-.25&&!gl_
   vec3 col=(c*L+sp*sunL)*uK; gl_FragColor=vec4(air(col,vP),1.); }`;
 const RIVER_V = S.COMMON + FRAME + /* glsl */`varying vec3 vP; varying vec4 vC; varying vec2 vR; uniform float uSE; void main(){ vec4 a,b; float s=mix(uS0+6.,uSE,position.x); frameAt(s,a,b); vec2 R=normalize(b.xy); float o=position.y*28.; vP=vec3(a.x+R.x*o,a.y-.3,a.z+R.y*o); vC=vec4(s,o,a.w,b.z); vR=R; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 const RIVER_F = S.COMMON + SUNVIS + /* glsl */`
-uniform sampler2D uWL; uniform vec3 uSL; uniform float uK,uS0,uSE; varying vec3 vP; varying vec4 vC; varying vec2 vR;
+uniform sampler2D uWL; uniform vec2 uWA; uniform vec3 uSL; uniform float uK,uS0,uSE; varying vec3 vP; varying vec4 vC; varying vec2 vR;
 vec2 wave(vec2 p,float k){ vec2 e=vec2(.35/k,0.); float a=texture2D(uNoise,p).g; return vec2(a-texture2D(uNoise,p+e.xy).g,a-texture2D(uNoise,p+e.yx).g); }
 void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); vec2 q=vec2(vC.x,vC.y); float t=uTime;
   vec2 g=wave((q-vec2(t*3.2,0.))/vec2(46.,30.),40.)*.9+wave((q-vec2(t*4.4,sin(t*.3)))/vec2(15.,11.),14.)*.55*smoothstep(260.,40.,d)+wave((q-vec2(t*5.5,0.))/vec2(5.2,4.1),5.)*.30*smoothstep(90.,10.,d);
   vec2 gw=f*g.x+vR*g.y; vec3 n=normalize(vec3(-gw.x*.55,1.,-gw.y*.55)); float F=.02+.98*pow(1.-max(dot(-V,n),0.),5.); vec3 r=reflect(V,n); r.y=max(r.y,.015);
-  vec4 wl=texture2D(uWL,vec2((vC.x-7946.)/900.,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float vis=sunVis(vP,vec3(0.,1.,0.),wl.a);
+  vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float vis=sunVis(vP,vec3(0.,1.,0.),wl.a);
   // what the mirror shows: walk to the wall the ray runs into, and see whether the sun reaches it there
   float ro=dot(r.xz,vR),sg=ro>0.?1.:-1.,wall=(ro>0.?vC.w:vC.z)+7.,tw=max(wall-sg*vC.y,.5)/max(abs(ro),.02),hy=tw*r.y; vec3 at=vP+r*tw; float so=dot(uSun.xz,vR),wide=vC.z+vC.w+24.; float line=100.-wide*uSun.y/max(abs(so),.05); 
   float nz=texture2D(uNoise,vec2(dot(at.xz,f)/60.,hy/34.)).r,n2=texture2D(uNoise,vec2(dot(at.xz,f)/19.,hy/9.)).g; float lit=so*sg<-.02?smoothstep(-16.,16.,hy-line+(nz-.5)*46.)*smoothstep(.38,.62,n2)*min(abs(so)+.35,1.):0.;
@@ -70,46 +71,67 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); v
   float foam=smoothstep(.60,.78,texture2D(uNoise,(q-vec2(t*3.2,0.))/vec2(21.,6.)).b*.6+texture2D(uNoise,(q-vec2(t*3.6,0.))/vec2(3.1,1.7)).r*.4)*smoothstep(5.,0.,edge); vec3 c=mix(deep,vec3(.7)*(amb+${SUNLIGHT}*sun)*uK,foam*.55);
   c=mix(c,mir,F); vec3 h=normalize(uSun-V); c+=uSunCol*vis*F*pow(max(dot(n,h),0.),900.)*18.; gl_FragColor=vec4(air(c,vP),1.); }`;
 
+// an hour's light: open sky and bounced sun, each in its colour (rgb), and where the sun shines (a)
+const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
+const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
+const ORDER = ['a', 'b', 'd']; // the river gorges, down the course
+
 export class HD {
   constructor(R, gorge) { this.R = R; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); }
-  async load() {
-    const R = this.R, M = this.M = await fetch('hd/hd.json?v=2').then(r => r.json());
+  async load(time) {
+    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=3').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
-    const [a, b, light, path, room, water, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), get('light.bin', Uint8Array), get('path.bin', Float32Array), get('room.bin', Float32Array), M.water ? get('water.bin', Uint8Array) : new Uint8Array([90, 90, 90, 128]), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp')]);
-    const tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f || THREE.NearestFilter; t.needsUpdate = true; return t; };
-    this.path = path; this.room = room; const L = tex(light, 4096, M.H, THREE.UnsignedByteType), P = tex(path, M.n, 2, THREE.FloatType), K = this.uK = v(1); this.uSL = v(new THREE.Vector3(51.7, 45, 36.5)); this.L = L; this.day = light; this.path = path; this.air = await get('air.bin', Uint8Array); this.P = M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] }));
-    const c = { uCourse: v(P), uS0: v(M.s0), uSN: v(M.n), uK: K, uSL: this.uSL }; this.sets = M.models.map((m, i) => {
-      const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLight: v(L), uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLight: mat.uniforms.uLight, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
+    const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section(ORDER[0])]);
+    this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0) }, most = 400;
+    this.sets = M.map((m, i) => {
+      const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
       return m.lods.map(([off, nv, ni]) => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
         at(Uint16Array, 0, 3, 'position', true); at(Uint8Array, 6, 2, 'wt', true); at(Uint16Array, 8, 2, 'tc', true); at(Int8Array, 12, 2, 'nr', true); at(Uint16Array, 14, 3, 'ix', false); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(off + nv * 22, off + nv * 22 + ni * 4)), 1));
-        for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(this.P.length * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = l => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(this.P.length * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; }); });
-    const s = this.P.map(p => p.s); this.s0 = Math.min(...s) - 14; this.s1 = Math.max(...s) + 14;
-    const wt = tex(water, M.water ? M.water[0] : 1, M.water ? M.water[1] : 1, THREE.UnsignedByteType, THREE.LinearFilter), rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, { ...c, uWL: v(wt), uSE: v(M.s0 + M.n - 3) }, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
-    for (const p of this.P) { const i = Math.round((p.s - M.s0)) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, o = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]); p.c = new THREE.Vector3(path[i] + path[j] / e * o * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * o * g); p.r = M.models[p.k].w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
-    this.wt = wt; this.dayW = water; this.now = 'noon'; this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); return this;
+        for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = () => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; }); });
+    const rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, c, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
+    this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); const first = this.secs[ORDER[0]]; await this.lighten(first); this.use(first); return this;
   }
-  // fetches an hour's light, mixes sky, bounce and sun into the tables every vertex and the river read
-  async time(k) {
-    if (!TIMES[k]) k = 'noon'; if (k === this.now) return; const t = TIMES[k]; let l = this.day, w = this.dayW;
-    if (t.bake) {
-      const [sk, b, w3] = await Promise.all([this.skyB ||= get('sky.bin', Uint8Array), (this.bk ||= {})[t.bake] ||= get(t.bake + '.bin', Uint8Array), this.w3 ||= get('water3.bin', Uint8Array)]), j = t.bake === 'set' ? 1 : 3, lut = [0, 1, 2].map(c => { const S0 = new Float32Array(256), B0 = new Float32Array(256); for (let i = 0; i < 256; i++) { const q = (i / 255) ** 2; S0[i] = q * t.sky[c]; B0[i] = q * .5 * t.sun[c] * 1.5; } return [S0, B0]; });
-      const mix = (out, n, a, p, q, r) => { for (let i = 0; i < n; i++) { const s = p(i), o = q(i); for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.min(255, Math.sqrt((lut[c][0][s] + lut[c][1][o]) / 16) * 255 + .5); out[i * 4 + 3] = r(i); } return out; };
-      l = mix(new Uint8Array(sk.length * 4), sk.length, 0, i => sk[i], i => b[i * 2], i => b[i * 2 + 1]); w = mix(new Uint8Array(w3.length / 5 * 4), w3.length / 5, 0, i => w3[i * 5], i => w3[i * 5 + j], i => w3[i * 5 + j + 1]);
-    }
-    this.L.image.data = l; this.L.needsUpdate = true; this.wt.image.data = w; this.wt.needsUpdate = true; this.uSL.value.set(...t.sun); this.now = k;
+  // one gorge: where its pieces stand, the river, the room to fly in
+  section(id) {
+    return (this.fetching ||= {})[id] ||= (async () => {
+      const [M, path, room, water, air] = await Promise.all([fetch('hd/' + id + '/sec.json?v=3').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array)]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      const o = { id, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
+      const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
+      for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
+      return this.secs[id] = o;
+    })().catch(e => { delete this.fetching[id]; throw e; });
   }
+  // mixes this hour's light for one gorge; pictures are let go again afterwards
+  async lighten(o) {
+    const k = this.now, t = TIMES[k]; if (o.lit === k) return; const pic = async n => { const r = await fetch('hd/' + o.id + '/' + n + '.webp?v=3'); if (!r.ok) throw new Error('Could not load ' + n); const x = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); x.flipY = false; x.generateMipmaps = false; x.minFilter = x.magFilter = THREE.NearestFilter; x.needsUpdate = true; return x; };
+    const [a, b] = await Promise.all([pic('sky'), pic(t.bake)]), R = this.R, drop = () => { for (const x of [a, b]) { x.image.close(); x.dispose(); } }; if (this.now !== k) { drop(); return this.lighten(o); }
+    o.rt ||= this.spare?.height === o.M.H ? this.spare : new THREE.WebGLRenderTarget(4096, o.M.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); if (this.spare === o.rt) this.spare = null;
+    const m = this.mixer ||= new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: MIX_F, uniforms: { uA: v(null), uB: v(null), uCA: v(new THREE.Vector3()), uCB: v(new THREE.Vector3()) }, depthTest: false, depthWrite: false }), u = m.uniforms, B = bounce(t); u.uA.value = a; u.uB.value = b; u.uCA.value.set(...t.sky); u.uCB.value.set(...B); R.pass(m, o.rt); u.uA.value = u.uB.value = null; drop();
+    const w = o.water, d = o.wt.image.data, j = { noon: 1, set: 3, rise: 5 }[t.bake]; for (let i = 0, n = w.length / 7; i < n; i++) { const s = (w[i * 7] / 255) ** 2, q = (w[i * 7 + j] / 255) ** 2 / 2; for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, Math.sqrt((s * t.sky[c] + q * B[c]) / 16) * 255 + .5); d[i * 4 + 3] = w[i * 7 + j + 1]; } o.wt.needsUpdate = true; o.lit = k;
+  }
+  // makes a gorge the one that is drawn and flown
+  use(o) {
+    if (this.cur && this.cur !== o) { const keep = this.next(o); for (const id in this.secs) { const q = this.secs[id]; if (q !== o && q !== keep && q.rt) { q.rt.dispose(); q.rt = null; q.lit = ''; } } }
+    this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id);
+  }
+  next(o = this.cur) { return this.secs[ORDER[(ORDER.indexOf(o.id) + 1) % ORDER.length]]; }
+  ready() { const n = this.next(); return n && n.lit === this.now ? n : null; }
+  // fetches the gorge after this one while you fly
+  ahead() { if (this.busyA) return; const id = ORDER[(ORDER.indexOf(this.cur.id) + 1) % ORDER.length], n = this.secs[id]; if (n && n.lit === this.now) return; this.busyA = true; this.section(id).then(o => this.lighten(o)).catch(() => new Promise(r => setTimeout(r, 8000))).finally(() => { this.busyA = false; }); }
+  async time(k) { if (!TIMES[k]) k = 'noon'; if (k === this.now) return; const was = this.now; this.now = k; try { await this.lighten(this.cur); } catch (e) { this.now = was; throw e; } this.uSL.value.set(...TIMES[k].sun); }
   // the game's own sun and sky take the same colours, for pilots, haze and trees
-  tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (!t.sky) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
+  tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (t.plain) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
   // light for one pilot: the eight measured points round it, blended
   lightUp(u, p, s) {
     const n = this.air.length / 75 / 36, k = this.on ? Math.min(1, Math.max(0, Math.min((s - this.s0 + 60) / 60, (this.s1 + 20 - s) / 60))) : 0; u.uLK.value = k; if (!k) return;
-    const t = TIMES[this.now], K = this.uK.value, j = { rise: 3, set: 2 }[t.bake] || 1, i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23]; u.uLR.value.set(rx, 0, rz);
-    const h = Math.min(22.99, Math.max(10, p.y - P[i + 1])), hi = h < 14 ? 0 : h < 18 ? 1 : 2, fs = Math.min(n - 1.001, Math.max(0, (s - 7946) / 3)), fo = Math.min(7.999, Math.max(0, ((p.x - P[i]) * rx + (p.z - P[i + 2]) * rz + 12) / 3)), si = fs | 0, oi = fo | 0, fh = (h - H[hi]) / (H[hi + 1] - H[hi]), S = new Float32Array(18), B = new Float32Array(18); let sun = 0;
+    const t = TIMES[this.now], K = this.uK.value, j = { rise: 3, set: 2 }[t.bake] || 1, bn = bounce(t), i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23]; u.uLR.value.set(rx, 0, rz);
+    const h = Math.min(22.99, Math.max(10, p.y - P[i + 1])), hi = h < 14 ? 0 : h < 18 ? 1 : 2, fs = Math.min(n - 1.001, Math.max(0, (s - this.M.w0) / 3)), fo = Math.min(7.999, Math.max(0, ((p.x - P[i]) * rx + (p.z - P[i + 2]) * rz + 12) / 3)), si = fs | 0, oi = fo | 0, fh = (h - H[hi]) / (H[hi + 1] - H[hi]), S = new Float32Array(18), B = new Float32Array(18); let sun = 0;
     for (let c = 0; c < 8; c++) { const w = (c & 1 ? fs - si : 1 - fs + si) * (c & 2 ? fh : 1 - fh) * (c & 4 ? fo - oi : 1 - fo + oi), o = (((si + (c & 1)) * 4 + hi + (c >> 1 & 1)) * 9 + oi + (c >> 2)) * 75; for (let q = 0; q < 18; q++) { S[q] += w * (this.air[o + q] / 255) ** 2; B[q] += w * (this.air[o + j * 18 + q] / 255) ** 2 / 2; } sun += w * this.air[o + 71 + j] / 255; }
-    const sky = t.sky || t.air; for (let q = 0; q < 6; q++) u.uLP.value[q].set(...[0, 1, 2].map(c => (S[q * 3 + c] * sky[c] + B[q * 3 + c] * t.sun[c] * 1.5) * K)); u.uLS.value = sun;
+    for (let q = 0; q < 6; q++) u.uLP.value[q].set(...[0, 1, 2].map(c => (S[q * 3 + c] * t.sky[c] + B[q * 3 + c] * bn[c]) * K)); u.uLS.value = sun;
   }
   set(id) {
-    this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room[0] }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
+    { const P = W.lines.jungfrau, q = P.find(p => p[3] > (this.s0 + this.s1) / 2 && p[4] < .985); this.end = Math.min(this.s1 - 70, q ? q[3] : 1e9); } // leave before the walls open out
+    this.id = id; this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
   }
   update(cam, focus, s) {
     const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.finalMat.uniforms.uNightG.value = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld(); this.uK.value = this.R.U.uSunCol.value.y / this.uSL.value.y; this.R.finalMat.uniforms.uNightG.value = TIMES[this.now].night || 0;
