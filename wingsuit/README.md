@@ -50,3 +50,7 @@ A test stretch of the Jungfrau river gorge: scanned cliffs (Poly Haven, CC0) as 
 ### Times of day in the gorge
 
 `TIMES` in `js/hd.js` lists them (`?hd&t=sunrise|noon|sunset|dusk|moon`, or the menu). Sunrise and sunset have their own baked sun (`hd/rise.bin`, `hd/set.bin`) and share the baked open sky (`hd/sky.bin`); colours are mixed in when the hour is picked, so dusk reuses the sunset bake. Moonlight is the midday bake graded to night. Baked by `tools/scans/hd_bake_times.py` (cliffs) and `hd_bake_times_water.py` (river), packed by `hd_pack.py`.
+
+### The pilot's light and cloth
+
+`hd/air.bin` holds the light measured in the air along the flight line (six sides, every 3 m, four heights; `tools/scans/hd_bake_air.py`, `hd_pack_air.py`); `HD.lightUp` blends it for each pilot. The folds of the suit are simulated nylon seen from above (`flyer_cloth.py`, `flyer_cloth_tex.py` → `assets/cloth.webp`).

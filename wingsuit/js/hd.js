@@ -10,10 +10,10 @@ const img = (R, n, srgb) => fetch('hd/' + n + '?v=2').then(r => r.blob()).then(b
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
 export const TIMES = {
   sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [43, 23.5, 11.5], sky: [7.8, 5.9, 6.9], e: .74, lo: [.62, .36, .26], hi: [.26, .33, .52] },
-  noon: { name: 'Midday', mood: 'noon', sun: [51.7, 45, 36.5], e: .36 },
+  noon: { name: 'Midday', mood: 'noon', sun: [51.7, 45, 36.5], air: [3.4, 4.0, 4.6], e: .36 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
-  moon: { name: 'Moonlight', mood: 'gNight', sun: [51.7, 45, 36.5], e: .36, night: 1 },
+  moon: { name: 'Moonlight', mood: 'gNight', sun: [51.7, 45, 36.5], air: [3.4, 4.0, 4.6], e: .36, night: 1 },
 };
 const FRAME = /* glsl */`
 uniform highp sampler2D uCourse; uniform float uS0,uSN;
@@ -77,7 +77,7 @@ export class HD {
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, light, path, room, water, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), get('light.bin', Uint8Array), get('path.bin', Float32Array), get('room.bin', Float32Array), M.water ? get('water.bin', Uint8Array) : new Uint8Array([90, 90, 90, 128]), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp')]);
     const tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f || THREE.NearestFilter; t.needsUpdate = true; return t; };
-    this.path = path; this.room = room; const L = tex(light, 4096, M.H, THREE.UnsignedByteType), P = tex(path, M.n, 2, THREE.FloatType), K = this.uK = v(1); this.uSL = v(new THREE.Vector3(51.7, 45, 36.5)); this.L = L; this.day = light; this.P = M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] }));
+    this.path = path; this.room = room; const L = tex(light, 4096, M.H, THREE.UnsignedByteType), P = tex(path, M.n, 2, THREE.FloatType), K = this.uK = v(1); this.uSL = v(new THREE.Vector3(51.7, 45, 36.5)); this.L = L; this.day = light; this.path = path; this.air = await get('air.bin', Uint8Array); this.P = M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] }));
     const c = { uCourse: v(P), uS0: v(M.s0), uSN: v(M.n), uK: K, uSL: this.uSL }; this.sets = M.models.map((m, i) => {
       const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLight: v(L), uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLight: mat.uniforms.uLight, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
       return m.lods.map(([off, nv, ni]) => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
@@ -100,12 +100,20 @@ export class HD {
   }
   // the game's own sun and sky take the same colours, for pilots, haze and trees
   tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (!t.sky) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
+  // light for one pilot: the eight measured points round it, blended
+  lightUp(u, p, s) {
+    const n = this.air.length / 75 / 36, k = this.on ? Math.min(1, Math.max(0, Math.min((s - this.s0 + 60) / 60, (this.s1 + 20 - s) / 60))) : 0; u.uLK.value = k; if (!k) return;
+    const t = TIMES[this.now], K = this.uK.value, j = { rise: 3, set: 2 }[t.bake] || 1, i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23]; u.uLR.value.set(rx, 0, rz);
+    const h = Math.min(22.99, Math.max(10, p.y - P[i + 1])), hi = h < 14 ? 0 : h < 18 ? 1 : 2, fs = Math.min(n - 1.001, Math.max(0, (s - 7946) / 3)), fo = Math.min(7.999, Math.max(0, ((p.x - P[i]) * rx + (p.z - P[i + 2]) * rz + 12) / 3)), si = fs | 0, oi = fo | 0, fh = (h - H[hi]) / (H[hi + 1] - H[hi]), S = new Float32Array(18), B = new Float32Array(18); let sun = 0;
+    for (let c = 0; c < 8; c++) { const w = (c & 1 ? fs - si : 1 - fs + si) * (c & 2 ? fh : 1 - fh) * (c & 4 ? fo - oi : 1 - fo + oi), o = (((si + (c & 1)) * 4 + hi + (c >> 1 & 1)) * 9 + oi + (c >> 2)) * 75; for (let q = 0; q < 18; q++) { S[q] += w * (this.air[o + q] / 255) ** 2; B[q] += w * (this.air[o + j * 18 + q] / 255) ** 2 / 2; } sun += w * this.air[o + 71 + j] / 255; }
+    const sky = t.sky || t.air; for (let q = 0; q < 6; q++) u.uLP.value[q].set(...[0, 1, 2].map(c => (S[q * 3 + c] * sky[c] + B[q * 3 + c] * t.sun[c] * 1.5) * K)); u.uLS.value = sun;
+  }
   set(id) {
     this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room[0] }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
   }
   update(cam, focus, s) {
     const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.finalMat.uniforms.uNightG.value = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld(); this.uK.value = this.R.U.uSunCol.value.y / this.uSL.value.y; this.R.finalMat.uniforms.uNightG.value = TIMES[this.now].night || 0;
-    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), TIMES[this.now].e / this.uK.value); this.R.U.uDim.value = 1 - (1 - .38 * (TIMES[this.now].dim || 1)) * F.x; }
+    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), TIMES[this.now].e / this.uK.value); this.R.U.uDim.value = 1 - .30 * F.x; }
     const n = [0, 0, 0, 0], q = { low: .45, medium: .8, high: 1 }[this.R.quality] || .8;  this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const s of this.sets) for (const l of s) l.n = 0; const sp = this.sp ||= new THREE.Sphere();
     const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;

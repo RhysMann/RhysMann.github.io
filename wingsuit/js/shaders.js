@@ -256,7 +256,10 @@ varying vec3 vO; varying float vH;
 #endif
 varying vec3 vP,vN,vL; varying float vM,vA;
 #ifdef FLY
-varying float vS; uniform float uDim;
+varying float vS; uniform float uDim,uLK,uLS; uniform sampler2D uCloth; uniform vec3 uLP[6],uLR; // light measured in the air of the detailed gorge: right, left, up, down, ahead, behind; how much of it, sun, the course's right
+// the draped cloth's own folds (tools/scans/flyer_cloth.py): bends the normal, returns how open the spot is
+float drape(inout vec3 N,vec3 V,float k){ vec3 t=texture2D(uCloth,vec2(vL.x,vL.z)*.5+.5).rgb; vec2 g=(t.xy*2.-1.)*1.5*k; vec3 p1=dFdx(vP),p2=dFdy(vP); vec2 u1=dFdx(vL.xz),u2=dFdy(vL.xz); vec3 a=cross(p2,N),b=cross(N,p1); float D=dot(p1,a); vec3 X=a*u1.x+b*u2.x,Z=a*u1.y+b*u2.y; float iv=1./(abs(D)+1e-12)*sign(D); vec3 G=(X*g.x+Z*g.y)*iv; float l=length(G); G*=min(1.,1.6/max(l,1e-4)); N=normalize(N-G); return t.z; }
+vec3 airL(vec3 n){ vec3 F=vec3(uLR.z,0.,-uLR.x); vec3 d=vec3(dot(n,uLR),n.y,dot(n,F)),q=d*d; return (d.x>0.?uLP[0]:uLP[1])*q.x+(d.y>0.?uLP[2]:uLP[3])*q.y+(d.z>0.?uLP[4]:uLP[5])*q.z; }
 #endif
  uniform vec3 uC1,uC2,uC3; uniform float uRel,uGhost,uSheen;
 void main(){ float mM=vM;
@@ -297,11 +300,18 @@ void main(){ float mM=vM;
 #endif
   float sh=bigShadow(vP.xz,uRel)*cloudShade(vP)*nearShadow(vP+N*.06); 
 #ifdef FLY
-  float cv=vA*vA; if(mM<.5||mM>2.5){ vec3 k=normalize(uSun+vec3(0.,.25,0.)); float nk=dot(N,k); N=normalize(N+(N-k*nk)*.9); } /* deepen the folds */
+  float fo=1.; if(mM<.5||(mM>2.5&&mM<3.5)){ fo=drape(N,V,mM<.5?1.75:.8); if(mM<.5){ ro-=.06; f0=.03; } }
+  float cv=vA*vA*mix(1.,fo,.45); alb*=mix(1.,.80+.20*fo,mM<.5?1.:.4); if(mM<.5){ float mx=max(alb.r,max(alb.g,alb.b)); alb=max(mx-(mx-alb)*1.06,0.)*1.12; } if(mM<.5||mM>2.5){ vec3 k=normalize(uSun+vec3(0.,.25,0.)); float nk=dot(N,k); N=normalize(N+(N-k*nk)*.45); } /* deepen the folds */
 #else
   float cv=vA*(.55+.45*smoothstep(-.02,.10,vL.y));
 #endif
   vec3 c=lit(alb,N,V,ro,f0,sh,cv);
+#ifdef FLY
+  if(uLK>0.){ float s2=.62*uLS*nearShadow(vP+N*.06),nl=max(dot(N,uSun),0.),nv=max(dot(N,V),.05); vec3 R=reflect(-V,N); R.y+=ro*.25; R=normalize(R);
+    vec3 gN=normalize(vN)*(gl_FrontFacing?1.:-1.),L=airL(N),L0=airL(gN); L*=clamp(pow(dot(L,vec3(.3,.6,.1))/max(dot(L0,vec3(.3,.6,.1)),1e-4),1.1),.45,1.7); vec3 sky=uLP[2]*2.6,env=mix(airL(R),sky,smoothstep(.55-.3*ro,.98,R.y)*(1.-ro*.6)); float F=f0+(max(1.-ro,f0)-f0)*pow(1.-nv,5.); vec3 H=normalize(V+uSun); float a=ro*ro,nh=max(dot(N,H),0.),d=a*a/(PI*pow(nh*nh*(a*a-1.)+1.,2.));
+    float fuzz=mM<.5?pow(1.-nv,4.)*.03:0.; float thin=mM<.5?max(-dot(N,uSun),0.)*.22:0.; // light grazes the weave and glows through the cloth from behind
+    vec3 h=alb*(L*cv+uSunCol*s2*(nl+thin))+env*(mM<.5?F*.65+fuzz:F)*mix(1.,cv,.7)+uSunCol*s2*nl*min(d*.8,6.)*f0; c=mix(c,h,uLK); }
+#endif
   c+=uC2*uSheen*pow(1.-max(dot(N,V),0.),3.)*uAmb; if(mM>4.5&&mM<5.5) c+=alb*uSunCol*sh*.35*max(-dot(N,uSun),0.);
   if(uGhost>0.){ float f=pow(1.-abs(dot(N,V)),1.6); gl_FragColor=vec4(uC2*(f*2.6+.12)*(uAmb.b+.4),(f*.75+.10)*uGhost); return; }
 #ifdef FLY
