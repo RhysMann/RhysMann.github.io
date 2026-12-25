@@ -8,10 +8,10 @@ const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd
 const img = (R, n, srgb) => fetch('hd/' + n + '?v=3').then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
-const NOON = [[1.91, 3.15, 5.45], [51, 40.7, 29.5]]; // blue sky, and the sun's light after a bounce off the rock
+const NOON = [[2.9, 4.5, 7.2], [66, 52, 37]]; // blue sky, and the sun's light after a bounce off the rock
 export const TIMES = {
   sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [43, 23.5, 11.5], sky: [7.8, 5.9, 6.9], e: .74, lo: [.62, .36, .26], hi: [.26, .33, .52] },
-  noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36 },
+  noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
   moon: { name: 'Moonlight', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
@@ -112,22 +112,32 @@ export class HD {
   // makes a gorge the one that is drawn and flown
   use(o) {
     if (this.cur && this.cur !== o) { const keep = this.next(o); for (const id in this.secs) { const q = this.secs[id]; if (q !== o && q !== keep && q.rt) { q.rt.dispose(); q.rt = null; q.lit = ''; } } }
-    this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id);
+    this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
   }
   next(o = this.cur) { return this.secs[ORDER[(ORDER.indexOf(o.id) + 1) % ORDER.length]]; }
   ready() { const n = this.next(); return n && n.lit === this.now ? n : null; }
   // fetches the gorge after this one while you fly
   ahead() { if (this.busyA) return; const id = ORDER[(ORDER.indexOf(this.cur.id) + 1) % ORDER.length], n = this.secs[id]; if (n && n.lit === this.now) return; this.busyA = true; this.section(id).then(o => this.lighten(o)).catch(() => new Promise(r => setTimeout(r, 8000))).finally(() => { this.busyA = false; }); }
-  async time(k) { if (!TIMES[k]) k = 'noon'; if (k === this.now) return; const was = this.now; this.now = k; try { await this.lighten(this.cur); } catch (e) { this.now = was; throw e; } this.uSL.value.set(...TIMES[k].sun); }
+  async time(k) { if (!TIMES[k]) k = 'noon'; if (k === this.now) return; const was = this.now; this.now = k; try { await this.lighten(this.cur); } catch (e) { this.now = was; throw e; } this.uSL.value.set(...TIMES[k].sun); this.relit?.(); }
   // the game's own sun and sky take the same colours, for pilots, haze and trees
   tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (t.plain) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
   // light for one pilot: the eight measured points round it, blended
   lightUp(u, p, s) {
-    const n = this.air.length / 75 / 36, k = this.on ? Math.min(1, Math.max(0, Math.min((s - this.s0 + 60) / 60, (this.s1 + 20 - s) / 60))) : 0; u.uLK.value = k; if (!k) return;
-    const t = TIMES[this.now], K = this.uK.value, j = { rise: 3, set: 2 }[t.bake] || 1, bn = bounce(t), i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23]; u.uLR.value.set(rx, 0, rz);
-    const h = Math.min(22.99, Math.max(10, p.y - P[i + 1])), hi = h < 14 ? 0 : h < 18 ? 1 : 2, fs = Math.min(n - 1.001, Math.max(0, (s - this.M.w0) / 3)), fo = Math.min(7.999, Math.max(0, ((p.x - P[i]) * rx + (p.z - P[i + 2]) * rz + 12) / 3)), si = fs | 0, oi = fo | 0, fh = (h - H[hi]) / (H[hi + 1] - H[hi]), S = new Float32Array(18), B = new Float32Array(18); let sun = 0;
+    const k = this.on ? Math.min(1, Math.max(0, Math.min((s - this.s0 + 60) / 60, (this.s1 + 20 - s) / 60))) : 0; u.uLK.value = k; if (!k) return;
+    const K = this.uK.value, L = this.probe(p.x, p.y, p.z, s); u.uLR.value.set(L.rx, 0, L.rz); for (let q = 0; q < 6; q++) u.uLP.value[q].fromArray(L.c, q * 3).multiplyScalar(K); u.uLS.value = L.sun;
+  }
+  // measured light in the air: right, left, up, down, ahead, behind, in the bake's units
+  probe(x, y, z, s) {
+    const n = this.air.length / 75 / 36, t = TIMES[this.now], j = { rise: 3, set: 2 }[t.bake] || 1, bn = bounce(t), i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23];
+    const h = Math.min(22.99, Math.max(10, y - P[i + 1])), hi = h < 14 ? 0 : h < 18 ? 1 : 2, fs = Math.min(n - 1.001, Math.max(0, (s - this.M.w0) / 3)), fo = Math.min(7.999, Math.max(0, ((x - P[i]) * rx + (z - P[i + 2]) * rz + 12) / 3)), si = fs | 0, oi = fo | 0, fh = (h - H[hi]) / (H[hi + 1] - H[hi]), S = new Float32Array(18), B = new Float32Array(18); let sun = 0;
     for (let c = 0; c < 8; c++) { const w = (c & 1 ? fs - si : 1 - fs + si) * (c & 2 ? fh : 1 - fh) * (c & 4 ? fo - oi : 1 - fo + oi), o = (((si + (c & 1)) * 4 + hi + (c >> 1 & 1)) * 9 + oi + (c >> 2)) * 75; for (let q = 0; q < 18; q++) { S[q] += w * (this.air[o + q] / 255) ** 2; B[q] += w * (this.air[o + j * 18 + q] / 255) ** 2 / 2; } sun += w * this.air[o + 71 + j] / 255; }
-    for (let q = 0; q < 6; q++) u.uLP.value[q].set(...[0, 1, 2].map(c => (S[q * 3 + c] * t.sky[c] + B[q * 3 + c] * bn[c]) * K)); u.uLS.value = sun;
+    return { rx, rz, sun, c: Array.from(S, (v, q) => v * t.sky[q % 3] + B[q] * bn[q % 3]) };
+  }
+  toward(L, x, y, z) { const r = x * L.rx + z * L.rz, f = x * L.rz - z * L.rx, q = L.c, i = r > 0 ? 0 : 3, j = y > 0 ? 6 : 9, k = f > 0 ? 12 : 15; return [0, 1, 2].map(c => q[i + c] * r * r + q[j + c] * y * y + q[k + c] * f * f); }
+  // the eye opens up in deep shade and closes again in the sun, about a second behind the light
+  eye(s) {
+    const a = TIMES[this.now].adapt || 0; if (!a) return 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
+    return this.ey = dt > 600 || !this.ey ? want : this.ey + (want - this.ey) * (1 - Math.exp(-dt / 900));
   }
   set(id) {
     { const P = W.lines.jungfrau, q = P.find(p => p[3] > (this.s0 + this.s1) / 2 && p[4] < .985); this.end = Math.min(this.s1 - 70, q ? q[3] : 1e9); } // leave before the walls open out
@@ -135,7 +145,7 @@ export class HD {
   }
   update(cam, focus, s) {
     const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.finalMat.uniforms.uNightG.value = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld(); this.uK.value = this.R.U.uSunCol.value.y / this.uSL.value.y; this.R.finalMat.uniforms.uNightG.value = TIMES[this.now].night || 0;
-    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), TIMES[this.now].e / this.uK.value); this.R.U.uDim.value = 1 - .30 * F.x; }
+    { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); F.set(m * m * (3 - 2 * m), TIMES[this.now].e / this.uK.value * this.eye(s)); this.R.U.uDim.value = 1 - .30 * F.x; }
     const n = [0, 0, 0, 0], q = { low: .45, medium: .8, high: 1 }[this.R.quality] || .8;  this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const s of this.sets) for (const l of s) l.n = 0; const sp = this.sp ||= new THREE.Sphere();
     const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;

@@ -92,7 +92,7 @@ uniform float uS,uLv; uniform vec2 uC; varying vec3 vP; varying float vRel;
 void main(){ vec2 g=position.xy; vec2 p=(g+uC)*uS; vec2 q=abs(p-uCam.xz)/(uS*80.); float m=smoothstep(.66,.87,max(q.x,q.y));
   vec2 id=g+uC; vec2 odd=mod(id,2.); p-=odd*uS*m; float lod=max(2.,uLv+m+2.);
   float h=terrainH(p,lod); vP=vec3(p.x,h,p.y); vRel=0.; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
-export const TERR_F = COMMON + WEATHER + NEARSHADOW + /* glsl */`
+export const TERR_F = COMMON + WEATHER + NEARSHADOW + /* glsl */`uniform float uDim;
 uniform sampler2D uSat,uSatF,uSnow; uniform highp sampler2DArray uMD,uMN,uKD,uKN; uniform float uSnowLine,uHi,uCan; varying vec3 vP;
 vec3 dX,dY; // screen-space derivatives of world position, so scans can be sampled inside branches
 struct M { vec3 c; vec2 n; float h; };
@@ -148,6 +148,7 @@ void main(){ vec3 P=vP; dX=dFdx(P); dY=dFdy(P); float D=length(P-uCam); vec3 V=(
   if(sn>.4&&D<140.&&uHi>.5){ vec2 gq=P.xz*9.; vec2 gi=floor(gq); vec3 rh=fract(sin(vec3(dot(gi,vec2(12.98,78.23)),dot(gi,vec2(39.3,11.1)),dot(gi,vec2(73.1,52.2))))*4375.5); vec3 gn=normalize(rh-.5+Nn*.6);
     float gl=pow(max(dot(gn,H),0.),90.)*smoothstep(.45,.1,length(fract(gq)-.5)); c+=sun*gl*6.*(1.-D/140.)*sn; }
   if(water>0.){ vec3 wn=normalize(vec3((mac2.r-.5)*.05,1.,(mac2.g-.5)*.05)); vec3 R=reflect(-V,wn); float F=.05+.95*pow(1.-max(dot(V,wn),0.),4.); vec3 wc=sat*(uAmb+uSunCol*.25)*.7+skyL(R)*F+uSunCol*pow(max(dot(R,uSun),0.),300.)*8.; c=mix(c,wc,water); }
+  c*=1.-.95*clamp((1.-uDim)/.3,0.,1.)*smoothstep(170.,90.,distance(P,uCam)); // inside a detailed gorge, ground this close only shows through gaps in the rock
   gl_FragColor=vec4(air(c,P),1.); }`;
 
 // ---------- conifers: relightable impostors of scanned firs (2 trees x 3 elevations x 8 azimuths) ----------
@@ -329,10 +330,16 @@ void main(){ vec3 V=normalize(uCam-vP),N=normalize(vN),alb; float ro=.8,em=0.; f
   float sh=bigShadow(vP.xz,l.y)*cloudShade(vP)*nearShadow(vP+N*.2); vec3 c=lit(alb,N,V,ro,.04,sh,.85*vA)+vec3(1.,.55,.2)*em*1.6; gl_FragColor=vec4(air(c,vP),1.); }`;
 // scanned rock: launch ledge and falling blocks
 export const ROCK_V = COMMON + /* glsl */`varying vec3 vP,vN,vL; varying vec2 vU;
+#ifdef WALL
+attribute vec4 gl; varying vec4 vGL;
+#endif
 #ifdef DEPTH
 uniform mat4 uSMat;
 #endif
 void main(){ mat4 M=modelMatrix; vU=uv;
+#ifdef WALL
+  vGL=gl;
+#endif
 #ifdef USE_INSTANCING
   M=modelMatrix*instanceMatrix;
 #ifndef BIG
@@ -354,7 +361,7 @@ export const ROCK_F = COMMON + NEARSHADOW + BRDF + /* glsl */`varying vec3 vP,vN
 uniform highp sampler2DArray uKD,uKN; uniform float uSnowLine;
 #endif
 #ifdef WALL
-uniform float uSnowLine;
+uniform float uSnowLine,uGK; varying vec4 vGL;
 #endif
 void main(){ vec3 V=normalize(uCam-vP),G=normalize(vN); if(!gl_FrontFacing) G=-G; vec4 t=texture2D(uRD,vU); vec3 alb=t.rgb*t.rgb; float dt=texture2D(uNoise,vP.xz*.9+vP.y*.7).b; alb*=.7+.6*dt;
   vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vU),d2=dFdy(vU); vec3 p2=cross(dp2,G),p1=cross(G,dp1),T=p2*d1.x+p1*d2.x,B=p2*d1.y+p1*d2.y; float im=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 n=texture2D(uRN,vU).xyz*2.-1.; n.y=-n.y; vec3 N=normalize(T*im*n.x*1.3+B*im*n.y*1.3+G*n.z);
@@ -371,7 +378,11 @@ void main(){ vec3 V=normalize(uCam-vP),G=normalize(vN); if(!gl_FrontFacing) G=-G
 #if defined(BIG)||defined(WALL)
   +alb*(uAmb*.45+uSunCol*vec3(1.,.93,.80)*.075)*(.75-.35*G.y)
 #endif
-  ; gl_FragColor=vec4(air(c,vP),1.); }`;
+  ;
+#ifdef WALL
+  if(vGL.w>-.01){ vec3 up=normalize(G+vec3(0.,.7,0.)); float bend=clamp((.55+dot(N,up))/(.55+dot(G,up)),.35,1.6); vec3 sl=uSunCol*vGL.w*nearShadow(vP+G*.1); c=alb*(vGL.rgb*uGK*bend+sl*max(dot(N,uSun),0.))*1.35; }
+#endif
+  gl_FragColor=vec4(air(c,vP),1.); }`;
 export const METAL_F = COMMON + NEARSHADOW + BRDF + /* glsl */`varying vec3 vP,vN; void main(){ vec3 V=normalize(uCam-vP),N=normalize(vN); if(dot(N,V)<0.) N=-N; float n=texture2D(uNoise,vP.xz*.7+vP.y).r; vec3 a=mix(vec3(.33,.34,.35),vec3(.20,.15,.11),smoothstep(.62,.8,n)); gl_FragColor=vec4(air(lit(a,N,V,.42,.35,bigShadow(vP.xz,1.)*cloudShade(vP)*nearShadow(vP+N*.1),.8),vP),1.); }`;
 // standing pilot: arms and their wings swing about the shoulder, knees fold, the chest breathes, the head turns
 export const STAND_V = COMMON + /* glsl */`attribute float mat,aAo,aW; attribute vec3 aL; varying vec3 vP,vN,vL,vO; varying float vM,vA; uniform float uFlut,uArm,uCrouch,uLean,uBreath,uHide; uniform vec2 uHead;
@@ -533,11 +544,11 @@ vec3 at(float c,float v,float sd,float bump,out vec4 q){
   q=vec4(s,h,o*sg,H); return vec3(A.x+R.x*o*sg,y,A.z+R.y*o*sg); }
 `;
 export const GORGE_V = COMMON + GORGE_C + GORGE_AT + /* glsl */`
-attribute float start; varying vec3 vP,vG; varying vec4 vS,vW; varying vec3 vT,vB; varying vec2 vR; 
+attribute float start; varying vec3 vP,vG; varying vec4 vS,vW; varying vec3 vT,vB; varying vec2 vR; varying float vHD;
 #ifdef DEPTH
 uniform mat4 uSMat;
 #endif
-void main(){ float c=start+position.x*16.,v=position.y,sd=position.z; vec4 q,z; vec3 P=at(c,v,sd,1.,q); vP=P; vS=q; vW=row(3,c); vR=normalize(row(1,c).xy); float w=row(1,c).w; vT=vec3(sd,v,w);
+void main(){ float c=start+position.x*16.,v=position.y,sd=position.z; vec4 q,z; vec3 P=at(c,v,sd,1.,q); vP=P; vS=q; vW=row(3,c); vHD=hdIn(c)*step(1.0001,v)*smoothstep(80.,55.,q.y); vR=normalize(row(1,c).xy); float w=row(1,c).w; vT=vec3(sd,v,w);
   if(w<.03&&(v>1.||vW.x<.03)){ gl_Position=vec4(2.,2.,2.,1.); vG=vB=vec3(0.,1.,0.); return; }
 #ifdef DEPTH
   gl_Position=uSMat*vec4(P,1.);
@@ -616,7 +627,7 @@ export const BLADE_F = COMMON + NEARSHADOW + /* glsl */`varying vec3 vP,vN,vC; v
 void main(){ vec3 N=normalize(vN),V=normalize(uCam-vP); float sh=bigShadow(vP.xz,max(0.,vP.y-baseH(vP.xz)))*cloudShade(vP)*nearShadow(vP+uSun*.3); float ao=.25+.75*smoothstep(0.,.65,vT),nl=max(dot(N,uSun),0.)*.85+.12,bk=pow(max(dot(-V,uSun),0.),3.)*.9; vec3 c=vC*(uSunCol*sh*(nl*ao+bk*vec3(1.05,1.1,.45)*vT)+uAmb*1.15*ao+uSunCol*vec3(1.,.93,.8)*.03*ao); gl_FragColor=vec4(air(c,vP),1.); }`;
 
 export const GORGE_F = COMMON + WEATHER + NEARSHADOW + BRDF + GORGE_C + /* glsl */`
-uniform highp sampler2DArray uMD,uMN; uniform sampler2D uSat,uRD,uKG; uniform float uSnowLine,uHi; varying vec3 vP,vG; varying vec4 vS,vW; varying vec3 vT,vB; varying vec2 vR;
+uniform highp sampler2DArray uMD,uMN; uniform sampler2D uSat,uRD,uKG; uniform float uSnowLine,uHi; varying vec3 vP,vG; varying vec4 vS,vW; varying vec3 vT,vB; varying vec2 vR; varying float vHD;
 void tap(vec2 u,vec2 gx,vec2 gy,float l,out vec3 c,out vec3 n){ c=textureGrad(uKD,vec3(u,l),gx,gy).rgb; c*=c; n=textureGrad(uKN,vec3(u,l),gx,gy).rgb; }
 vec3 gnd(float l,vec2 p,float s,out vec3 n){ vec2 q=p*s,r=mat2(.8,.6,-.6,.8)*p*s*.71+.3; float t=smoothstep(.42,.58,textureLod(uNoise,p/61.,0.).g); n=mix(texture(uMN,vec3(q,l)).rgb,texture(uMN,vec3(r,l)).rgb,t); return mix(texture(uMD,vec3(q,l)).rgb,texture(uMD,vec3(r,l)).rgb,t); }
 void main(){ vec3 P=vP,G=normalize(vG); float D=length(P-uCam); vec3 V=(uCam-P)/D; if(vT.y<=1.&&G.y<0.) G=-G; float sd=vT.x,v=vT.y,w=vT.z,s=vS.x,h=vS.y; vec2 u=vec2(sideU(s,sd),-P.y)/56.,gx=dFdx(u),gy=dFdy(u);
@@ -653,7 +664,7 @@ void main(){ vec3 P=vP,G=normalize(vG); float D=length(P-uCam); vec3 V=(uCam-P)/
     float px=max(fwidth(vS.z),.01); float ln=smoothstep(.07+px,.07,abs(o-3.35))+smoothstep(.07+px,.07,o)*step(fract(s/9.),.5); a=mix(a,vec3(.62,.61,.57),clamp(ln,0.,1.)*wear*.9); vec3 shd=sc*.9; float sh2=road*(1.-smoothstep(4.6,5.6,o+jag)); alb=mix(alb,shd,sh2); alb=mix(alb,a,as); N=normalize(mix(N,vec3((t.r-.5)*.25,1.,(t.b-.5)*.25),as)); ro=mix(ro,.62,as); }
   float dd=max(vS.w-h,0.),W0=o+9.; float vis=v<=1.?W0/sqrt(W0*W0+dd*dd):clamp(.5-.5*dd/sqrt(dd*dd+4.*W0*W0)+.5*max(G.y,0.),0.,1.); vis=mix(1.,vis,smoothstep(.1,.6,w)); if(v>2.) vis=1.; float ao=(.24+.76*vis)*cav*mix(texture2D(uBase,uvI(P.xz)).a*.9,1.,smoothstep(.08,.6,w));
   float rel=max(0.,P.y-baseH(P.xz)); float sh=bigShadow(P.xz,rel)*cloudShade(P)*nearShadow(P+G*.35)*mix(1.,ss,rock); ro=mix(ro,.22,wet*.8); alb*=1.-wet*.25;
-  float lit0=clamp(1.-dd/140.,0.,1.); vec3 bn=uSunCol*vec3(1.,.90,.75)*(.030+.062*lit0)*smoothstep(.1,.5,w)*(.6+.4*mac.b)*cav; // sunlight handed from wall to wall
+  alb*=1.-.93*vHD; float lit0=clamp(1.-dd/140.,0.,1.); vec3 bn=uSunCol*vec3(1.,.90,.75)*(.030+.062*lit0)*smoothstep(.1,.5,w)*(.6+.4*mac.b)*cav; // sunlight handed from wall to wall
   vec3 c=lit(alb,N,V,ro,f0,sh,ao)+alb*bn*3.1416*.55; if(ice>.02&&rock>.5) c+=vec3(.06,.26,.36)*ice*(uSunCol*(.05+.12*sh)+uAmb*.35*vis)*cav;
   if(water>.01){ vec2 q=vec2(vS.z,s); float rap=smoothstep(.46,.68,texture2D(uNoise,vec2(vS.z/55.,s/130.)).r+.18*smoothstep(.55,1.,v)); vec2 gr2=vec2(0.); float fm=0.,ft=uTime*.5,at2=1./(1.+D*.012); // slopes of a moving surface; two phases cross-faded so it flows without sliding as one sheet
     for(int i=0;i<2;i++){ float ph=fract(ft+float(i)*.5),kk=1.-abs(ph*2.-1.); vec2 f0q=q-vec2(0.,ph*13.)+float(i)*vec2(3.7,9.1); vec2 a=f0q/vec2(9.,21.),b2=(f0q*mat2(.92,.39,-.39,.92))/vec2(3.3,6.1); float e=.018; vec2 g1=vec2(texture2D(uNoise,a+vec2(e,0.)).g-texture2D(uNoise,a-vec2(e,0.)).g,texture2D(uNoise,a+vec2(0.,e)).g-texture2D(uNoise,a-vec2(0.,e)).g),g2=vec2(texture2D(uNoise,b2+vec2(e,0.)).r-texture2D(uNoise,b2-vec2(e,0.)).r,texture2D(uNoise,b2+vec2(0.,e)).r-texture2D(uNoise,b2-vec2(0.,e)).r); gr2+=(g1*1.1+g2*.8*near)*kk; fm+=(texture2D(uNoise,f0q/vec2(2.1,6.5)).b*.55+texture2D(uNoise,f0q/vec2(7.,26.)).g*.6)*kk; }

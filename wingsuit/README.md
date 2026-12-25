@@ -43,14 +43,16 @@ Data: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Spac
 - `js/spruce.js` builds the 3D trees from them. `fir.webp`, `fir_n.webp` are photographs of the same trees for the distance: `tools/scans/firs.js` (page `firs.html`), then `pack.py t`.
 - `grain.webp`: close-up limestone from Poly Haven `marble_rock_01` (CC0), `tools/scans/grain.py`.
 
-## Detailed gorge (`?hd`)
+## Detailed gorges (`?hd`)
 
-A test stretch of the Jungfrau river gorge: scanned cliffs (Poly Haven, CC0) as real geometry, light worked out beforehand in Blender Cycles. `js/hd.js` draws it, `hd/` holds its files. Built by `tools/scans/hd_*.py`: `hd_prep` (detail levels), `hd_layout` (where every piece goes), `hd_film` (reference frame), `hd_bake`, `hd_bake_water`, `hd_pack`, `hd_tex`. The flying pilot comes from `tools/scans/flyer.py` (sculpt and cloth solver) and `flyer_pack.py`.
+The three river gorges of the Jungfrau course (`a`, `b`, `d`): scanned cliffs (Poly Haven, CC0) as real geometry, light worked out beforehand in Blender Cycles. `js/hd.js` draws them one after another and fetches the next while you fly. Shared files are in `hd/`; each gorge has a folder with its pieces (`sec.json`), course (`path.bin`), room to fly in (`room.bin`), river light (`water.bin`), light in the air (`air.bin`) and one small picture per light: `sky.webp` (open sky) and `noon|set|rise.webp` (bounced light above, sunshine below).
 
-### Times of day in the gorge
+Built by `tools/scans/hd_*.py`, with `SEC=a|b|d` naming the gorge: `hd_prep` (detail levels), `hd_layout` (where every piece goes), `hd_bake_times`, `hd_bake_times_water`, `hd_bake_air` (light), `hd_pack_sec`, `hd_pack_air`, `hd_tex`. `hd_film` renders the reference frame. The flying pilot comes from `tools/scans/flyer.py` (sculpt and cloth solver) and `flyer_pack.py`.
 
-`TIMES` in `js/hd.js` lists them (`?hd&t=sunrise|noon|sunset|dusk|moon`, or the menu). Sunrise and sunset have their own baked sun (`hd/rise.bin`, `hd/set.bin`) and share the baked open sky (`hd/sky.bin`); colours are mixed in when the hour is picked, so dusk reuses the sunset bake. Moonlight is the midday bake graded to night. Baked by `tools/scans/hd_bake_times.py` (cliffs) and `hd_bake_times_water.py` (river), packed by `hd_pack.py`.
+### Times of day
 
-### The pilot's light and cloth
+`TIMES` in `js/hd.js` lists them (`?hd&t=sunrise|noon|sunset|dusk|moon`, or the menu). Colours are mixed in when the hour is picked, so dusk reuses the sunset light and moonlight is midday graded to night. At midday `HD.eye` opens the exposure in deep shade.
 
-`hd/air.bin` holds the light measured in the air along the flight line (six sides, every 3 m, four heights; `tools/scans/hd_bake_air.py`, `hd_pack_air.py`); `HD.lightUp` blends it for each pilot. The folds of the suit are simulated nylon seen from above (`flyer_cloth.py`, `flyer_cloth_tex.py` → `assets/cloth.webp`).
+### Light on the pilot and the bridges
+
+`HD.probe` reads the light measured along the flight line (six sides, every 3 m, four heights). `HD.lightUp` gives it to each pilot, `Props.light` to the stone viaducts. The folds of the suit are simulated nylon seen from above (`flyer_cloth.py`, `flyer_cloth_tex.py` → `assets/cloth.webp`).
