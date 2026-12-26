@@ -10,9 +10,9 @@ const img = (R, n, srgb) => fetch('hd/' + n + '?v=4').then(r => { if (!r.ok) thr
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
 const NOON = [[2.9, 4.5, 7.2], [66, 52, 37]]; // blue sky, and the sun's light after a bounce off the rock
 export const TIMES = {
-  sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [43, 23.5, 11.5], sky: [7.8, 5.9, 6.9], e: .74, lo: [.62, .36, .26], hi: [.26, .33, .52] },
+  sunrise: { name: 'Sunrise', mood: 'gRise', bake: 'rise', sun: [43, 23.5, 11.5], sky: [7.8, 5.9, 6.9], ice: [[.84, .98, 1.22], [1.02, 1.0, 1.95], .62], e: .74, lo: [.62, .36, .26], hi: [.26, .33, .52] },
   noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
-  sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
+  sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], ice: [[.9, 1.02, 1.42], [.84, .98, 2.9], .64], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
   moon: { name: 'Night', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
@@ -49,7 +49,7 @@ const ICE = /* glsl */`
 uniform vec3 uSL;
 // whole parts of the wall are old and blue, others full of air and white
 vec3 iceTone(vec3 c,vec3 p){ float w=textureLod(uNoise,(p.xz+p.y*vec2(.35,.2))/170.,1.).r*.6+textureLod(uNoise,vec2(p.x+p.z,p.y*2.2)/83.,1.).g*.4; w=smoothstep(.36,.64,w); float l=dot(c,vec3(.3,.6,.1)); return mix(mix(vec3(l),c,1.12)*.94,mix(vec3(l),c,.45)*1.22+.05,w); }
-vec3 iceLit(vec3 c,float snow,vec3 n,vec3 V,vec3 a,float d,float l,float nl){ float clear=1.-snow; vec3 through=uSL*l*clear*vec3(.018,.085,.125)*(.55+.45*nl); float wrap=max((nl+.35)/1.35,0.)-max(nl,0.);
+vec3 iceLit(vec3 c,float snow,vec3 n,vec3 V,vec3 a,float d,float l,float nl){ float clear=1.-snow; vec3 through=mix(uSL,vec3(dot(uSL,vec3(.3,.6,.1))),.75)*l*clear*vec3(.018,.085,.125)*(.55+.45*nl); float wrap=max((nl+.35)/1.35,0.)-max(nl,0.);
   vec3 L=a+uSL*(d+wrap*l*mix(.30,.12,snow)*vec3(.55,.9,1.)); vec3 col=c*L+through; float nv=max(dot(n,V),0.),F=.02+.80*pow(1.-nv,5.); vec3 R=reflect(-V,n),H=normalize(V+uSun); vec3 env=a*mix(.35,1.9,smoothstep(-.35,.75,R.y));
   col=mix(col,env,F*clear*.85); col+=uSL*d*(clear*14.*pow(max(dot(n,H),0.),110.)*(.03+.5*pow(1.-max(dot(V,H),0.),5.))+snow*.05*pow(max(dot(n,H),0.),12.)); return col; }
 `;
@@ -118,7 +118,7 @@ void main(){ vec3 V=uCam-vP; float d=length(V); V/=d; vec3 Fw=vec3(vR.y,0.,-vR.x
   vec3 c=mix(texture2D(uHD2,w).rgb*vec3(1.22,1.2,1.25),mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*.86,k); c*=mix(.8,1.12,texture2D(uNoise,q/140.).b); c*=uTint;
   vec3 nm=mix(n1,n0,k)*2.-1.; nm.y=-nm.y; vec3 n=normalize(G+Fw*nm.x*1.15+Rt*nm.y*1.15);
 #ifdef ICE
-  { vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); float bare=smoothstep(.50,.60,textureLod(uNoise,q/71.+.2,1.).b+(textureLod(uNoise,q/9.,0.).g-.5)*.22+(mix(n1.b,n0.b,k)-.5)*-.16-edge*.22);
+  { vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); float bare=smoothstep(.50,.57,textureLod(uNoise,q/150.+.2,3.).b+(textureLod(uNoise,q/19.,2.).g-.5)*.16+(mix(n1.b,n0.b,k)-.5)*-.16-edge*.22);
   vec3 sn=min(mix(texture2D(uHD2,w).rgb*1.62,mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*2.15,k),vec3(.90)); float cr=texture2D(uNoise,q/7.+.3).r; vec3 bl=mix(vec3(.10,.34,.48),vec3(.38,.62,.72),smoothstep(.35,.7,cr)); vec3 ni=normalize(mix(n,G,.8)); vec3 nn=normalize(mix(n,ni,bare)); float nl=dot(nn,uSun);
   gl_FragColor=vec4(air(iceLit(mix(sn,bl,bare),1.-bare,nn,V,wl.rgb*wl.rgb*16.*clamp(.55+.45*nn.y,.3,1.1),max(nl,0.)*sunVis(vP,G,wl.a),wl.a,nl)*uK,vP),1.); return; }
 #endif
@@ -166,7 +166,7 @@ const ORDER = ['a', 'b', 'e', 'f', 'g', 'd', 'h', 'c']; // the finished stretche
 const DRY = 'cefg', ICY = 'h', TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
 const kind = id => DRY.includes(id) ? 'dry' : ICY.includes(id) ? 'ice' : 'river';
 // what the sky and the bounced sun turn into between walls of ice
-const hues = (id, t) => ICY.includes(id) ? [t.sky.map((x, i) => x * [1.22, 1.04, .84][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky, bounce(t)];
+const hues = (id, t) => ICY.includes(id) ? t.plain ? [t.sky.map((x, i) => x * [1.22, 1.04, .84][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky.map((x, i) => x * (t.ice?.[0] || [.78, 1.18, 1.12])[i]), t.sun.map((x, i) => x * (t.ice?.[1] || [.62, 1.2, 2.9])[i])] : [t.sky, bounce(t)];
 export const STAGES = { h: ['Blue ice', '850 m'], a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'] };
 
 export class HD {
@@ -250,7 +250,7 @@ export class HD {
   toward(L, x, y, z) { const r = x * L.rx + z * L.rz, f = x * L.rz - z * L.rx, q = L.c, i = r > 0 ? 0 : 3, j = y > 0 ? 6 : 9, k = f > 0 ? 12 : 15; return [0, 1, 2].map(c => q[i + c] * r * r + q[j + c] * y * y + q[k + c] * f * f); }
   // the eye opens up in deep shade and closes again in the sun, about a second behind the light
   eye(s) {
-    const ice = ICY.includes(this.cur.id), a = TIMES[this.now].adapt || 0; if (!a) return ice ? .78 : 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(ice ? .6 : 1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
+    const ice = ICY.includes(this.cur.id), a = TIMES[this.now].adapt || 0; if (!a) return ice ? TIMES[this.now].ice?.[2] || .78 : 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(ice ? .6 : 1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
     return this.ey = dt > 600 || !this.ey ? want : this.ey + (want - this.ey) * (1 - Math.exp(-dt / 900));
   }
   set(id) {
