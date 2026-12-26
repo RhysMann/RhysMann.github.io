@@ -118,8 +118,8 @@ void main(){ vec3 V=uCam-vP; float d=length(V); V/=d; vec3 Fw=vec3(vR.y,0.,-vR.x
   vec3 c=mix(texture2D(uHD2,w).rgb*vec3(1.22,1.2,1.25),mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*.86,k); c*=mix(.8,1.12,texture2D(uNoise,q/140.).b); c*=uTint;
   vec3 nm=mix(n1,n0,k)*2.-1.; nm.y=-nm.y; vec3 n=normalize(G+Fw*nm.x*1.15+Rt*nm.y*1.15);
 #ifdef ICE
-  { vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); float bare=smoothstep(.50,.57,textureLod(uNoise,q/150.+.2,3.).b+(textureLod(uNoise,q/19.,2.).g-.5)*.16+(mix(n1.b,n0.b,k)-.5)*-.16-edge*.22);
-  vec3 sn=min(mix(texture2D(uHD2,w).rgb*1.62,mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*2.15,k),vec3(.90)); float cr=texture2D(uNoise,q/7.+.3).r; vec3 bl=mix(vec3(.10,.34,.48),vec3(.38,.62,.72),smoothstep(.35,.7,cr)); vec3 ni=normalize(mix(n,G,.8)); vec3 nn=normalize(mix(n,ni,bare)); float nl=dot(nn,uSun);
+  { vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); float bare=smoothstep(.47,.64,textureLod(uNoise,q/150.+.2,3.).b+(textureLod(uNoise,q/19.,2.).g-.5)*.16+(mix(n1.b,n0.b,k)-.5)*-.05-edge*.22);
+  vec3 sn=min(mix(texture2D(uHD2,w).rgb*1.62,mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*2.15,k),vec3(.90)); float cr=texture2D(uNoise,q/7.+.3).r; vec3 bl=mix(vec3(.24,.44,.55),vec3(.52,.68,.76),smoothstep(.35,.7,cr)); vec3 ni=normalize(mix(n,G,.8)); vec3 nn=normalize(mix(n,ni,bare)); float nl=dot(nn,uSun);
   gl_FragColor=vec4(air(iceLit(mix(sn,bl,bare),1.-bare,nn,V,wl.rgb*wl.rgb*16.*clamp(.55+.45*nn.y,.3,1.1),max(nl,0.)*sunVis(vP,G,wl.a),wl.a,nl)*uK,vP),1.); return; }
 #endif
   vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float h=mix(n1.b,n0.b,k),cv=mix(1.,.5+.8*h,near); float vis=sunVis(vP,G,wl.a); vec3 L=amb*cv*clamp(.55+.45*n.y,.3,1.1)+uSL*max(dot(n,uSun),0.)*vis;
@@ -167,13 +167,13 @@ const DRY = 'cefg', ICY = 'hij', FROST = { h: [0, 1, 0], i: [.17, 1.03, 1], j: [
   TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
 const kind = id => DRY.includes(id) ? 'dry' : ICY.includes(id) ? 'ice' : 'river';
 // what the sky and the bounced sun turn into between walls of ice
-const hues = (id, t) => ICY.includes(id) ? t.plain ? [t.sky.map((x, i) => x * [1.22, 1.04, .84][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky.map((x, i) => x * (t.ice?.[0] || [.78, 1.18, 1.12])[i]), t.sun.map((x, i) => x * (t.ice?.[1] || [.62, 1.2, 2.9])[i])] : [t.sky, bounce(t)];
+const hues = (id, t) => ICY.includes(id) ? t.plain ? [t.sky.map((x, i) => x * [1.08, 1.06, .97][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky.map((x, i) => x * (t.ice?.[0] || [.78, 1.18, 1.12])[i]), t.sun.map((x, i) => x * (t.ice?.[1] || [.62, 1.2, 2.9])[i])] : [t.sky, bounce(t)];
 export const STAGES = { i: ['Icefall', '600 m'], j: ['Crevasse', '750 m'], h: ['Blue ice', '850 m'], a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'] };
 
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
   async load(time) {
-    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=4').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
+    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=5').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section(ORDER[0])]);
     this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0), uFrost: v(new THREE.Vector3(0, 1, 0)) }, most = 400;
@@ -251,7 +251,7 @@ export class HD {
   toward(L, x, y, z) { const r = x * L.rx + z * L.rz, f = x * L.rz - z * L.rx, q = L.c, i = r > 0 ? 0 : 3, j = y > 0 ? 6 : 9, k = f > 0 ? 12 : 15; return [0, 1, 2].map(c => q[i + c] * r * r + q[j + c] * y * y + q[k + c] * f * f); }
   // the eye opens up in deep shade and closes again in the sun, about a second behind the light
   eye(s) {
-    const ice = ICY.includes(this.cur.id), a = TIMES[this.now].adapt || 0; if (!a) return ice ? TIMES[this.now].ice?.[2] || .78 : 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(ice ? .6 : 1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
+    const ice = ICY.includes(this.cur.id), a = TIMES[this.now].adapt || 0; if (!a) return ice ? TIMES[this.now].ice?.[2] || .78 : 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(ice ? .7 : 1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
     return this.ey = dt > 600 || !this.ey ? want : this.ey + (want - this.ey) * (1 - Math.exp(-dt / 900));
   }
   set(id) {
