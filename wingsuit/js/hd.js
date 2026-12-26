@@ -125,7 +125,7 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT
 // an hour's light: open sky and bounced sun, each in its colour (rgb), and where the sun shines (a)
 const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = ['a', 'b', 'e', 'g', 'd']; // the finished stretches, down the course
+const ORDER = ['a', 'b', 'e', 'f', 'g', 'd', 'c']; // the finished stretches, down the course
 const DRY = 'cefg', TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
 export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'] };
 
