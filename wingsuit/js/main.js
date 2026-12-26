@@ -60,7 +60,7 @@ function load(id, daily) {
   dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint();
   course = buildCourse(def, daily ? 17 : 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = R.moodName === 'noon' ? 2850 : 2950;
 }
-function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
+function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
 function start(id, daily) {
   snd.init(); const again = mode === 'over' || mode === 'play'; load(id, daily); newSim(); mode = 'ready'; show('ready'); save.plays++; persist();
@@ -70,7 +70,8 @@ function start(id, daily) {
 }
 // one press and the pilot is gone
 function jump() { if (mode !== 'ready' || intro.lt >= 0) return; snd.init(); snd.gasp(); intro.leap(); $('ready').classList.add('go'); inp.block = true; $('gl').focus({ preventScroll: true }); }
-function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .5; R.post.kick = 1; snd.whoosh(); if (hd?.on && !qs.has('full')) drop(); }
+function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .5; R.post.kick = 1; snd.whoosh(); if (hd?.on && !whole()) drop(); }
+const whole = () => qs.has('full') || hd?.all;
 // the detailed gorges are flown one after the other: the jump cuts to the first, the end of each to the next
 function drop(demo) {
   const P = course.pts, i = P.findIndex(p => p[3] > (hd.cur.id === 'a' && !demo ? hd.s0 - 230 : hd.s0 + 25)), a = P[i], b = P[i + 4]; sim.x = a[0]; sim.y = a[1]; sim.z = a[2]; sim.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); sim.gam = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])); sim.bank = 0; sim.idx = i; sim.d = 99; sim.stray = false; sim.lost = 0;
@@ -99,8 +100,8 @@ function finish(crashed) {
   if (dailyRun) { prev = save.daily[dailyRun.key] || 0; if (st > prev) save.daily = { [dailyRun.key]: st }; } else { prev = save.best[id] || 0; if (st > prev) save.best[id] = st; save.medals[id] = Math.max(save.medals[id] || 0, md); }
   if (st > prev) { ghosts[key] = rec; for (const k of Object.keys(ghosts)) if (k[0] === 'd' && dailyRun && k !== key) delete ghosts[k]; try { localStorage.setItem(KEY + 'g5', JSON.stringify(ghosts)); } catch { /* storage full */ } } persist();
   const pct = Math.round(s.progress() * 100), M = course.def.medals; $('otitle').textContent = crashed ? sim.stray ? 'Off course.' : ['Wall won.', 'Too close.', 'Impact.', 'So near.'][save.plays % 4] : pl === 1 ? 'You won.' : pl === 2 ? 'Second. So close.' : 'Alive. Last down.';
-  $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + (hd ? STAGES[hd.cur.id][0] : course.def.name) + (crashed ? hd ? '.' : `. ${pct}% of the way down.` : '. Canopy open, heart still going.') + (st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
-  $('next').hidden = !!hd; $('omedals').innerHTML = dailyRun || hd ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [...(hd ? [] : [['Place', pl ? PLACES[pl] + ' of 3' : 'Did not finish']]), ['Time', (s.t / PACE).toFixed(1) + ' s'], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + (hd ? STAGES[hd.pick][0] : course.def.name) + (crashed ? hd && !hd.all ? '.' : `. ${pct}% of the way down.` : '. Canopy open, heart still going.') + (st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
+  $('next').hidden = !!hd; $('omedals').innerHTML = dailyRun || hd ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [...(hd && !hd.all ? [] : [['Place', pl ? PLACES[pl] + ' of 3' : 'Did not finish']]), ['Time', (s.t / PACE).toFixed(1) + ' s'], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   const un = SUITS.filter(u => u.need > before && u.need <= stars()), nx = SUITS.find(u => u.need > stars()); $('ounlock').textContent = hd ? '' : un.length ? `${un.map(u => u.name).join(' and ')} suit unlocked.` : crashed && s.score >= M[0] && !dailyRun ? 'That score was good for a medal. You have to land it.' : !crashed && !dailyRun && md < 3 ? `${fmt(M[md] - s.score)} more for ${['bronze', 'silver', 'gold'][md]}.` : nx && !dailyRun ? `${nx.need - stars()} more medal${nx.need - stars() > 1 ? 's' : ''} unlocks the ${nx.name} suit.` : '';
   mode = 'over'; show('over'); countUp(st); if (!crashed) snd.medal(md);
 }
@@ -110,14 +111,14 @@ function sizeNote() { $('snote').textContent = `Now ${quality}, ${R.rw} × ${R.r
 function pause() { if (mode !== 'play') return; mode = 'pause'; $('ptitle').textContent = 'Paused'; $('quit').hidden = false; $('resume').textContent = 'Resume'; sizeNote(); show('pause'); }
 function unpause() { if ($('ptitle').textContent === 'Settings') { mode = 'menu'; show('menu'); } else { mode = 'play'; show('hud'); } }
 function drawMenu() {
-  $('pick').hidden = true; $('pkwhen').hidden = !hd; $('daily').hidden = !!hd; $('pwhere').textContent = hd ? STAGES[hd.cur.id][0] : COURSES.find(c => c.id === sel).name; if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name;
+  $('pick').hidden = true; $('pkwhen').hidden = !hd; $('daily').hidden = !!hd; $('pwhere').textContent = hd ? STAGES[hd.pick][0] : COURSES.find(c => c.id === sel).name; if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name;
   const d = save.daily[today()]; $('daily').textContent = d ? `Daily jump ${fmt(d)}` : 'Daily jump';
 }
 // full-screen choice: slanted photographs, one per option
 let picking = '';
 function picker(kind) {
   picking = kind; const n = stars(), pic = k => `background-image:url(assets/menu/${k}.webp)`;
-  const L = kind === 'suit' ? SUITS.map((s, i) => ({ k: i, on: i === save.suit, off: !hd && s.need > n, name: s.name, sub: !hd && s.need > n ? `${s.need} medal${s.need > 1 ? 's' : ''}` : '', css: pic('s' + i) })) : kind === 'when' ? Object.entries(TIMES).map(([k, t]) => ({ k, on: k === hd.now, name: t.name, css: pic(k) })) : hd ? hd.stages().map(k => ({ k, on: k === hd.cur.id, name: STAGES[k][0], sub: STAGES[k][1], css: pic(k) })) : COURSES.map((c, i) => ({ k: c.id, on: c.id === sel, name: c.name, sub: save.best[c.id] ? fmt(save.best[c.id]) : c.grade, css: pic('abed'[i]), md: save.medals[c.id] || 0 }));
+  const L = kind === 'suit' ? SUITS.map((s, i) => ({ k: i, on: i === save.suit, off: !hd && s.need > n, name: s.name, sub: !hd && s.need > n ? `${s.need} medal${s.need > 1 ? 's' : ''}` : '', css: pic('s' + i) })) : kind === 'when' ? Object.entries(TIMES).map(([k, t]) => ({ k, on: k === hd.now, name: t.name, css: pic(k) })) : hd ? hd.stages().map(k => ({ k, on: k === hd.pick, name: STAGES[k][0], sub: STAGES[k][1], css: pic(k) })) : COURSES.map((c, i) => ({ k: c.id, on: c.id === sel, name: c.name, sub: save.best[c.id] ? fmt(save.best[c.id]) : c.grade, css: pic('abed'[i]), md: save.medals[c.id] || 0 }));
   $('pkt').textContent = { where: 'Where', when: 'When', suit: 'Suit' }[kind]; $('slabs').setAttribute('aria-label', $('pkt').textContent);
   $('slabs').innerHTML = L.map((o, i) => `<button class="slab" role="radio" data-k="${o.k}" aria-checked="${!!o.on}" aria-disabled="${!!o.off}" style="--i:${i};${o.css}"><span><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${o.md === undefined ? '' : `<small class="md">${[0, 1, 2].map(q => `<i class="${q < o.md ? 'on' : ''}"></i>`).join('')}</small>`}</span></button>`).join('');
   $('pick').className = kind; $('pick').hidden = false; { const b = $('slabs').querySelector('[aria-checked=true]'); b?.focus({ preventScroll: true }); $('slabs').scrollTo(0, 0); if (b?.previousElementSibling) b.scrollIntoView({ inline: 'center', block: 'center' }); }
@@ -126,7 +127,7 @@ function shut() { $('pick').hidden = true; document.querySelector(`[data-p=${pic
 async function choose(b) {
   const k = b.dataset.k, on = b.getAttribute('aria-checked') === 'true'; if (hd?.busy) return; if (b.getAttribute('aria-disabled') === 'true') { b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 160); return; } snd.init(); snd.click(); if (on) return shut();
   for (const q of $('slabs').children) q.setAttribute('aria-checked', q === b); if (picking === 'suit') { setSuit(+k); drawMenu(); return shut(); }
-  if (hd) { hd.busy = true; b.querySelector('b').textContent = 'Loading'; try { if (picking === 'when') { await hd.time(k); save.tod = hd.now; } else { await hd.go(k); save.stage = hd.cur.id; } persist(); } catch { /* stays as it was */ } hd.busy = false; } else sel = k;
+  if (hd) { hd.busy = true; b.querySelector('b').textContent = 'Loading'; try { if (picking === 'when') { await hd.time(k); save.tod = hd.now; } else { await hd.go(k); save.stage = hd.pick; } persist(); } catch { /* stays as it was */ } hd.busy = false; } else sel = k;
   if (mode === 'menu') { R.post.flash = calm ? 0 : .5; menu(); shut(); }
 }
 function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t => t.m.material.uniforms.uCol.value.set(...SUITS[i].c[0]).multiplyScalar(1.1).addScalar(.02)); }
@@ -248,7 +249,7 @@ export function frame(ms, forced) {
   if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
     riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; sim.boost = Math.min(1, sim.boost + dt * .16); } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
-  if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > hd.end) drop(true); if (hd?.on && mode === 'play') { hd.ahead(); if (!qs.has('full') && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
+  if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > hd.end) drop(true); if (hd?.on && mode === 'play') { hd.ahead(); const cl = hd.relay(sim.along); if (cl) R.post.flash = Math.max(R.post.flash, cl * .92); if (!whole() && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
   if (sim.state === 'done') { const k = Math.min(1, stateT * 1.5); me.canopy.scale.set(.15 + .85 * k, .3 + .7 * k, .3 + .7 * k); me.body.rotation.x = 1.15 * k; me.body.position.y = -.4 * k; slow += (1 - slow) * dt; if (live && stateT > 1.5) finish(false); if (demo && stateT > 5) newSim(); } else me.body.position.y = 0;
   if (sim.state === 'crash') { me.body.rotation.x += dt * slow * 9; me.body.rotation.z += dt * slow * 6; R.post.hurt = Math.min(1, stateT * 3) * (live || mode === 'over' ? .55 : 0); R.post.desat = Math.min(.6, stateT); slow = Math.max(.02, slow - dt * .15); if (live && stateT > .75) finish(true); if (demo && stateT > 1.5) newSim(); }
   if (sim.state === 'fly' && dt && !rdy) fx.emit(me.obj, .8 + sim.boosting * .6);

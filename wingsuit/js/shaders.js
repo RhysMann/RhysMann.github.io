@@ -162,7 +162,13 @@ void main(){ vec2 cc=floor(uCam.xz/${f(TREE_CELL)}); vec2 c=cell+uGrid*floor((cc
   if(d<uR0||d>=uR1||max(abs(p.x),abs(p.y))>${f(HALF - 500)}) return;
   if(textureLod(uMask,uvI(p),0.).g<.25+a.z*.5) return; if(textureLod(uBase,uvI(p),0.).z>.75) return;
   float y=terrainH(p,2.); if(y>2350.) return; float hh=(13.+15.*b.x)*(1.-.35*smoothstep(1700.,2350.,y)); hh*=smoothstep(uR1,uR1*.9,d)*.999+.001;
-  float var=step(.80,b.z); float an=b.y*6.2832; vec3 ce=vec3(p.x,y-.35+hh*.5,p.y);
+  
+#ifdef FIRS
+  float var=step(.60,b.z);
+#else
+  float var=step(.80,b.z);
+#endif
+  float an=b.y*6.2832; vec3 ce=vec3(p.x,y-.35+hh*.5,p.y);
 #ifdef DEPTH
   vec3 v=uSun;
 #else
@@ -189,13 +195,23 @@ void main(){ if(vF<1.&&vF<=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.06
   if(al<.42) discard; al=1.;
 #endif
   vec3 V=normalize(uCam-vP); vec3 m=textureGrad(uFirN,u,gx,gy).rgb*2.-1.; vec3 N=normalize(vec3(m.x*vT.x+m.z*vT.y,m.y+.12,m.z*vT.x-m.x*vT.y)); float lu=dot(t.rgb,vec3(.3,.6,.1)); vec3 alb=mix(vec3(lu),t.rgb,.86)*clamp(pow(lu/.085,1.2),.15,2.4)*mix(vec3(.28,.36,.38),vec3(.42,.45,.38),vT.z);
+#ifdef FIRS
+  { float L=dot(t.rgb,vec3(.3,.6,.1)); alb=mix(vec3(L),t.rgb,.74)*.21*clamp(pow(L/.10,.8),.35,1.7)*mix(vec3(.72,.94,.96),vec3(1.14,1.,.80),vT.z); }
+#endif
+ 
   float sh=bigShadow(vP.xz,vRel)*cloudShade(vP)*nearShadow(vP+uSun*1.6); float nl=max(dot(N,uSun)*.8+.2,0.); float bk=pow(max(dot(-V,uSun),0.),4.); float low=smoothstep(-.1,.75,vQ.y);
   float ao=texture2D(uBase,uvI(vP.xz)).a*(.48+.52*low); vec3 c=alb*(uSunCol*sh*(nl*(.45+.55*low)+bk*.35*vec3(1.,1.1,.55))+uAmb*ao*(N.y*.4+.6)*1.75+uSunCol*ao*vec3(1.,.95,.7)*.022); gl_FragColor=vec4(air(c,vP),al); }`;
 
 // ---------- conifers close by: whole 3D spruces (spruce.js), same lattice, same places ----------
 export const SPRUCE_V = COMMON + /* glsl */`
 attribute vec3 k; attribute vec4 at,ab; uniform float uR1; varying vec3 vP,vN,vK; varying vec2 vU; varying float vRel,vF,vTint; // at: place and height, ab: turn, tint, sway phase, distance
-void main(){ float hh=at.w,ca=cos(ab.x),sa=sin(ab.x),ph=ab.z,s=k.z*hh; vec3 q=position*hh; q.xz*=ab.y<.8?1.12:1.; q.x+=.012*hh*position.y*position.y*sin(uTime*1.7+ph); q.y+=s*(.020*sin(uTime*3.1+ph+position.y*40.+position.x*30.)+.010*sin(uTime*7.3+position.z*70.+ph));
+void main(){ float hh=at.w,ca=cos(ab.x),sa=sin(ab.x),ph=ab.z,s=k.z*hh; vec3 q=position*hh; 
+#ifdef FIRS
+  q.xz*=ab.y<.6?1.12:1.;
+#else
+  q.xz*=ab.y<.8?1.12:1.;
+#endif
+  q.x+=.012*hh*position.y*position.y*sin(uTime*1.7+ph); q.y+=s*(.020*sin(uTime*3.1+ph+position.y*40.+position.x*30.)+.010*sin(uTime*7.3+position.z*70.+ph));
   vP=vec3(at.x+q.x*ca+q.z*sa,at.y-.35+q.y,at.z+q.z*ca-q.x*sa); vN=vec3(normal.x*ca+normal.z*sa,normal.y,normal.z*ca-normal.x*sa); vK=vec3(k.xy,position.y); vU=uv; vRel=max(q.y,0.); vTint=ab.y; vF=1.-clamp((ab.w-uR1)/12.,0.,1.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`;
 export const SPRUCE_F = COMMON + NEARSHADOW + /* glsl */`uniform sampler2D uSp,uSpN,uBark; varying vec3 vP,vN,vK; varying vec2 vU; varying float vRel,vF,vTint;
 void main(){ if(vF<1.&&vF<=1.-fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))) discard; bool wood=vK.x>.5; vec2 gx=dFdx(vU),gy=dFdy(vU); vec4 t=wood?vec4(textureGrad(uBark,vU,gx,gy).rgb*.8,1.):textureGrad(uSp,vU,gx*.7,gy*.7); float al=t.a;
@@ -208,6 +224,10 @@ void main(){ if(vF<1.&&vF<=1.-fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(
   }
   vec3 V=normalize(uCam-vP),N=normalize(vN); if(!wood){ vec3 m=textureGrad(uSpN,vU,gx,gy).rgb*2.-1.; vec3 T=normalize(cross(N,vec3(.3,.1,.9))); N=normalize(N+(T*m.x+cross(N,T)*m.y)*.75); }
   float lu=dot(t.rgb,vec3(.3,.6,.1)); vec3 alb=wood?t.rgb:mix(vec3(lu),t.rgb,.86)*clamp(pow(lu/.115,1.7),.12,2.6)*mix(vec3(.23,.31,.33),vec3(.35,.38,.33),vTint)*mix(.80,1.12,smoothstep(.3,1.,vK.y));
+#ifdef FIRS
+  { float L=dot(t.rgb,vec3(.3,.6,.1)),o=vK.y*vK.y; alb=wood?t.rgb*.9:mix(vec3(L),t.rgb,.74)*.21*clamp(pow(L/.10,.8),.35,1.7)*mix(.30,1.12,o)*mix(vec3(.72,.94,.96),vec3(1.14,1.,.80),vTint); }
+#endif
+ 
   float sh=bigShadow(vP.xz,vRel)*cloudShade(vP)*nearShadow(vP+uSun*.9+N*.25); float occ=vK.y,nl=max(dot(N,uSun)*.85+.15,0.); float bk=wood?0.:pow(max(dot(-V,uSun),0.),3.)*(.35+.65*occ);
   float ao=texture2D(uBase,uvI(vP.xz)).a; vec3 H=normalize(V+uSun); float sp=wood?0.:pow(max(dot(N,H),0.),18.)*.05*occ;
   vec3 c=alb*(uSunCol*sh*(nl*(.35+.65*occ)+bk*.8*vec3(1.05,1.15,.45))+uAmb*ao*occ*(N.y*.4+.6)*1.55+uSunCol*ao*occ*vec3(1.,.95,.7)*.022)+uSunCol*sh*sp*.5; gl_FragColor=vec4(air(c,vP),al); }`;

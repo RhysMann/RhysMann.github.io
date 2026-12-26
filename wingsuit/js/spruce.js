@@ -28,3 +28,11 @@ export function spruce(kind = 0, lite = false) {
   for (let q = 0; q < 2; q++) { const a = q * 1.57, c = Math.cos(a) * .011, s = Math.sin(a) * .011, id = [[-1, 0], [1, 0], [-1, 1], [1, 1]].map(([w, v]) => vert([c * w, .945 + v * .062, s * w], [c * w * 30, .5, s * w * 30], .55 + v * .44, (w * .32 + .5) / 4, 0, .95, .0)); I.push(id[0], id[1], id[2], id[1], id[3], id[2]); }
   return { P: new Float32Array(P), N: new Float32Array(N), U: new Float32Array(U), K: new Float32Array(K), I: new Uint16Array(I) };
 }
+
+// the scanned firs (tools/scans/hd_fir.py): 0 and 1 in full, 2 and 3 light; same layout as above, height 1
+export function fir(buf, i) {
+  const h = new Uint32Array(buf, 0, 8); let at = 32; for (let k = 0; k < i; k++) { at += h[k * 2] * 16 + h[k * 2 + 1] * 2; at += -at & 3; }
+  const n = h[i * 2], m = h[i * 2 + 1], p = new Uint16Array(buf, at, n * 8), b = new Int8Array(buf, at, n * 16), c = new Uint8Array(buf, at, n * 16), s = new Int16Array(buf, at, n * 8), P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), K = new Float32Array(n * 3);
+  for (let q = 0; q < n; q++) { for (let e = 0; e < 3; e++) { P[q * 3 + e] = p[q * 8 + e] / 65535 * (e === 1 ? 1.04 : .5) - (e === 1 ? .02 : .25); N[q * 3 + e] = b[q * 16 + 6 + e] / 127; K[q * 3 + e] = c[q * 16 + 9 + e] / 255; } K[q * 3 + 2] /= 2; U[q * 2] = s[q * 8 + 6] / 2000; U[q * 2 + 1] = 1 - s[q * 8 + 7] / 2000; }
+  return { P, N, U, K, I: new Uint16Array(buf.slice(at + n * 16, at + n * 16 + m * 2)) };
+}

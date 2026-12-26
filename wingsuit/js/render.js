@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as S from './shaders.js';
-import { spruce } from './spruce.js';
+import { spruce, fir } from './spruce.js';
 import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js';
 
 const V3 = (...a) => new THREE.Vector3(...a);
@@ -104,13 +104,13 @@ export class Renderer {
   }
   // only the trees in view, nearest shapes in full; places come from the same lattice the GPU uses
   updateFirs() {
-    const c = this.cam.position, R = this.q.fir3 + 12, e = this.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, full = this.q.fir3 < 50 ? 14 : 26, half = Math.min(1.45, Math.atan(Math.tan(this.cam.fov * .00873) * this.cam.aspect) + .12), cs = Math.cos(half);
+    const c = this.cam.position, R = this.q.fir3 + 12, e = this.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, full = this.q.fir3 < 50 ? W.firs ? 20 : 14 : 26, half = Math.min(1.45, Math.atan(Math.tan(this.cam.fov * .00873) * this.cam.aspect) + .12), cs = Math.cos(half);
     if (this.firAt.size > 6000) this.firAt.clear(); for (const f of this.firs) f.c = 0;
     const steep = Math.abs(e[9]) > .6, i0 = Math.floor((c.x - R) / TREE_CELL), i1 = Math.floor((c.x + R) / TREE_CELL), j0 = Math.floor((c.z - R) / TREE_CELL), j1 = Math.floor((c.z + R) / TREE_CELL);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i * 65536 + j; let t = this.firAt.get(k); if (t === undefined) { t = treeAt(i, j); if (t) { const a = hash3(i, j), b = hash3(i + 7919, j); t.a = b[1] * 6.2832; t.t = b[2]; t.p = t.x * .05 + t.z * .07 + a[0] * 3; } this.firAt.set(k, t); } if (!t) continue;
       const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d >= R || (!steep && d > 9 && ((dx + fx / fl * 6) * fx + (dz + fz / fl * 6) * fz) / fl < (d + 6) * cs - 6)) continue;
-      const f = this.firs[(t.t >= .8 ? 1 : 0) + (d > full ? 2 : 0)], o = f.c * 4; if (f.c >= f.n) continue; f.b[0].array.set([t.x, t.y, t.z, t.h], o); f.b[1].array.set([t.a, t.t, t.p, d], o); f.c++;
+      const f = this.firs[(t.t >= (W.firs ? .6 : .8) ? 1 : 0) + (d > full ? 2 : 0)], o = f.c * 4; if (f.c >= f.n) continue; f.b[0].array.set([t.x, t.y, t.z, t.h], o); f.b[1].array.set([t.a, t.t, t.p, d], o); f.c++;
     }
     for (const f of this.firs) { f.g.instanceCount = f.c; f.m.visible = f.c > 0; for (const b of f.b) { b.clearUpdateRanges(); b.addUpdateRange(0, f.c * 4); b.needsUpdate = true; } }
   }
@@ -121,13 +121,13 @@ export class Renderer {
   buildTrees() {
     const q = this.q, geo = grid => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const c = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { c[i * 2] = i % grid; c[i * 2 + 1] = i / grid | 0; } g.setAttribute('cell', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = grid * grid; return g; };
     const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
-      const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: depth ? { DEPTH: 1 } : a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
+      const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: { ...(depth ? { DEPTH: 1 } : a2c && { A2C: 1 }), ...(W.firs && { FIRS: 1 }) }, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
     const flat = mk(q.far, false); flat.material.uniforms.uR0.value = q.fir3; this.scene.add(flat);
     // whole 3D spruces around the camera; the flat ones take over past fir3 metres
     this.firs = [0, 1, 2, 3].map(i => {
-      const s = spruce(i & 1, i > 1), g = new THREE.InstancedBufferGeometry(), n = 420, b = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      const s = W.firs ? fir(W.firs, i) : spruce(i & 1, i > 1), g = new THREE.InstancedBufferGeometry(), n = 420, b = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
       g.setAttribute('position', new THREE.BufferAttribute(s.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(s.U, 2)); g.setAttribute('k', new THREE.BufferAttribute(s.K, 3)); g.setIndex(new THREE.BufferAttribute(s.I, 1)); g.setAttribute('at', b[0]); g.setAttribute('ab', b[1]); g.instanceCount = 0;
-      const a2c = q.msaa > 0, m = new THREE.Mesh(g, this.mat(S.SPRUCE_V, S.SPRUCE_F, { uR1: { value: q.fir3 }, uSp: { value: W.tex.sp }, uSpN: { value: W.tex.spN }, uBark: { value: W.tex.bark } }, { side: THREE.DoubleSide, defines: a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return { g, b, m, n, c: 0 };
+      const a2c = q.msaa > 0, m = new THREE.Mesh(g, this.mat(S.SPRUCE_V, S.SPRUCE_F, { uR1: { value: q.fir3 }, uSp: { value: W.tex.sp }, uSpN: { value: W.tex.spN }, uBark: { value: W.tex.bark } }, { side: THREE.DoubleSide, defines: { ...(a2c && { A2C: 1 }), ...(W.firs && { FIRS: 1 }) }, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return { g, b, m, n, c: 0 };
     }); this.firAt = new Map();
     if (q.shadow) this.shadowMeshes.push(mk(q.near, true));
   }
