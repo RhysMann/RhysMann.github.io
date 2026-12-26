@@ -58,7 +58,7 @@ const ICE = /* glsl */`
 uniform vec3 uSL,uFrost;
 // whole parts of the wall are old and blue, others full of air and white
 vec3 iceTone(vec3 c,vec3 p){ float w=textureLod(uNoise,(p.xz+p.y*vec2(.35,.2))/170.,1.).r*.6+textureLod(uNoise,vec2(p.x+p.z,p.y*2.2)/83.,1.).g*.4; w=smoothstep(.36,.64,w+uFrost.x); float l=dot(c,vec3(.3,.6,.1)); return mix(mix(vec3(l),c,1.12)*.94,mix(vec3(l),c,.45)*1.22+.05,w)*uFrost.y; }
-vec3 iceLit(vec3 c,float snow,vec3 n,vec3 V,vec3 a,float d,float l,float nl){ float clear=1.-snow; float warm=clamp((uSL.r/max(uSL.b,.001)-1.6)*.35,0.,1.); c=mix(c,vec3(dot(c,vec3(.34,.42,.24)))*vec3(1.04,1.,.90),warm*.78*clamp(d*2.5,0.,1.)); /* a low sun paints ice gold, not green */ vec3 through=mix(uSL,vec3(dot(uSL,vec3(.3,.6,.1))),.75)*l*clear*vec3(.018,.085,.125)*(1.-.75*warm)*(.55+.45*nl); float wrap=max((nl+.35)/1.35,0.)-max(nl,0.);
+vec3 iceLit(vec3 c,float snow,vec3 n,vec3 V,vec3 a,float d,float l,float nl){ float clear=1.-snow; float warm=clamp((uSL.r/max(uSL.b,.001)-1.6)*.35,0.,1.); c=mix(c,vec3(dot(c,vec3(.34,.42,.24)))*vec3(.95,1.,1.07),warm*.85*clamp(d*2.5,0.,1.)); /* a low sun colours ice as it does snow: no green, no yellow */ vec3 through=mix(uSL,vec3(dot(uSL,vec3(.3,.6,.1))),.75)*l*clear*vec3(.018,.085,.125)*(1.-.75*warm)*(.55+.45*nl); float wrap=max((nl+.35)/1.35,0.)-max(nl,0.);
   vec3 L=a+uSL*(d+wrap*l*mix(.30,.12,snow)*vec3(.55,.9,1.)); vec3 col=c*L+through; float nv=max(dot(n,V),0.),F=.02+.80*pow(1.-nv,5.); vec3 R=reflect(-V,n),H=normalize(V+uSun); vec3 env=a*mix(.35,1.9,smoothstep(-.35,.75,R.y));
   col=mix(col,env,F*clear*.85); col+=uSL*d*(clear*14.*pow(max(dot(n,H),0.),110.)*(.03+.5*pow(1.-max(dot(V,H),0.),5.))+snow*.05*pow(max(dot(n,H),0.),12.)); return col; }
 `;
