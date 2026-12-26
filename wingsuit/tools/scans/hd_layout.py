@@ -3,7 +3,7 @@ import json,os,numpy as np
 from scipy.interpolate import CubicSpline
 J=json.load(open('path.json')); n=J['gn']; T=np.array(J['tex'],'f4').reshape(4,n,4); A,B,E=T[0].astype(float),T[1].astype(float),T[2].astype(float); S=A[:,3]
 SECS={'a':((7980,8920),3),'b':((9640,10440),5),'d':((15550,16415),7),
- 'c':((6250,7030),9),'e':((11620,12440),11),'f':((12470,13130),12),'g':((14120,14740),13)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC]; DRY=SEC in 'cefg' # river gorges; the draw order depends on range and seed (a: the approved frame)
+ 'c':((6250,7030),9),'e':((11620,12440),11),'f':((12470,13130),12),'g':((14120,14740),13),'h':((3720,4560),17)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC]; ICE=SEC in 'h'; DRY=ICE or SEC in 'cefg' # h: glacier ice; c e f g: dry canyons; the rest river gorges; the draw order depends on range and seed (a: the approved frame)
 _i=np.searchsorted(S,RANGE); K=slice(1240,1470) if SEC=='a' else slice(max(0,_i[0]-60),_i[1]+60); C=CubicSpline(S[K],np.c_[A[K,0],A[K,1],A[K,2],B[K,0],B[K,1],E[K]]) # x F z rx rz aL aR topL topR
 def lean(s,h): return 3.4+15*(1-np.exp(-np.maximum(0,h)/75))
 def world(s,h,o,sd):
@@ -11,12 +11,20 @@ def world(s,h,o,sd):
 def floor(s,o): # dry canyons: rubble banked up against the walls; the same sum is in js/hd.js
     q=C(s); h=np.where(np.asarray(o)>0,q[...,6],q[...,5]); t=np.clip((np.abs(o)-.3*h)/(.8*h),0,1.4)
     return 4.6*t**1.7+.45*np.sin(s*.11+o*.23)+.3*np.sin(s*.27-o*.31+1)-.2
-SC={'coastal_cliff_02':dict(half=20.4,h=9.8),'namaqualand_cliff_02':dict(half=10.1,h=7.0),'coastal_cliff_04':dict(half=43,h=10.4)}
+SC={'ice_0':dict(half=20.2,h=14.3),'ice_1':dict(half=20.2,h=14.3)} if ICE else {'coastal_cliff_02':dict(half=20.4,h=9.8),'namaqualand_cliff_02':dict(half=10.1,h=7.0),'coastal_cliff_04':dict(half=43,h=10.4)}
 def face(n): # how far out the wall face stands, by height
     d=np.load(f'pc/{n}_2.npz')['P']; m=(d[:,1]>SC[n]['h']*.25)&(d[:,1]<SC[n]['h']*.7); return float(np.percentile(d[m,2],70)),float((d[:,0].min()+d[:,0].max())/2),float(np.ptp(d[:,0]))
 FC={k:face(k) for k in SC}
 def pieces(s0,s1,H=100,seed=SEED):
     r=np.random.default_rng(seed); out=[]
+    if ICE:
+        for sd in(0,1):
+            h=-3.5
+            while h<H:
+                s=s0-r.uniform(0,50); rs=r.uniform(1.45,1.85); a=int(r.integers(2))
+                while s<s1: k=f'ice_{a}'; a^=int(r.random()<.8); sc=rs*r.uniform(.92,1.1); w=FC[k][2]*sc; out.append(dict(k=k,sd=sd,s=round(s+w/2,2),h=round(h+r.uniform(-1.5,1.2),2),sc=round(sc,3),m=int(r.random()<.5),o=round(r.uniform(0,2.4),2))); s+=w*.66
+                h+=rs*14.3*.58
+        return out
     for sd in(0,1):
         h=-3.; row=0
         while h<H:

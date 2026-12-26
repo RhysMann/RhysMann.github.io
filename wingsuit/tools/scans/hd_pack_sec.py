@@ -1,7 +1,7 @@
 # One river gorge (SEC=a|b|d) -> wingsuit/hd/<SEC>/: pieces, course frame, flying room and its light as smooth pictures.
 # Every piece is a tile, 128 wide, whose pixels are the model's points sorted by place, so neighbours in the picture are
 # neighbours on the rock and the pictures pack small. sky.webp: open sky; noon/set/rise.webp: bounced light above, sun below.
-# "models" as second argument also writes the cliff models (hd/a.bin, b.bin) and hd.json. Run in the folder with pc/ and bk_*/.
+# "models" as second argument also writes the cliff models (hd/a.bin, b.bin; for ice i0.bin, i1.bin) and hd.json. Run in the folder with pc/ and bk_*/.
 import sys,os,glob,gzip,json,numpy as np
 sys.path.insert(0,'.')
 from hd_layout import *
@@ -9,7 +9,7 @@ from scipy.spatial import cKDTree
 from scipy.ndimage import minimum_filter1d,gaussian_filter
 from PIL import Image
 import scipy.sparse as sp
-root=sys.argv[1]; out=f'{root}/{SEC}'; os.makedirs(out,exist_ok=True); AP=pieces(*RANGE); KS=['coastal_cliff_02','namaqualand_cliff_02']; TW=128
+root=sys.argv[1]; out=f'{root}/{SEC}'; os.makedirs(out,exist_ok=True); AP=pieces(*RANGE); KS=['ice_0','ice_1'] if ICE else ['coastal_cliff_02','namaqualand_cliff_02']; K0=2 if ICE else 0; TW=128
 def octa(n):
     n=n/np.abs(n).sum(1,keepdims=True); x,y=n[:,0].copy(),n[:,1].copy(); m=n[:,2]<0; a=(1-np.abs(y))*np.where(x>=0,1,-1); b=(1-np.abs(x))*np.where(y>=0,1,-1); return np.clip(np.c_[np.where(m,a,x),np.where(m,b,y)]*127,-127,127).round().astype('i1')
 gz=lambda n,b:open(n,'wb').write(gzip.compress(b,9,mtime=0))
@@ -28,7 +28,8 @@ if 'models' in sys.argv:
             m=model(k,l); P,I=m['P'],m['I']; W=m['W']; a=P[I[:,0]]; fn=np.cross(P[I[:,1]]-a,P[I[:,2]]-a); N=np.zeros((W.max()+1,3)); [np.add.at(N,W[I[:,q]],fn) for q in range(3)]; N=N[W]; N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12
             dd,ii=tr.query(P,3); wt=1/(dd+.02); wt/=wt.sum(1,keepdims=True); v=np.zeros(len(P),dtype=[('p','<u2',3),('w','u1',2),('uv','<u2',2),('n','i1',2),('i','<u2',3),('_','u1',2)]); v['p']=((P-lo)/(hi-lo)*65535).round(); v['w']=(wt[:,:2]*255).round(); v['uv']=(np.clip(m['U'],0,1)*65535).round(); v['n']=octa(N); v['i']=info[k]['px'][ii]
             L.append([len(b),len(P),len(I)*3]); b+=v.tobytes()+I.astype('<u4').tobytes()
-        gz(f"{root}/{'ab'[mi]}.bin",b); models.append(dict(lo=lo.tolist(),hi=hi.tolist(),f=f,c=c,w=wd,h=float(hi[1]),lods=L))
+        gz(f"{root}/{('i0','i1')[mi] if ICE else 'ab'[mi]}.bin",b); models.append(dict(lo=lo.tolist(),hi=hi.tolist(),f=f,c=c,w=wd,h=float(hi[1]),lods=L))
+    if ICE: models=json.load(open(f'{root}/hd.json'))['models'][:2]+models
     json.dump(dict(models=models),open(f'{root}/hd.json','w'),separators=(',',':'))
 SUN=('noon','set','rise'); dirs=[f'bk_{SEC}']+(['bk3'] if SEC=='a' else []); Z={}
 for d in dirs:
@@ -59,7 +60,7 @@ for t,i in enumerate(ids):
         l=get(k+'_n'); vis=np.clip(get(k+'_s')/np.maximum(l,.12),0,1); wv=np.clip(l,0,.3)*lit+1e-4; put(k,np.sqrt(np.clip(soft(np.clip(b,0,None),lit)*2,0,1)))
         for _ in range(3): vis=(vis*wv*3+G@(vis*wv))/(wv*3+G@wv)
         put(k,vis,H)
-    PC.append([KS.index(p['k']),p['sd'],p['s'],p['h'],p['sc'],p['m'],p['o'],t])
+    PC.append([K0+KS.index(p['k']),p['sd'],p['s'],p['h'],p['sc'],p['m'],p['o'],t])
     mm=model(p['k'],3); fa,c,_=FC[p['k']]; m1=-1 if p['m'] else 1; ss=p['s']+(mm['P'][:,0]-c)*p['sc']*m1; hh=p['h']+mm['P'][:,1]*p['sc']; oo=lean(0,np.float64(p['h']+4))+p['o']-(mm['P'][:,2]-fa)*p['sc']; a=np.round(ss-sm[0]).astype(int); b=(hh//4).astype(int); k=(a>=0)&(a<len(sm))&(b>=0)&(b<30); np.minimum.at(CL,(a[k],p['sd'],b[k]),oo[k])
 for k,a in IM.items(): Image.fromarray(a).save(f'{out}/{k}.webp',quality=int(os.environ.get('Q',82)),method=4)
 CL=minimum_filter1d(CL,3,axis=0); gz(out+'/room.bin',np.clip(CL,-20,100).astype('<f4').tobytes())

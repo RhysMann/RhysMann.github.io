@@ -64,3 +64,7 @@ Live flight in the current gorge (`gorgeCam` in `js/main.js`) behind a title, th
 ### Dry canyons
 
 Gorges `c e f g` have no river (`DRY` in `js/hd.js`). Their floor is a mesh whose height is `floorH`, the same sum as `floor` in `tools/scans/hd_layout.py`, with two scanned stone textures (`hd/g0*`, `hd/g1*`, made by `tools/scans/hd_ground.py`). Scanned boulders are strewn on it (`strewn`, `rocks`) and lit by the floor's light picture. Moss is turned to lichen (`uDry`) and each canyon has its own stone colour (`TINT`).
+
+### Ice
+
+Stretch `h` (`ICY` in `js/hd.js`) flies between walls of glacier ice. No scan of such a wall exists to use freely, so `tools/scans/hd_ice.py` sculpts two pieces (columns, fracture faces, yearly layers, melt scallops, cracks, snow on the ledges) with their own colour and normal pictures (`hd/i0*`, `hd/i1*`; the normal's blue says where snow lies). They are placed, lit and packed like the scanned cliffs. `iceLit` lets sunlight through and mirrors the sky at a slant. The floor is `floorH` again under two scanned snow surfaces (`hd/s0*`, `hd/s1*`, from `tools/scans/hd_snow.py`) with patches of bare ice; the boulders become blocks of ice. All of this loads only with the first ice stretch (`ground`).

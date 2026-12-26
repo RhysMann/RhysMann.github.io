@@ -109,3 +109,7 @@ h1{font-size:clamp(46px,9vw,132px);font-weight:900;font-stretch:100%;letter-spac
 @media(max-width:760px){.set{grid-template-columns:1fr}.top .row{width:100%}#pause .go{flex:1}}
 @media(max-height:520px){#over h2{font-size:62px}#oscore{font-size:36px}#over .card{gap:14px}}
 @media(hover:none){#over .key{display:none}}
+/* many stretches: panels keep their width and the row swipes */
+.slabs{overflow:auto hidden;touch-action:pan-x;scrollbar-width:none;overscroll-behavior:contain}.slabs::-webkit-scrollbar{display:none}
+@media(min-aspect-ratio:1/1){.slabs .slab{flex-basis:max(150px,15vw);flex-shrink:0}}
+@media(max-aspect-ratio:1/1){.slabs{overflow:hidden auto;touch-action:pan-y}.slabs .slab{flex-basis:106px;flex-shrink:0}}

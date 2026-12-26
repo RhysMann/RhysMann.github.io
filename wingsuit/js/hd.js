@@ -44,8 +44,23 @@ float sunVis(vec3 P,vec3 n,float baked){ if(uSMOn<.5) return baked; vec3 q=(uSMa
   float a=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))))*6.283,s=0.; mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); for(int i=0;i<8;i++){ float r=sqrt((float(i)+.5)/8.),t=float(i)*2.4; s+=step(q.z-.0006,textureLod(uSM,q.xy+m*vec2(cos(t),sin(t))*r*1.5/2048.,0.).r); }
   return mix(s/8.,baked,smoothstep(.36,.48,ed)); }
 `;
+// ice: light goes in and comes out blue, so it never falls to black; clear ice mirrors the sky at a slant, snow does not. a: ambient, d: sun on it, l: sunlight about, nl: how it faces the sun
+const ICE = /* glsl */`
+uniform vec3 uSL;
+// whole parts of the wall are old and blue, others full of air and white
+vec3 iceTone(vec3 c,vec3 p){ float w=textureLod(uNoise,(p.xz+p.y*vec2(.35,.2))/170.,1.).r*.6+textureLod(uNoise,vec2(p.x+p.z,p.y*2.2)/83.,1.).g*.4; w=smoothstep(.36,.64,w); float l=dot(c,vec3(.3,.6,.1)); return mix(mix(vec3(l),c,1.12)*.94,mix(vec3(l),c,.45)*1.22+.05,w); }
+vec3 iceLit(vec3 c,float snow,vec3 n,vec3 V,vec3 a,float d,float l,float nl){ float clear=1.-snow; vec3 through=uSL*l*clear*vec3(.018,.085,.125)*(.55+.45*nl); float wrap=max((nl+.35)/1.35,0.)-max(nl,0.);
+  vec3 L=a+uSL*(d+wrap*l*mix(.30,.12,snow)*vec3(.55,.9,1.)); vec3 col=c*L+through; float nv=max(dot(n,V),0.),F=.02+.80*pow(1.-nv,5.); vec3 R=reflect(-V,n),H=normalize(V+uSun); vec3 env=a*mix(.35,1.9,smoothstep(-.35,.75,R.y));
+  col=mix(col,env,F*clear*.85); col+=uSL*d*(clear*14.*pow(max(dot(n,H),0.),110.)*(.03+.5*pow(1.-max(dot(V,H),0.),5.))+snow*.05*pow(max(dot(n,H),0.),12.)); return col; }
+`;
 const ROCK_F = S.COMMON + SUNVIS + /* glsl */`
-uniform sampler2D uD,uN,uDet2; uniform vec3 uSL,uTint; uniform float uK,uSat,uVal,uDry; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
+#ifdef ICE
+${ICE}
+#else
+uniform vec3 uSL;
+#endif
+
+uniform sampler2D uD,uN,uDet2; uniform vec3 uTint; uniform float uK,uSat,uVal,uDry; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
 float det(vec3 q,vec3 w){ return texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; }
 void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); if(dot(n0,V)<-.25&&!gl_FrontFacing) n0=n0;
   vec3 c=texture2D(uD,vT).rgb; float mx=max(c.r,max(c.g,c.b)); c=(mx-(mx-c)*uSat)*uVal; { float g=smoothstep(-.10,.02,(c.g-c.r)/(mx+.005))*uDry; c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*vec3(1.42,1.04,.66),g*.92); c*=uTint; } // dry canyons: lichen the colour of the stone in place of moss
@@ -53,6 +68,9 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); if(dot(n0,V)<-.25&&!gl_
   vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 t=texture2D(uN,vT).xyz*2.-1.; t.y=-t.y; vec3 n=normalize(T*iv*t.x+B*iv*t.y+n0*max(t.z,.2));
   vec3 w=pow(abs(n0),vec3(5.)); w/=w.x+w.y+w.z; float dist=length(vP-uCam); vec3 q=vP*.32; float h=det(q,w); c*=clamp(.45+(h-.15)*1.75,.45,1.5);
   { vec3 r1=cross(dp2,n),r2=cross(n,dp1); float D=dot(dp1,r1),e=.045*smoothstep(90.,15.,dist); vec2 dh=vec2(dFdx(h),dFdy(h))*e; n=normalize(abs(D)*n-sign(D)*(dh.x*r1+dh.y*r2)); }
+#ifdef ICE
+  n=normalize(mix(n,normalize(T*iv*t.x+B*iv*t.y+n0*sqrt(max(1.-dot(t.xy,t.xy),.05))),.8)); vec3 iu=normalize(n0+vec3(0.,.7,0.)); gl_FragColor=vec4(air(iceLit(iceTone(texture2D(uD,vT).rgb,vP)*(.90+.35*(h-.15)),texture2D(uN,vT).b,n,V,vL*clamp((.55+dot(n,iu))/(.55+dot(n0,iu)),.45,1.5),max(dot(n,uSun),0.)*sunVis(vP,n0,smoothstep(.04,.96,vS)),smoothstep(0.,1.,vS),dot(n,uSun))*uK,vP),1.); return;
+#endif
   float nl=max(dot(n,uSun),0.); vec3 up=normalize(n0+vec3(0.,.7,0.)); float bend=clamp((.55+dot(n,up))/(.55+dot(n0,up)),.35,1.6);
   vec3 sunL=${SUNLIGHT}*nl*sunVis(vP,n0,smoothstep(.04,.96,vS)); vec3 L=vL*bend+sunL; vec3 H=normalize(V+uSun); float sp=pow(max(dot(n,H),0.),18.)*.035;
   vec3 col=(c*L+sp*sunL)*uK; gl_FragColor=vec4(air(col,vP),1.); }`;
@@ -87,13 +105,23 @@ void main(){ vec4 a,b; float s=mix(uS0+6.,uSE,position.x),o=position.y*abs(posit
 #endif
 }`;
 const FLOOR_F = S.COMMON + SUNVIS + /* glsl */`
-uniform sampler2D uGD,uGN,uHD2,uHN2,uWL; uniform vec2 uWA; uniform vec3 uSL,uTint; uniform float uK; varying vec3 vP; varying vec4 vC; varying vec2 vR;
+#ifdef ICE
+${ICE}
+#else
+uniform vec3 uSL;
+#endif
+uniform sampler2D uGD,uGN,uHD2,uHN2,uWL; uniform vec2 uWA; uniform vec3 uTint; uniform float uK; varying vec3 vP; varying vec4 vC; varying vec2 vR;
 void main(){ vec3 V=uCam-vP; float d=length(V); V/=d; vec3 Fw=vec3(vR.y,0.,-vR.x),Rt=vec3(vR.x,0.,vR.y),G=normalize(cross(dFdx(vP),dFdy(vP))); if(G.y<0.) G=-G; vec2 q=vC.xy; vec2 vt=vec2(dot(V,Fw),dot(V,Rt))/max(V.y,.3);
   vec2 u=q/9.,w=(q*mat2(.83,.56,-.56,.83))/5.2; float near=smoothstep(140.,30.,d); u+=vt*(texture2D(uGN,u).b-.5)*.045*near; w+=vt*(texture2D(uHN2,w).b-.5)*.03*near;
   // the block scan is laid down twice, shifted and turned, so no pattern repeats down the canyon
   vec2 u2=mat2(-.31,.95,-.95,-.31)*u*1.13+.37; float sw=smoothstep(.44,.56,textureLod(uNoise,q/90.,0.).g); vec3 n0=mix(texture2D(uGN,u).rgb,texture2D(uGN,u2).rgb,sw),n1=texture2D(uHN2,w).rgb; float edge=smoothstep(.35,1.,abs(vC.y)/max(vC.y>0.?vC.w:vC.z,1.)); float k=smoothstep(-.12,.12,(n0.b-n1.b)*.35+(textureLod(uNoise,q/67.+.4,1.).r-.48)*1.3+.14-edge*.2);
   vec3 c=mix(texture2D(uHD2,w).rgb*vec3(1.22,1.2,1.25),mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*.86,k); c*=mix(.8,1.12,texture2D(uNoise,q/140.).b); c*=uTint;
   vec3 nm=mix(n1,n0,k)*2.-1.; nm.y=-nm.y; vec3 n=normalize(G+Fw*nm.x*1.15+Rt*nm.y*1.15);
+#ifdef ICE
+  { vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); float bare=smoothstep(.50,.60,textureLod(uNoise,q/71.+.2,1.).b+(textureLod(uNoise,q/9.,0.).g-.5)*.22+(mix(n1.b,n0.b,k)-.5)*-.16-edge*.22);
+  vec3 sn=min(mix(texture2D(uHD2,w).rgb*1.62,mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*2.15,k),vec3(.90)); float cr=texture2D(uNoise,q/7.+.3).r; vec3 bl=mix(vec3(.10,.34,.48),vec3(.38,.62,.72),smoothstep(.35,.7,cr)); vec3 ni=normalize(mix(n,G,.8)); vec3 nn=normalize(mix(n,ni,bare)); float nl=dot(nn,uSun);
+  gl_FragColor=vec4(air(iceLit(mix(sn,bl,bare),1.-bare,nn,V,wl.rgb*wl.rgb*16.*clamp(.55+.45*nn.y,.3,1.1),max(nl,0.)*sunVis(vP,G,wl.a),wl.a,nl)*uK,vP),1.); return; }
+#endif
   vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float h=mix(n1.b,n0.b,k),cv=mix(1.,.5+.8*h,near); float vis=sunVis(vP,G,wl.a); vec3 L=amb*cv*clamp(.55+.45*n.y,.3,1.1)+uSL*max(dot(n,uSun),0.)*vis;
   gl_FragColor=vec4(air(c*L*uK,vP),1.); }`;
 // scanned boulders lying on it, lit by the floor's own light
@@ -114,20 +142,32 @@ void main(){ vec4 a,b; frameAt(iP.x,a,b); vec2 R=normalize(b.xy); float cs=cos(i
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 #endif
 }`;
-const BLOB_F = /* glsl */`varying vec2 vT; void main(){ float r=length(vT); gl_FragColor=vec4(vec3(mix(.28,1.,smoothstep(.35,1.,r))),1.); }`;
+const BLOB_F = /* glsl */`uniform float uDark; varying vec2 vT; void main(){ float r=length(vT); gl_FragColor=vec4(vec3(mix(uDark,1.,smoothstep(.35,1.,r))),1.); }`;
 const BOULDER_F = S.COMMON + SUNVIS + /* glsl */`
-uniform sampler2D uBD,uBN,uDet2,uWL; uniform vec2 uWA; uniform vec3 uSL,uTint; uniform float uK; varying vec3 vP,vN; varying vec2 vT; varying vec4 vC;
+#ifdef ICE
+${ICE}
+#else
+uniform vec3 uSL;
+#endif
+uniform sampler2D uBD,uBN,uDet2,uWL; uniform vec2 uWA; uniform vec3 uTint; uniform float uK; varying vec3 vP,vN; varying vec2 vT; varying vec4 vC;
 void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT); vec3 c=t.rgb*t.rgb; float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.35)*vec3(2.0,1.82,1.60)*uTint;
   vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 m=texture2D(uBN,vT).xyz*2.-1.; m.y=-m.y; vec3 n=normalize(T*iv*m.x*1.3+B*iv*m.y*1.3+n0*m.z);
   vec3 w=pow(abs(n0),vec3(4.)); w/=w.x+w.y+w.z; vec3 q=vP*.45; float h=texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; c*=clamp(.5+(h-.15)*1.6,.5,1.45);
-  vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float up=n.y*.5+.5,ao=mix(.35,1.,smoothstep(.05,.6,vC.z)); vec3 L=amb*mix(.34,1.12,up)*ao+uSL*max(dot(n,uSun),0.)*sunVis(vP,n0,wl.a)+uSL*wl.a*.06*(1.-up); gl_FragColor=vec4(air(c*L*uK,vP),1.); }`;
+  vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float up=n.y*.5+.5,ao=mix(.35,1.,smoothstep(.05,.6,vC.z));
+#ifdef ICE
+  { float sn=smoothstep(.35,.75,n0.y+(h-.15)*.8); vec3 ic=mix(mix(vec3(.13,.38,.52),vec3(.55,.74,.82),smoothstep(.12,.5,l*2.2+(h-.15))),vec3(.80,.83,.87),sn); float nl=dot(n,uSun); gl_FragColor=vec4(air(iceLit(ic,sn,n,V,amb*mix(.34,1.12,up)*ao,max(nl,0.)*sunVis(vP,n0,wl.a),wl.a,nl)*uK,vP),1.); return; }
+#endif
+  vec3 L=amb*mix(.34,1.12,up)*ao+uSL*max(dot(n,uSun),0.)*sunVis(vP,n0,wl.a)+uSL*wl.a*.06*(1.-up); gl_FragColor=vec4(air(c*L*uK,vP),1.); }`;
 
 // an hour's light: open sky and bounced sun, each in its colour (rgb), and where the sun shines (a)
 const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = ['a', 'b', 'e', 'f', 'g', 'd', 'c']; // the finished stretches, down the course
-const DRY = 'cefg', TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
-export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'] };
+const ORDER = ['a', 'b', 'e', 'f', 'g', 'd', 'h', 'c']; // the finished stretches, down the course
+const DRY = 'cefg', ICY = 'h', TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
+const kind = id => DRY.includes(id) ? 'dry' : ICY.includes(id) ? 'ice' : 'river';
+// what the sky and the bounced sun turn into between walls of ice
+const hues = (id, t) => ICY.includes(id) ? [t.sky.map((x, i) => x * [1.22, 1.04, .84][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky, bounce(t)];
+export const STAGES = { h: ['Blue ice', '850 m'], a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'] };
 
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
@@ -136,34 +176,37 @@ export class HD {
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section(ORDER[0])]);
     this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0) }, most = 400;
-    this.sets = M.map((m, i) => {
-      const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
+    this.cliff = (m, buf, d, nr, sat, val, ice) => {
+      const df = ice ? { ICE: 1 } : {}, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(d), uN: v(nr), uDet2: v(det), uSat: v(sat), uVal: v(val) }, { side: THREE.DoubleSide, defines: df }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
       return m.lods.map(([off, nv, ni]) => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
         at(Uint16Array, 0, 3, 'position', true); at(Uint8Array, 6, 2, 'wt', true); at(Uint16Array, 8, 2, 'tc', true); at(Int8Array, 12, 2, 'nr', true); at(Uint16Array, 14, 3, 'ix', false); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(off + nv * 22, off + nv * 22 + ni * 4)), 1));
-        for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = () => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; }); });
+        for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = () => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; }); };
+    this.sets = [this.cliff(M[0], a.buffer, ad, an, .75, 1.05), this.cliff(M[1], b.buffer, bd, bn, .38, 1)];
     const rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, c, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
     this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); const first = this.secs[ORDER[0]]; await this.lighten(first); this.use(first); return this;
   }
-  // what only dry canyons need, fetched with the first of them
-  dry() {
-    return this.drying ||= (async () => {
-      const R = this.R, z = R.quality === 'low' ? '2' : '', [gd, gn, hd, hn] = await Promise.all(['g0_d', 'g0_n', 'g1_d', 'g1_n'].map((n, i) => img(R, n + z + '.webp', !(i & 1)))), U = { ...this.c, uGD: v(gd), uGN: v(gn), uHD2: v(hd), uHN2: v(hn) }, g = new THREE.PlaneGeometry(1, 2, R.quality === 'low' ? 420 : 640, 24); g.translate(.5, 0, 0);
-      const add = (geo, m, d) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; this.floor.add(o); if (d) { const s = new THREE.Mesh(geo, d); s.frustumCulled = false; this.floorS.add(s); } return o; }, two = { side: THREE.DoubleSide }, dp = { side: THREE.DoubleSide, defines: { DEPTH: 1 } };
-      add(g, R.mat(FLOOR_V, FLOOR_F, U, two), R.mat(FLOOR_V, S.DEPTH_F, U, dp)); const P = this.props, B = { ...this.c, uBD: P.u.uRD, uBN: P.u.uRN, uDet2: v(this.det) }, bm = R.mat(BOULDER_V, BOULDER_F, B), bd = R.mat(BOULDER_V, S.DEPTH_F, B, dp), inst = (g0, n) => { const k = new THREE.InstancedBufferGeometry(); for (const a in g0.attributes) k.setAttribute(a, g0.attributes[a]); k.setIndex(g0.index); k.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.setAttribute('iK', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; return k; };
-      this.stones = P.kinds.map(k => { const q = inst(k.m.geometry, 36); add(q, bm, bd); return q; }); const quad = new THREE.PlaneGeometry(2, 2, 5, 5); this.blobs = inst(quad, 240); const o = add(this.blobs, R.mat(BOULDER_V, BLOB_F, B, { side: THREE.DoubleSide, defines: { BLOB: 1 }, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true })); o.renderOrder = 1;
-    })().catch(e => { this.drying = null; throw e; });
+  // what only dry canyons or only ice need, fetched with the first of them
+  ground(kd) {
+    return (this.grounds ||= {})[kd] ||= (async () => {
+      const R = this.R, z = R.quality === 'low' ? '2' : '', ice = kd === 'ice', walls = ice && Promise.all([get('i0.bin', Uint8Array), get('i1.bin', Uint8Array), ...['i0_d', 'i0_n', 'i1_d', 'i1_n'].map((n, i) => img(R, n + z + '.webp', !(i & 1)))]), [gd, gn, hd, hn] = await Promise.all((ice ? ['s0_d', 's0_n', 's1_d', 's1_n'] : ['g0_d', 'g0_n', 'g1_d', 'g1_n']).map((n, i) => img(R, n + z + '.webp', !(i & 1)))), U = { ...this.c, uGD: v(gd), uGN: v(gn), uHD2: v(hd), uHN2: v(hn) }, g = new THREE.PlaneGeometry(1, 2, R.quality === 'low' ? 420 : 640, 24); g.translate(.5, 0, 0);
+      if (ice) { const [a, b, ad, an, bd, bn] = await walls, M = this.models; this.sets[2] = this.cliff(M[2], a.buffer, ad, an, 1, 1, 1); this.sets[3] = this.cliff(M[3], b.buffer, bd, bn, 1, 1, 1); }
+      const F = { g: new THREE.Group(), s: new THREE.Group() }; this.floor.add(F.g); this.floorS.add(F.s); const df = ice ? { ICE: 1 } : {};
+      const add = (geo, m, d) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; F.g.add(o); if (d) { const s = new THREE.Mesh(geo, d); s.frustumCulled = false; F.s.add(s); } return o; }, two = { side: THREE.DoubleSide, defines: df }, dp = { side: THREE.DoubleSide, defines: { DEPTH: 1 } };
+      add(g, R.mat(FLOOR_V, FLOOR_F, U, two), R.mat(FLOOR_V, S.DEPTH_F, U, dp)); const P = this.props, B = { ...this.c, uBD: P.u.uRD, uBN: P.u.uRN, uDet2: v(this.det) }, bm = R.mat(BOULDER_V, BOULDER_F, B, { defines: df }), bd = R.mat(BOULDER_V, S.DEPTH_F, B, dp), inst = (g0, n) => { const k = new THREE.InstancedBufferGeometry(); for (const a in g0.attributes) k.setAttribute(a, g0.attributes[a]); k.setIndex(g0.index); k.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.setAttribute('iK', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; return k; };
+      F.stones = P.kinds.map(k => { const q = inst(k.m.geometry, 36); add(q, bm, bd); return q; }); const quad = new THREE.PlaneGeometry(2, 2, 5, 5); F.blobs = inst(quad, 240); const o = add(F.blobs, R.mat(BOULDER_V, BLOB_F, { ...B, uDark: v(ice ? .62 : .28) }, { side: THREE.DoubleSide, defines: { BLOB: 1 }, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true })); o.renderOrder = 1; F.g.visible = F.s.visible = false; return F;
+    })().catch(e => { delete this.grounds[kd]; throw e; });
   }
   // the canyon's boulders: small ones everywhere, big ones mostly at the foot of the walls; always the same for the same canyon
   strewn(o) { let x = o.M.s0 * 7919 | 1; const r = () => { x = (x * 16807) % 2147483647; return x / 2147483647; }, L = []; for (let s = o.s0; s < o.s1; s += .35 + .75 * r()) { const i = Math.min(o.M.n - 1, Math.max(0, Math.round(s - o.M.s0))) * 4, sd = r() < .5 ? -1 : 1, half = sd > 0 ? o.path[i + o.M.n * 4 + 2] : o.path[i + 3], z = .26 + 3.1 * r() ** 6, w = Math.max(z / 3.4, r()); L.push({ s, o: sd * half * (.08 + 1.02 * Math.sqrt(w)), z, a: r() * 6.28, k: .8 + .55 * r(), m: L.length % 6 }); } return L; }
   rocks(cam, s) {
-    const L = this.cur.rocks ||= this.strewn(this.cur), low = this.R.quality === 'low', n = this.stones.map(() => 0), cap = low ? 9 : 34, B = this.blobs; let b = 0; const set = (g, i, q) => { g.attributes.iP.setXYZW(i, q.s, q.o, q.z, q.a); g.attributes.iK.setX(i, q.k); };
-    for (const q of L) { const d = q.s - s; if (d < -14 || d > (low ? 60 + 90 * q.z : 90 + 170 * q.z)) continue; if (n[q.m] < cap) { set(this.stones[q.m], n[q.m]++, q); if (b < 240) set(B, b++, q); } } this.stones.forEach((g, i) => { g.instanceCount = n[i]; g.attributes.iP.needsUpdate = g.attributes.iK.needsUpdate = true; }); B.instanceCount = b; B.attributes.iP.needsUpdate = B.attributes.iK.needsUpdate = true;
+    const L = this.cur.rocks ||= this.strewn(this.cur), low = this.R.quality === 'low', { stones, blobs } = this.F, n = stones.map(() => 0), cap = low ? 9 : 34, B = blobs; let b = 0; const set = (g, i, q) => { g.attributes.iP.setXYZW(i, q.s, q.o, q.z, q.a); g.attributes.iK.setX(i, q.k); };
+    for (const q of L) { const d = q.s - s; if (d < -14 || d > (low ? 60 + 90 * q.z : 90 + 170 * q.z)) continue; if (n[q.m] < cap) { set(stones[q.m], n[q.m]++, q); if (b < 240) set(B, b++, q); } } stones.forEach((g, i) => { g.instanceCount = n[i]; g.attributes.iP.needsUpdate = g.attributes.iK.needsUpdate = true; }); B.instanceCount = b; B.attributes.iP.needsUpdate = B.attributes.iK.needsUpdate = true;
   }
   // one gorge: where its pieces stand, the river, the room to fly in
   section(id) {
     return (this.fetching ||= {})[id] ||= (async () => {
-      const [M, path, room, water, air] = await Promise.all([fetch('hd/' + id + '/sec.json?v=4').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), DRY.includes(id) && this.dry()]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
-      const o = { id, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
+      const [M, path, room, water, air, F] = await Promise.all([fetch('hd/' + id + '/sec.json?v=4').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), kind(id) !== 'river' && this.ground(kind(id))]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      const o = { id, F, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
       const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
       for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
       return this.secs[id] = o;
@@ -174,13 +217,13 @@ export class HD {
     const k = this.now, t = TIMES[k]; if (o.lit === k) return; const pic = async n => { const r = await fetch('hd/' + o.id + '/' + n + '.webp?v=4'); if (!r.ok) throw new Error('Could not load ' + n); const x = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); x.flipY = false; x.generateMipmaps = false; x.minFilter = x.magFilter = THREE.NearestFilter; x.needsUpdate = true; return x; };
     const [a, b] = await Promise.all([pic('sky'), pic(t.bake)]), R = this.R, drop = () => { for (const x of [a, b]) { x.image.close(); x.dispose(); } }; if (this.now !== k) { drop(); return this.lighten(o); }
     o.rt ||= this.spare?.height === o.M.H ? this.spare : new THREE.WebGLRenderTarget(4096, o.M.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); if (this.spare === o.rt) this.spare = null;
-    const m = this.mixer ||= new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: MIX_F, uniforms: { uA: v(null), uB: v(null), uCA: v(new THREE.Vector3()), uCB: v(new THREE.Vector3()) }, depthTest: false, depthWrite: false }), u = m.uniforms, B = bounce(t); u.uA.value = a; u.uB.value = b; u.uCA.value.set(...t.sky); u.uCB.value.set(...B); R.pass(m, o.rt); u.uA.value = u.uB.value = null; drop();
-    const w = o.water, d = o.wt.image.data, j = { noon: 1, set: 3, rise: 5 }[t.bake]; for (let i = 0, n = w.length / 7; i < n; i++) { const s = (w[i * 7] / 255) ** 2, q = (w[i * 7 + j] / 255) ** 2 / 2; for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, Math.sqrt((s * t.sky[c] + q * B[c]) / 16) * 255 + .5); d[i * 4 + 3] = w[i * 7 + j + 1]; } o.wt.needsUpdate = true; o.lit = k;
+    const m = this.mixer ||= new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: MIX_F, uniforms: { uA: v(null), uB: v(null), uCA: v(new THREE.Vector3()), uCB: v(new THREE.Vector3()) }, depthTest: false, depthWrite: false }), u = m.uniforms, [A, B] = hues(o.id, t); u.uA.value = a; u.uB.value = b; u.uCA.value.set(...A); u.uCB.value.set(...B); R.pass(m, o.rt); u.uA.value = u.uB.value = null; drop();
+    const w = o.water, d = o.wt.image.data, j = { noon: 1, set: 3, rise: 5 }[t.bake]; for (let i = 0, n = w.length / 7; i < n; i++) { const s = (w[i * 7] / 255) ** 2, q = (w[i * 7 + j] / 255) ** 2 / 2; for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, Math.sqrt((s * A[c] + q * B[c]) / 16) * 255 + .5); d[i * 4 + 3] = w[i * 7 + j + 1]; } o.wt.needsUpdate = true; o.lit = k;
   }
   // makes a gorge the one that is drawn and flown
   use(o) {
     if (this.cur && this.cur !== o) { const keep = this.next(o); for (const id in this.secs) { const q = this.secs[id]; if (q !== o && q !== keep && q.rt) { q.rt.dispose(); q.rt = null; q.lit = ''; } } }
-    this.dryNow = DRY.includes(o.id); this.river.visible = !this.dryNow; this.floor.visible = this.floorS.visible = this.dryNow; this.c.uDry.value = +this.dryNow; this.c.uTint.value.set(...TINT[o.id] || [1, 1, 1]); this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
+    if (this.F) this.F.g.visible = this.F.s.visible = false; this.F = o.F; if (o.F) o.F.g.visible = o.F.s.visible = true; this.river.visible = !o.F; this.c.uDry.value = +(kind(o.id) === 'dry'); this.c.uTint.value.set(...TINT[o.id] || [1, 1, 1]); this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
   }
   // starts from a chosen stretch
   async go(id) { if (!STAGES[id] || this.cur.id === id) return; const o = await this.section(id); await this.lighten(o); this.use(o); }
@@ -199,15 +242,15 @@ export class HD {
   }
   // measured light in the air: right, left, up, down, ahead, behind, in the bake's units
   probe(x, y, z, s) {
-    const n = this.air.length / 75 / 36, t = TIMES[this.now], j = { rise: 3, set: 2 }[t.bake] || 1, bn = bounce(t), i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23];
+    const n = this.air.length / 75 / 36, t = TIMES[this.now], j = { rise: 3, set: 2 }[t.bake] || 1, [sk, bn] = hues(this.cur.id, t), i = Math.min(this.M.n - 2, Math.max(0, Math.round(s - this.M.s0))) * 4, P = this.path, b = i + this.M.n * 4, e = Math.hypot(P[b], P[b + 1]), rx = P[b] / e, rz = P[b + 1] / e, H = [10, 14, 18, 23];
     const h = Math.min(22.99, Math.max(10, y - P[i + 1])), hi = h < 14 ? 0 : h < 18 ? 1 : 2, fs = Math.min(n - 1.001, Math.max(0, (s - this.M.w0) / 3)), fo = Math.min(7.999, Math.max(0, ((x - P[i]) * rx + (z - P[i + 2]) * rz + 12) / 3)), si = fs | 0, oi = fo | 0, fh = (h - H[hi]) / (H[hi + 1] - H[hi]), S = new Float32Array(18), B = new Float32Array(18); let sun = 0;
     for (let c = 0; c < 8; c++) { const w = (c & 1 ? fs - si : 1 - fs + si) * (c & 2 ? fh : 1 - fh) * (c & 4 ? fo - oi : 1 - fo + oi), o = (((si + (c & 1)) * 4 + hi + (c >> 1 & 1)) * 9 + oi + (c >> 2)) * 75; for (let q = 0; q < 18; q++) { S[q] += w * (this.air[o + q] / 255) ** 2; B[q] += w * (this.air[o + j * 18 + q] / 255) ** 2 / 2; } sun += w * this.air[o + 71 + j] / 255; }
-    return { rx, rz, sun, c: Array.from(S, (v, q) => v * t.sky[q % 3] + B[q] * bn[q % 3]) };
+    return { rx, rz, sun, c: Array.from(S, (v, q) => v * sk[q % 3] + B[q] * bn[q % 3]) };
   }
   toward(L, x, y, z) { const r = x * L.rx + z * L.rz, f = x * L.rz - z * L.rx, q = L.c, i = r > 0 ? 0 : 3, j = y > 0 ? 6 : 9, k = f > 0 ? 12 : 15; return [0, 1, 2].map(c => q[i + c] * r * r + q[j + c] * y * y + q[k + c] * f * f); }
   // the eye opens up in deep shade and closes again in the sun, about a second behind the light
   eye(s) {
-    const a = TIMES[this.now].adapt || 0; if (!a) return 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
+    const ice = ICY.includes(this.cur.id), a = TIMES[this.now].adapt || 0; if (!a) return ice ? .78 : 1; const i = Math.min(this.M.n - 2, Math.max(0, Math.round(s + 25 - this.M.s0))) * 4, P = this.path, L = this.probe(P[i], P[i + 1] + 16, P[i + 2], s + 25), l = (L.c.reduce((q, v, k) => q + v * [.3, .6, .1][k % 3], 0) / 6) + L.sun * 4, want = Math.min(a, Math.max(ice ? .6 : 1, Math.sqrt(4 / l))), now = performance.now(), dt = now - (this.eyT || 0); this.eyT = now;
     return this.ey = dt > 600 || !this.ey ? want : this.ey + (want - this.ey) * (1 - Math.exp(-dt / 900));
   }
   set(id) {
@@ -222,6 +265,6 @@ export class HD {
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;
     for (const p of this.P) { sp.center.copy(p.c); sp.radius = p.r; const D = p.c.distanceTo(cam.position); if (live) { w.subVectors(p.c, focus || cam.position); const a = w.dot(su); if (a > -160 && w.addScaledVector(su, -a).length() < 150 + p.r) put(this.sets[p.k][D < 90 * q ? 1 : 2].sh, p); }
       if (!this.fr.intersectsSphere(sp) || (this.R.quality === 'low' && (p.s > s + 430 || p.s < s - 60))) continue; const d = Math.max(0, D - p.r * .7), l = this.R.quality === 'low' ? (d < 16 ? 1 : d < 70 ? 2 : 3) : d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
-    if (this.dryNow) this.rocks(cam, s); this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
+    if (this.F) this.rocks(cam, s); this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
   }
 }
