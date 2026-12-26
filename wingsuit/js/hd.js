@@ -172,20 +172,21 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT
 const MIX_F = /* glsl */`uniform sampler2D uA,uB,uS; uniform vec3 uCA,uCB; uniform float uY; void main(){ ivec2 p=ivec2(gl_FragCoord.x,gl_FragCoord.y-uY); float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uS,p,0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const OPEN = .5; // how far the eye closes on open ground, against a canyon
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = [...'ijhcabefgdl']; // the finished stretches, down the course
+const ORDER = [...'jagl'], ENDS = { j: 3030, a: 9010, g: 14830, l: 19110 }; // the canyons of the run, down the course, and where each is behind you
 const DRY = 'cefglm', ICY = 'hijk', FROST = { h: [0, 1, 0], i: [.17, 1.03, 1], j: [-.15, .84, 0], k: [.05, .95, .5] }, // ice: how white (against blue), how light, how much snow clings to it
   TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86], l: [1.02, 1.03, 1.06], m: [1.32, 1.10, .80] }; // dry canyons, and the colour of their stone
 const kind = id => DRY.includes(id) ? 'dry' : ICY.includes(id) ? 'ice' : 'river';
 // what the sky and the bounced sun turn into between walls of ice
 const hues = (id, t) => ICY.includes(id) ? t.plain ? [t.sky.map((x, i) => x * [1.08, 1.06, .97][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky.map((x, i) => x * (t.ice?.[0] || [.78, 1.18, 1.12])[i]), t.sun.map((x, i) => x * (t.ice?.[1] || [.62, 1.2, 2.9])[i])] : [t.sky, bounce(t)];
-export const STAGES = { all: ['Summit to valley', '21.6 km'], i: ['Icefall', '600 m'], j: ['Crevasse', '750 m'], h: ['Blue ice', '850 m'], a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'], k: ['Ice gate', '280 m'], l: ['Black canyon', '680 m'], m: ['Last canyon', '650 m'] };
+// places to start from; from every one of them the way goes on down to the valley: name, how far, start at metre
+export const STAGES = { all: ['Summit', '21.6 km', 0], ice: ['Crevasse', '19.5 km', 2080], high: ['High road', '16.4 km', 5120], river: ['River gorge', '13.9 km', 7680], wood: ['Fir forest', '12.0 km', 9540], alp: ['Alpine meadows', '8.9 km', 12640], gold: ['Stone alley', '7.8 km', 13800], vale: ['Valley run', '4.4 km', 17120] };
 
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
   async load(time) {
-    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=8').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
+    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=9').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
     const z = small(R);
-    const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section('a')]);
+    const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp')]);
     this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0), uFrost: v(new THREE.Vector3(0, 1, 0)) }, most = 400;
     this.cliff = async (m, buf, d, nr, sat, val, ice) => {
       const df = ice ? { ICE: 1 } : {}, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(d), uN: v(nr), uDet2: v(det), uSat: v(sat), uVal: v(val) }, { side: THREE.DoubleSide, defines: df }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
@@ -194,7 +195,7 @@ export class HD {
         for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = () => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; })); return sets; };
     this.sets = [await this.cliff(M[0], a.buffer, ad, an, .75, 1.05), await this.cliff(M[1], b.buffer, bd, bn, .38, 1)];
     const rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, c, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
-    this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); const first = this.secs.a; await this.lighten(first); this.use(first); return this;
+    this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); this.all = true; this.stage = 'all'; const first = await this.section(ORDER[0]); await this.lighten(first); this.use(first); return this;
   }
   // what only dry canyons or only ice need, fetched with the first of them
   ground(kd) {
@@ -244,12 +245,14 @@ export class HD {
     if (this.F) this.F.g.visible = this.F.s.visible = false; this.F = o.F; if (o.F) o.F.g.visible = o.F.s.visible = true; this.river.visible = !o.F; this.R.U.uBack.value.set(...kind(o.id) === 'ice' ? [.05, .20, .30] : [0, 0, 0]); { const m = this.R.U.uMouth.value, ic = +(kind(o.id) === 'ice'); [o.s0, o.s1].forEach((s, k) => { const i = Math.min(o.M.n - 1, Math.max(0, Math.round(s - o.M.s0))) * 4; m[k].set(o.path[i], o.path[i + 2], ic); }); } this.c.uFrost.value.set(...FROST[o.id] || [0, 1, 0]); this.c.uDry.value = +(kind(o.id) === 'dry'); this.c.uTint.value.set(...TINT[o.id] || [1, 1, 1]); this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
   }
   // starts from a chosen stretch
-  async go(id) { const all = id === 'all'; if (all) id = ORDER[0]; if (!STAGES[id]) return; this.all = all; if (this.cur.id === id) return; const o = await this.section(id); await this.lighten(o); this.use(o); }
-  stages() { return new URLSearchParams(location.search).has('all') ? ['all', ...ORDER] : ORDER; } // the full run joins the menu once the ground between the canyons is done
-  get pick() { return this.all ? 'all' : this.cur.id; }
+  get from() { return STAGES[this.stage][2]; }
+  first() { return ORDER.find(k => ENDS[k] > this.from + 60); }
+  async go(id) { if (!STAGES[id]) return; this.stage = id; const k = this.first(); if (this.cur.id === k) return; const o = await this.section(k); await this.lighten(o); this.use(o); }
+  stages() { return Object.keys(STAGES); }
+  get pick() { return this.stage; }
   // the whole mountain in one flight: each stretch takes over from the one before it on the open ground between them
   after(o = this.cur) { const i = ORDER.indexOf(o.id) + 1; return i < ORDER.length ? ORDER[i] : this.all ? null : ORDER[0]; }
-  rewind() { if (!this.all || this.cur.id === ORDER[0]) return; this.section(ORDER[0]).then(async o => { await this.lighten(o); if (this.all) this.use(o); }).catch(() => {}); }
+  rewind() { const k = this.first(); if (this.cur.id === k) return; this.section(k).then(async o => { await this.lighten(o); if (this.first() === k) this.use(o); }).catch(() => {}); }
   // how thick the cloud is where two stretches touch (0 to 1); passes the baton when it is time
   relay(s) { const n = this.all && this.ready(); if (!n) return 0; const near = n.s0 < this.s1 + 80, at = near ? this.s1 - 20 : this.s1 + 40; if (s > at) this.use(n); return near ? Math.max(0, 1 - Math.abs(s - at) / 70) : 0; }
   next(o = this.cur) { return this.secs[this.after(o)]; }

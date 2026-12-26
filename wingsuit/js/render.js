@@ -116,6 +116,7 @@ export class Renderer {
   }
   updateTerrain() {
     const c = this.cam.position;
+    if (this.trim && (this.trimAt ||= V3(1e9)).distanceTo(c) > 12) { this.trimAt.copy(c); const L = [], C = W.chalets, M = new THREE.Matrix4(); for (let i = 0; i < C.length / 3; i++) { const d = Math.hypot(C[i * 3] - c.x, C[i * 3 + 1] - c.z); if (d < 230) L.push([d, i]); } L.sort((a, b) => a[0] - b[0]).splice(16); L.forEach(([, i], k) => { this.house.getMatrixAt(i, M); this.trim.setMatrixAt(k, M); }); this.trim.count = L.length; this.trim.instanceMatrix.needsUpdate = true; }
     this.levels.forEach((o, l) => { const s = this.q.grid * 2 ** l, u = o.material.uniforms; u.uS.value = s; u.uC.value.set(Math.round(c.x / s / 2) * 2, Math.round(c.z / s / 2) * 2); });
   }
   buildTrees() {
@@ -136,11 +137,20 @@ export class Renderer {
     const w = 4, l = 5, h = 5.2, r = 8.2, y0 = -4; quad([-w, y0, l], [w, y0, l], [w, h, l], [-w, h, l], 0); quad([w, y0, -l], [-w, y0, -l], [-w, h, -l], [w, h, -l], 0); quad([w + .02, y0, l], [w + .02, y0, -l], [w + .02, h, -l], [w + .02, h, l], 0); quad([-w - .02, y0, -l], [-w - .02, y0, l], [-w - .02, h, l], [-w - .02, h, -l], 0);
     quad([-w, h, l], [w, h, l], [0, r, l], [0, r, l], 0); quad([w, h, -l], [-w, h, -l], [0, r, -l], [0, r, -l], 0);
     const e = 1.3, k = (r - h) / w, L = l + 1.5, W2 = w + e, he = h - e * k; for (const s of [1, -1]) { const A = [s * W2, he, s * L], B = [s * W2, he, -s * L], C = [0, r + .25, -s * L], D = [0, r + .25, s * L]; quad(A, B, C, D, 1); quad(D.map((v, i) => i == 1 ? v - .3 : v), C.map((v, i) => i == 1 ? v - .3 : v), B.map((v, i) => i == 1 ? v - .3 : v), A.map((v, i) => i == 1 ? v - .3 : v), 1, .4); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('mat', new THREE.Float32BufferAttribute(mt, 1)); g.setAttribute('aAo', new THREE.Float32BufferAttribute(ao, 1));
-    const c = W.chalets, cnt = c.length / 3, u = { uNight: { value: 0 }, uFlut: { value: 0 }, uSpread: { value: 0 } }, m = this.house = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.HOUSE_F, u, { side: THREE.DoubleSide }), cnt), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0);
+    const base = p.length / 3; if (W.firs) { // balcony with flower boxes, rafters, ridge beam, chimney
+      const box = (x0, x1, y0, y1, z0, z1, m, o = 1) => { quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], m, o); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], m, o); quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], m, o); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], m, o); quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], m, o); quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], m, o * .5); };
+      box(-4.1, 4.1, 2.62, 2.78, l, l + 1.25, 2); box(-4.1, 4.1, 3.62, 3.74, l + 1.13, l + 1.27, 2); for (let i = 0; i <= 20; i++) box(-4.1 + i * .405, -3.93 + i * .405, 2.78, 3.62, l + 1.17, l + 1.22, 2); for (const x of [-4.1, 3.94]) box(x, x + .16, 2.62, 5.1, l + 1.1, l + 1.26, 2);
+      for (let i = 0; i < 4; i++) { const x = -3.8 + i * 1.98; box(x, x + 1.6, 3.4, 3.62, l + 1.24, l + 1.46, 2); for (let k = 0; k < 7; k++) { const a = x + .02 + k * .225, d = .5 + .5 * Math.sin(i * 7 + k * 2.4); box(a, a + .21, 3.56, 3.76 + .16 * d, l + 1.22, l + 1.5 + .08 * d, 3); } }
+      box(-.14, .14, r - .32, r - .02, -L, L, 2); for (const s of [1, -1]) for (const x of [-4, 3.8]) box(x, x + .2, h - .3, h - .06, s > 0 ? l : -L, s > 0 ? L : -l, 2, .7); box(1.3, 2.15, r - 1.6, r + .95, -2.2, -1.35, 4); box(1.2, 2.25, r + .95, r + 1.05, -2.3, -1.25, 4);
+      for (const s of [1, -1]) for (const e2 of [L]) { const z = s * e2, A = [s * W2, he - .28, z], B = [0, r - .03, z], C = [0, r + .25, z], D = [s * W2, he, z], A2 = [-s * W2, he - .28, z], D2 = [-s * W2, he, z]; quad(A, B, C, D, 2); quad(B, A2, D2, C, 2); }
+    }
+    const part = (i, j) => { const g = new THREE.BufferGeometry(); for (const [k, v, c] of [['position', p, 3], ['normal', n, 3], ['mat', mt, 1], ['aAo', ao, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v.slice(i * c, j * c), c)); return g; }, g = part(0, base);
+    const c = W.chalets, cnt = c.length / 3, u = { uNight: { value: 0 }, uFlut: { value: 0 }, uSpread: { value: 0 }, uHW: { value: null }, uHR: { value: null } }, m = this.house = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.HOUSE_F, u, { side: THREE.DoubleSide, defines: W.firs ? { FIRS: 1 } : {} }), cnt), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0);
+    if (W.firs) for (const [k, f] of [['uHW', 'hut_w'], ['uHR', 'hut_r']]) u[k].value = new THREE.TextureLoader().load('hd/' + f + '.webp', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; });
     this.houses = new Map();
     for (let i = 0; i < cnt; i++) { const x = c[i * 3], z = c[i * 3 + 1], y = height(x, z), s = .85 + (i * 37 % 50) / 90; q.setFromAxisAngle(up, -c[i * 3 + 2] / 100 + Math.PI / 2); M.compose(V3(x, y - .3, z), q, V3(s, s * .95, s * 1.1)); m.setMatrixAt(i, M); const k = (Math.floor(x / 32)) + ',' + Math.floor(z / 32); (this.houses.get(k) || this.houses.set(k, []).get(k)).push([x, y, z, s]); }
     m.frustumCulled = false; this.scene.add(m);
+    if (p.length / 3 > base) { const f = this.trim = new THREE.InstancedMesh(part(base, p.length / 3), m.material, 16); f.frustumCulled = false; f.count = 0; this.scene.add(f); } // only the houses you can see it on wear it
     const d = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.DEPTH_F, u, { defines: { DEPTH: 1 }, side: THREE.DoubleSide }), cnt); d.instanceMatrix = m.instanceMatrix; d.frustumCulled = false; this.shadowMeshes.push(d);
   }
   // Waterfalls down the Lauterbrunnen walls (Staubbach and neighbours): find the lip, hang a sheet

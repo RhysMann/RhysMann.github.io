@@ -70,11 +70,13 @@ function start(id, daily) {
 }
 // one press and the pilot is gone
 function jump() { if (mode !== 'ready' || intro.lt >= 0) return; snd.init(); snd.gasp(); intro.leap(); $('ready').classList.add('go'); inp.block = true; $('gl').focus({ preventScroll: true }); }
-function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .5; R.post.kick = 1; snd.whoosh(); if (hd?.on && !whole()) drop(); }
+function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .5; R.post.kick = 1; snd.whoosh(); if (hd?.on && !qs.has('full') && hd.from) drop(); }
+// the menu flies over the finest part near the chosen start
+const show0 = () => hd.from || 9560;
 const whole = () => qs.has('full') || hd?.all;
 // the detailed gorges are flown one after the other: the jump cuts to the first, the end of each to the next
 function drop(demo) {
-  const P = course.pts, i = P.findIndex(p => p[3] > (hd.cur.id === 'a' && !demo ? hd.s0 - 230 : hd.s0 + 25)), a = P[i], b = P[i + 4]; sim.x = a[0]; sim.y = a[1]; sim.z = a[2]; sim.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); sim.gam = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])); sim.bank = 0; sim.idx = i; sim.d = 99; sim.stray = false; sim.lost = 0;
+  const P = course.pts, i = P.findIndex(p => p[3] > (demo ? show0() : hd.from)), a = P[i], b = P[i + 4]; sim.x = a[0]; sim.y = a[1]; sim.z = a[2]; sim.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); sim.gam = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])); sim.bank = 0; sim.idx = i; sim.d = 99; sim.stray = false; sim.lost = 0;
   sim.gate = course.gates.findIndex(g => { let k = 0, m = 1e18; for (let j = 0; j < P.length; j += 2) { const q = (P[j][0] - g.p[0]) ** 2 + (P[j][2] - g.p[2]) ** 2; if (q < m) { m = q; k = j; } } return k > i + 4; });
   for (const r of riv.all) { r.s = a[3] + (r.d.k === 1 ? 9 : -9); r.v = sim.v; r.ahead = null; } riv.t = 0; for (const k in pv) pv[k] = sim[k]; acc = 0; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5, .76, Math.cos(sim.yaw) * 2.5)); me.obj.rotation.set(0, 0, 0); fx.trails.forEach(t => { t.pts = []; }); R.cut = true; R.post.flash = calm ? .3 : .8;
 }
@@ -127,7 +129,7 @@ function shut() { $('pick').hidden = true; document.querySelector(`[data-p=${pic
 async function choose(b) {
   const k = b.dataset.k, on = b.getAttribute('aria-checked') === 'true'; if (hd?.busy) return; if (b.getAttribute('aria-disabled') === 'true') { b.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 160); return; } snd.init(); snd.click(); if (on) return shut();
   for (const q of $('slabs').children) q.setAttribute('aria-checked', q === b); if (picking === 'suit') { setSuit(+k); drawMenu(); return shut(); }
-  if (hd) { hd.busy = true; b.querySelector('b').textContent = 'Loading'; try { if (picking === 'when') { await hd.time(k); save.tod = hd.now; } else { await hd.go(k); save.stage = hd.pick; } persist(); } catch { /* stays as it was */ } hd.busy = false; } else sel = k;
+  if (hd) { hd.busy = true; b.querySelector('b').textContent = 'Loading'; try { if (picking === 'when') { await hd.time(k); save.tod = hd.now; } else { await hd.go(k); save.stage = hd.pick; newSim(); drop(true); } persist(); } catch { /* stays as it was */ } hd.busy = false; } else sel = k;
   if (mode === 'menu') { R.post.flash = calm ? 0 : .5; menu(); shut(); }
 }
 function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t => t.m.material.uniforms.uCol.value.set(...SUITS[i].c[0]).multiplyScalar(1.1).addScalar(.02)); }
@@ -249,7 +251,7 @@ export function frame(ms, forced) {
   if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
     riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; sim.boost = Math.min(1, sim.boost + dt * .16); } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
-  if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > hd.end) drop(true); if (hd?.on && (mode === 'ready' || mode === 'play' && (hd.all || sim.along > hd.end - 260))) hd.ahead(); if (hd?.on && mode === 'play') { const cl = hd.relay(sim.along); if (cl) R.post.flash = Math.max(R.post.flash, cl * .92); if (!whole() && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
+  if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > show0() + 2600) drop(true); if (hd?.on && (mode === 'ready' || mode === 'play' && (hd.all || sim.along > hd.end - 260))) hd.ahead(); if (hd?.on && mode === 'play') { const cl = hd.relay(sim.along); if (cl) R.post.flash = Math.max(R.post.flash, cl * .92); if (!whole() && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
   if (sim.state === 'done') { const k = Math.min(1, stateT * 1.5); me.canopy.scale.set(.15 + .85 * k, .3 + .7 * k, .3 + .7 * k); me.body.rotation.x = 1.15 * k; me.body.position.y = -.4 * k; slow += (1 - slow) * dt; if (live && stateT > 1.5) finish(false); if (demo && stateT > 5) newSim(); } else me.body.position.y = 0;
   if (sim.state === 'crash') { me.body.rotation.x += dt * slow * 9; me.body.rotation.z += dt * slow * 6; R.post.hurt = Math.min(1, stateT * 3) * (live || mode === 'over' ? .55 : 0); R.post.desat = Math.min(.6, stateT); slow = Math.max(.02, slow - dt * .15); if (live && stateT > .75) finish(true); if (demo && stateT > 1.5) newSim(); }
   if (sim.state === 'fly' && dt && !rdy) fx.emit(me.obj, .8 + sim.boosting * .6);
