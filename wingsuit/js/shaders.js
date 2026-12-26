@@ -399,6 +399,9 @@ void main(){ vec3 V=normalize(uCam-vP),G=normalize(vN); if(!gl_FrontFacing) G=-G
 #ifdef WALL
   { float hz=vP.x*.8+vP.z*.7; float big=texture2D(uNoise,vec2(hz,vP.y*.8)/47.).r,run=texture2D(uNoise,vec2(hz/7.,vP.y/95.)).b,moss=texture2D(uNoise,vec2(hz,vP.y)/17.).g; alb*=.62+.62*big; alb*=1.-.45*smoothstep(.50,.72,run); alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.06,1.,.88),.6)*.80; alb=mix(alb,vec3(.060,.068,.030),smoothstep(.56,.74,moss)*.6*smoothstep(-.4,.6,G.y+.3)); } t.a=1.;
 #endif
+#ifdef FIRS
+  alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.22,1.02,.76),.8);
+#endif
 #ifdef BIG
   { t.a=1.; vec3 w=pow(abs(G),vec3(4.)); w/=w.x+w.y+w.z; float s=1./19.; vec3 a=texture(uKD,vec3(vP.zy*vec2(s,-s),0.)).rgb,b=texture(uKD,vec3(vP.xz*s,0.)).rgb,c=texture(uKD,vec3(vP.xy*vec2(s,-s),0.)).rgb; vec3 k=(a*a*w.x+b*b*w.y+c*c*w.z)/vec3(.33); float l=dot(alb,vec3(.33)); alb=mix(alb,vec3(l)*vec3(1.08,1.0,.90),.55)*1.25*clamp(k,.25,2.2); vec3 na=texture(uKN,vec3(vP.zy*vec2(s,-s),0.)).rgb*2.-1.,nb=texture(uKN,vec3(vP.xz*s,0.)).rgb*2.-1.,nc=texture(uKN,vec3(vP.xy*vec2(s,-s),0.)).rgb*2.-1.; N=normalize(N+(vec3(0.,na.y,na.x)*w.x+vec3(nb.x,0.,-nb.y)*w.y+vec3(nc.x,nc.y,0.)*w.z)*1.2); { float s3=1./5.3; vec3 e=texture(uKD,vec3((abs(G.x)>abs(G.z)?vP.zy:vP.xy)*vec2(s3,-s3)+.3,0.)).rgb,en=texture(uKN,vec3((abs(G.x)>abs(G.z)?vP.zy:vP.xy)*vec2(s3,-s3)+.3,0.)).rgb*2.-1.; float q=(1.-w.y)*(1.-smoothstep(60.,220.,distance(uCam,vP))); alb*=mix(1.,clamp(e.g*e.g/.33,.4,1.8),q*.7); N=normalize(N+(abs(G.x)>abs(G.z)?vec3(0.,en.y,en.x):vec3(en.x,en.y,0.))*q*.7); }
     float hi=smoothstep(uSnowLine-500.,uSnowLine+200.,vP.y+(texture2D(uNoise,vP.xz/300.).r-.5)*400.),up=smoothstep(.45,.75,N.y*.7+G.y*.5+(texture2D(uNoise,vP.xz/23.).r-.5)*.5); alb=mix(alb,vec3(.045,.065,.018)*(1.+k.g*.6),up*(1.-hi)*.75*smoothstep(2500.,1900.,vP.y)); grow=up*hi; }

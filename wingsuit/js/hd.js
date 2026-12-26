@@ -2,7 +2,7 @@
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from 'three';
 import * as S from './shaders.js';
-import { W } from './world.js';
+import { W, height } from './world.js';
 
 const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=4'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
 const img = (R, n, srgb) => fetch('hd/' + n + '?v=4').then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
@@ -210,7 +210,9 @@ export class HD {
       const [M, path, room, water, air, F] = await Promise.all([fetch('hd/' + id + '/sec.json?v=4').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), kind(id) !== 'river' && this.ground(kind(id))]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
       const o = { id, F, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
       const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
-      for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
+      for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; 
+        if (Math.min(p.s - o.s0, o.s1 - p.s) < 95) { const d = q + 12, y = height(path[i] + path[j] / e * d * g, path[i + 2] + path[j + 1] / e * d * g); p.bare = p.c.y + 5 * p.sc > y + 7; } } // near the mouths: nothing stands above the mountain behind it
+      o.P = o.P.filter(p => !p.bare);
       return this.secs[id] = o;
     })().catch(e => { delete this.fetching[id]; throw e; });
   }
