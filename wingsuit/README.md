@@ -68,3 +68,9 @@ Gorges `c e f g` have no river (`DRY` in `js/hd.js`). Their floor is a mesh whos
 ### Ice
 
 Stretch `h` (`ICY` in `js/hd.js`) flies between walls of glacier ice. No scan of such a wall exists to use freely, so `tools/scans/hd_ice.py` sculpts two pieces (columns, fracture faces, yearly layers, melt scallops, cracks, snow on the ledges) with their own colour and normal pictures (`hd/i0*`, `hd/i1*`; the normal's blue says where snow lies). They are placed, lit and packed like the scanned cliffs. `iceLit` lets sunlight through and mirrors the sky at a slant. The floor is `floorH` again under two scanned snow surfaces (`hd/s0*`, `hd/s1*`, from `tools/scans/hd_snow.py`) with patches of bare ice; the boulders become blocks of ice. All of this loads only with the first ice stretch (`ground`).
+
+## The whole mountain
+
+`?hd&all` adds "Summit to valley" to the Where menu: one unbroken flight, each stretch handing over to the next on the open ground between them (`HD.relay` in `js/hd.js`). Where two canyons touch, a bank of cloud hides the change. It joins the menu for everyone once the ground between the canyons is finished.
+
+The forest is built from scanned firs (Poly Haven fir_tree_01, CC0): `hd_fir_get.py` reads them, `hd_fir.py` thins them into light game trees, `hd_fir_far.js` and `hd_fir_far.py` make the pictures used far away, `hd_floor.py` makes the forest floor.

@@ -3,7 +3,7 @@ import json,os,numpy as np
 from scipy.interpolate import CubicSpline
 J=json.load(open('path.json')); n=J['gn']; T=np.array(J['tex'],'f4').reshape(4,n,4); A,B,E=T[0].astype(float),T[1].astype(float),T[2].astype(float); S=A[:,3]
 SECS={'a':((7980,8920),3),'b':((9640,10440),5),'d':((15550,16415),7),
- 'c':((6250,7030),9),'e':((11620,12440),11),'f':((12470,13130),12),'g':((14120,14740),13),'h':((3720,4560),17),'i':((840,1440),19),'j':((2220,2960),23)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC]; ICE=SEC in 'hij'; DRY=ICE or SEC in 'cefg' # h i j: glacier ice; c e f g: dry canyons; the rest river gorges; the draw order depends on range and seed (a: the approved frame)
+ 'c':((6250,7030),9),'e':((11620,12440),11),'f':((12470,13130),12),'g':((14120,14740),13),'h':((3720,4560),17),'i':((840,1440),19),'j':((2220,2960),23),'k':((7050,7330),29),'l':((18390,19070),31),'m':((19760,20410),37)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC]; ICE=SEC in 'hijk'; DRY=ICE or SEC in 'cefglm' # h i j: glacier ice; c e f g: dry canyons; the rest river gorges; the draw order depends on range and seed (a: the approved frame)
 _i=np.searchsorted(S,RANGE); K=slice(1240,1470) if SEC=='a' else slice(max(0,_i[0]-60),_i[1]+60); C=CubicSpline(S[K],np.c_[A[K,0],A[K,1],A[K,2],B[K,0],B[K,1],E[K]]) # x F z rx rz aL aR topL topR
 def lean(s,h): return 3.4+15*(1-np.exp(-np.maximum(0,h)/75))
 def world(s,h,o,sd):
@@ -31,7 +31,7 @@ def pieces(s0,s1,H=100,seed=SEED):
             s=s0-r.uniform(0,40); rs=r.uniform(1.9,2.4) if DRY else r.uniform(1.6,2.0)
             while s<s1:
                 k=r.choice(list(SC),p=([.5,.5,0] if DRY else [.80,.20,0]) if row else ([.7,.3,0] if DRY else [.85,.15,0])); sc=rs*r.uniform(.94,1.08)*(1.45 if k[0]=='n' else 1); w=FC[k][2]*sc
-                out.append(dict(k=k,sd=sd,s=round(s+w/2,2),h=round(h+r.uniform(-1.5,1.),2),sc=round(sc,3),m=int(r.random()<.5),o=round(r.uniform(.2,2.2) if DRY else r.uniform(-.7,1.1),2))); s+=w*.70
+                out.append(dict(k=k,sd=sd,s=round(s+w/2,2),h=round(h+r.uniform(-1.5,1.),2),sc=round(sc,3),m=int(r.random()<.5),o=round(r.uniform(*{'l':(1.1,3.1),'m':(2.,4.)}.get(SEC,(.2,2.2))) if DRY else r.uniform(-.7,1.1),2))); s+=w*.70
             h+=rs*9.8*.62; row+=1
     return out
 _m={}
