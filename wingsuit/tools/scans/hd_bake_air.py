@@ -1,7 +1,7 @@
 # light in the air: small six-sided probes where the pilots fly; sky and sun bounce from each side (rgb), and whether the sun reaches them
 import os; HERE=os.path.dirname(os.path.abspath(__file__))
 import bpy,sys,numpy as np,time,math
-from hd_layout import *
+from layout import *
 s0,s1,spp=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]); t0=time.time(); AP=pieces(*RANGE)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.render.threads_mode='FIXED'; sc.render.threads=int(os.environ.get('TH','4'))
 b=lambda X:np.stack([X[...,0]-1800,-X[...,2],X[...,1]-2250],-1)
@@ -19,7 +19,9 @@ B=[(i,p) for i,p in enumerate(AP) if s0-130<p['s']<s1+130]; Y,G,_=merge(B,3,0); 
 ss=np.arange(s0-160,s1+160,6.); hs=np.r_[-6:96:6.]; k=len(hs)
 for sd in(0,1):
     q=C(ss); Z=np.stack([world(ss,np.full_like(ss,h),q[:,6 if sd else 5]+lean(ss,np.full_like(ss,h))+10,sd) for h in hs],1); mesh(f'fl{sd}',Z.reshape(-1,3),np.array([[i*k+j,i*k+j+1,(i+1)*k+j] for i in range(len(ss)-1) for j in range(k-1)]+[[i*k+j+1,(i+1)*k+j+1,(i+1)*k+j] for i in range(len(ss)-1) for j in range(k-1)]),rk)
-Z=np.stack([world(ss,np.full_like(ss,-.3),np.full_like(ss,x),1) for x in(-24,24)],1); mesh('river',Z.reshape(-1,3),np.array([[i*2,i*2+1,i*2+2] for i in range(len(ss)-1)]+[[i*2+1,i*2+3,i*2+2] for i in range(len(ss)-1)]),wt)
+if DRY:
+    fo=np.arange(-24,25,3.); fk=len(fo); fs=np.arange(s0-160,s1+160,3.); Z=np.stack([world(fs,floor(fs,np.full_like(fs,x)),np.full_like(fs,x),1) for x in fo],1); mesh('floor',Z.reshape(-1,3),np.array([[i*fk+j,i*fk+j+1,(i+1)*fk+j] for i in range(len(fs)-1) for j in range(fk-1)]+[[i*fk+j+1,(i+1)*fk+j+1,(i+1)*fk+j] for i in range(len(fs)-1) for j in range(fk-1)]),mat('floor',(.30,.265,.21)))
+else: Z=np.stack([world(ss,np.full_like(ss,-.3),np.full_like(ss,x),1) for x in(-24,24)],1); mesh('river',Z.reshape(-1,3),np.array([[i*2,i*2+1,i*2+2] for i in range(len(ss)-1)]+[[i*2+1,i*2+3,i*2+2] for i in range(len(ss)-1)]),wt)
 PH=np.array([10,14,18,23.]); PO=np.arange(-12,12.1,3); PS=np.arange(s0,s1,3.); Sg,Hg,Og=[a.ravel() for a in np.meshgrid(PS,PH,PO,indexing='ij')]; Pc=world(Sg,Hg,Og,1)
 Q=C(Sg); Rv=np.c_[Q[:,3],Q[:,3]*0,Q[:,4]]; Rv/=np.linalg.norm(Rv,axis=1)[:,None]; Up=np.zeros_like(Rv); Up[:,1]=1; Fw=np.cross(Up,Rv); AX=[Rv,-Rv,Up,-Up,Fw,-Fw]; X=[]
 for a in AX:

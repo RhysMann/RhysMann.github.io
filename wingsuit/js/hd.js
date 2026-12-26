@@ -45,10 +45,10 @@ float sunVis(vec3 P,vec3 n,float baked){ if(uSMOn<.5) return baked; vec3 q=(uSMa
   return mix(s/8.,baked,smoothstep(.36,.48,ed)); }
 `;
 const ROCK_F = S.COMMON + SUNVIS + /* glsl */`
-uniform sampler2D uD,uN,uDet2; uniform vec3 uSL; uniform float uK,uSat,uVal; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
+uniform sampler2D uD,uN,uDet2; uniform vec3 uSL,uTint; uniform float uK,uSat,uVal; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
 float det(vec3 q,vec3 w){ return texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; }
 void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); if(dot(n0,V)<-.25&&!gl_FrontFacing) n0=n0;
-  vec3 c=texture2D(uD,vT).rgb; float mx=max(c.r,max(c.g,c.b)); c=(mx-(mx-c)*uSat)*uVal;
+  vec3 c=texture2D(uD,vT).rgb; float mx=max(c.r,max(c.g,c.b)); c=(mx-(mx-c)*uSat)*uVal*uTint;
   vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 t=texture2D(uN,vT).xyz*2.-1.; t.y=-t.y; vec3 n=normalize(T*iv*t.x+B*iv*t.y+n0*max(t.z,.2));
   vec3 w=pow(abs(n0),vec3(5.)); w/=w.x+w.y+w.z; float dist=length(vP-uCam); vec3 q=vP*.32; float h=det(q,w); c*=clamp(.45+(h-.15)*1.75,.45,1.5);
   { vec3 r1=cross(dp2,n),r2=cross(n,dp1); float D=dot(dp1,r1),e=.045*smoothstep(90.,15.,dist); vec2 dh=vec2(dFdx(h),dFdy(h))*e; n=normalize(abs(D)*n-sign(D)*(dh.x*r1+dh.y*r2)); }
@@ -71,19 +71,70 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); v
   float foam=smoothstep(.60,.78,texture2D(uNoise,(q-vec2(t*3.2,0.))/vec2(21.,6.)).b*.6+texture2D(uNoise,(q-vec2(t*3.6,0.))/vec2(3.1,1.7)).r*.4)*smoothstep(5.,0.,edge); vec3 c=mix(deep,vec3(.7)*(amb+${SUNLIGHT}*sun)*uK,foam*.55);
   c=mix(c,mir,F); vec3 h=normalize(uSun-V); c+=uSunCol*vis*F*pow(max(dot(n,h),0.),900.)*18.; gl_FragColor=vec4(air(c,vP),1.); }`;
 
+// the floor of a dry canyon: rubble banked against the walls (tools/scans/hd_layout.py has the same sum), blocks and gravel from two scans
+const FLOOR = /* glsl */`float floorH(float s,float o,vec4 a,vec4 b){ float h=o>0.?b.z:a.w,t=clamp((abs(o)-.3*h)/(.8*h),0.,1.4); return 4.6*pow(t,1.7)+.45*sin(s*.11+o*.23)+.3*sin(s*.27-o*.31+1.)-.2; }
+`;
+const FLOOR_V = S.COMMON + FRAME + FLOOR + /* glsl */`uniform sampler2D uGN; uniform float uSE; varying vec3 vP; varying vec4 vC; varying vec2 vR;
+#ifdef DEPTH
+uniform mat4 uSMat;
+#endif
+void main(){ vec4 a,b; float s=mix(uS0+6.,uSE,position.x),o=position.y*abs(position.y)*8.+position.y*16.; frameAt(s,a,b); vec2 R=normalize(b.xy); float y=floorH(s,o,a,b)+(textureLod(uGN,vec2(s,o)/9.,4.).b-.45)*.9; vP=vec3(a.x+R.x*o,a.y+y,a.z+R.y*o); vC=vec4(s,o,a.w,b.z); vR=R;
+#ifdef DEPTH
+  gl_Position=uSMat*vec4(vP,1.);
+#else
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+#endif
+}`;
+const FLOOR_F = S.COMMON + SUNVIS + /* glsl */`
+uniform sampler2D uGD,uGN,uHD2,uHN2,uWL; uniform vec2 uWA; uniform vec3 uSL,uTint; uniform float uK; varying vec3 vP; varying vec4 vC; varying vec2 vR;
+void main(){ vec3 V=uCam-vP; float d=length(V); V/=d; vec3 Fw=vec3(vR.y,0.,-vR.x),Rt=vec3(vR.x,0.,vR.y),G=normalize(cross(dFdx(vP),dFdy(vP))); if(G.y<0.) G=-G; vec2 q=vC.xy; vec2 vt=vec2(dot(V,Fw),dot(V,Rt))/max(V.y,.3);
+  vec2 u=q/9.,w=(q*mat2(.83,.56,-.56,.83))/5.2; float near=smoothstep(140.,30.,d); u+=vt*(texture2D(uGN,u).b-.5)*.045*near; w+=vt*(texture2D(uHN2,w).b-.5)*.03*near;
+  // the block scan is laid down twice, shifted and turned, so no pattern repeats down the canyon
+  vec2 u2=mat2(-.31,.95,-.95,-.31)*u*1.13+.37; float sw=smoothstep(.44,.56,textureLod(uNoise,q/90.,0.).g); vec3 n0=mix(texture2D(uGN,u).rgb,texture2D(uGN,u2).rgb,sw),n1=texture2D(uHN2,w).rgb; float edge=smoothstep(.35,1.,abs(vC.y)/max(vC.y>0.?vC.w:vC.z,1.)); float k=smoothstep(-.12,.12,(n0.b-n1.b)*.35+(textureLod(uNoise,q/67.+.4,1.).r-.48)*1.3+.14-edge*.2);
+  vec3 c=mix(texture2D(uHD2,w).rgb*vec3(1.22,1.2,1.25),mix(texture2D(uGD,u).rgb,texture2D(uGD,u2).rgb,sw)*.86,k); c*=mix(.8,1.12,texture2D(uNoise,q/140.).b); c*=uTint;
+  vec3 nm=mix(n1,n0,k)*2.-1.; nm.y=-nm.y; vec3 n=normalize(G+Fw*nm.x*1.15+Rt*nm.y*1.15);
+  vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float h=mix(n1.b,n0.b,k),cv=mix(1.,.5+.8*h,near); float vis=sunVis(vP,G,wl.a); vec3 L=amb*cv*clamp(.55+.45*n.y,.3,1.1)+uSL*max(dot(n,uSun),0.)*vis;
+  gl_FragColor=vec4(air(c*L*uK,vP),1.); }`;
+// scanned boulders lying on it, lit by the floor's own light
+const BOULDER_V = S.COMMON + FRAME + FLOOR + /* glsl */`attribute vec4 iP; attribute float iK; varying vec3 vP,vN; varying vec2 vT; varying vec4 vC;
+#ifdef DEPTH
+uniform mat4 uSMat;
+#endif
+void main(){ vec4 a,b; frameAt(iP.x,a,b); vec2 R=normalize(b.xy); float cs=cos(iP.w),sn=sin(iP.w); mat3 M=mat3(cs,0.,sn,0.,1.,0.,-sn,0.,cs); vec3 base=vec3(a.x+R.x*iP.y,a.y+floorH(iP.x,iP.y,a,b),a.z+R.y*iP.y);
+#ifdef BLOB
+  vec2 Fw=vec2(R.y,-R.x),off=-uSun.xz/max(uSun.y,.35)*.22*iP.z+(Fw*position.x+R*position.y)*iP.z*1.75; float s2=iP.x+dot(off,Fw),o2=iP.y+dot(off,R); frameAt(s2,a,b); R=normalize(b.xy); vP=vec3(a.x+R.x*o2,a.y+floorH(s2,o2,a,b)+.2,a.z+R.y*o2); vT=position.xy; vN=vec3(0.,1.,0.);
+#else
+  vec3 p=position; p.y=p.y*iK-.16*iK; vP=base+M*p*iP.z; vN=normalize(M*(normal/vec3(1.,iK,1.))); vT=uv;
+#endif
+  vC=vec4(iP.x,iP.y,position.y,iP.z);
+#ifdef DEPTH
+  gl_Position=uSMat*vec4(vP,1.);
+#else
+  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+#endif
+}`;
+const BLOB_F = /* glsl */`varying vec2 vT; void main(){ float r=length(vT); gl_FragColor=vec4(vec3(mix(.28,1.,smoothstep(.35,1.,r))),1.); }`;
+const BOULDER_F = S.COMMON + SUNVIS + /* glsl */`
+uniform sampler2D uBD,uBN,uDet2,uWL; uniform vec2 uWA; uniform vec3 uSL,uTint; uniform float uK; varying vec3 vP,vN; varying vec2 vT; varying vec4 vC;
+void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT); vec3 c=t.rgb*t.rgb; float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.35)*vec3(1.95,1.85,1.72)*uTint;
+  vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 m=texture2D(uBN,vT).xyz*2.-1.; m.y=-m.y; vec3 n=normalize(T*iv*m.x*1.3+B*iv*m.y*1.3+n0*m.z);
+  vec3 w=pow(abs(n0),vec3(4.)); w/=w.x+w.y+w.z; vec3 q=vP*.45; float h=texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; c*=clamp(.5+(h-.15)*1.6,.5,1.45);
+  vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float up=n.y*.5+.5,ao=mix(.35,1.,smoothstep(.05,.6,vC.z)); vec3 L=amb*mix(.34,1.12,up)*ao+uSL*max(dot(n,uSun),0.)*sunVis(vP,n0,wl.a)+uSL*wl.a*.06*(1.-up); gl_FragColor=vec4(air(c*L*uK,vP),1.); }`;
+
 // an hour's light: open sky and bounced sun, each in its colour (rgb), and where the sun shines (a)
 const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = ['a', 'b', 'd']; // the finished stretches, down the course
-export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], d: ['Lower gorge', '800 m'] };
+const ORDER = ['a', 'b', 'e', 'g', 'd']; // the finished stretches, down the course
+const DRY = 'cefg', TINT = { c: [1.02, .98, .95], e: [1.16, 1.0, .82], f: [1.16, 1.0, .82], g: [1.08, .95, .84] }; // dry canyons, and the colour of their stone
+export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Dry canyon', '800 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'] };
 
 export class HD {
-  constructor(R, gorge) { this.R = R; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); }
+  constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
   async load(time) {
     const R = this.R, M = this.models = (await fetch('hd/hd.json?v=3').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section(ORDER[0])]);
-    this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0) }, most = 400;
+    this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)) }, most = 400;
     this.sets = M.map((m, i) => {
       const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
       return m.lods.map(([off, nv, ni]) => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
@@ -92,10 +143,25 @@ export class HD {
     const rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, c, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
     this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); const first = this.secs[ORDER[0]]; await this.lighten(first); this.use(first); return this;
   }
+  // what only dry canyons need, fetched with the first of them
+  dry() {
+    return this.drying ||= (async () => {
+      const R = this.R, z = R.quality === 'low' ? '2' : '', [gd, gn, hd, hn] = await Promise.all(['g0_d', 'g0_n', 'g1_d', 'g1_n'].map((n, i) => img(R, n + z + '.webp', !(i & 1)))), U = { ...this.c, uGD: v(gd), uGN: v(gn), uHD2: v(hd), uHN2: v(hn) }, g = new THREE.PlaneGeometry(1, 2, R.quality === 'low' ? 420 : 640, 24); g.translate(.5, 0, 0);
+      const add = (geo, m, d) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; this.floor.add(o); if (d) { const s = new THREE.Mesh(geo, d); s.frustumCulled = false; this.floorS.add(s); } return o; }, two = { side: THREE.DoubleSide }, dp = { side: THREE.DoubleSide, defines: { DEPTH: 1 } };
+      add(g, R.mat(FLOOR_V, FLOOR_F, U, two), R.mat(FLOOR_V, S.DEPTH_F, U, dp)); const P = this.props, B = { ...this.c, uBD: P.u.uRD, uBN: P.u.uRN, uDet2: v(this.det) }, bm = R.mat(BOULDER_V, BOULDER_F, B), bd = R.mat(BOULDER_V, S.DEPTH_F, B, dp), inst = (g0, n) => { const k = new THREE.InstancedBufferGeometry(); for (const a in g0.attributes) k.setAttribute(a, g0.attributes[a]); k.setIndex(g0.index); k.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.setAttribute('iK', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; return k; };
+      this.stones = P.kinds.map(k => { const q = inst(k.m.geometry, 36); add(q, bm, bd); return q; }); const quad = new THREE.PlaneGeometry(2, 2, 5, 5); this.blobs = inst(quad, 240); const o = add(this.blobs, R.mat(BOULDER_V, BLOB_F, B, { side: THREE.DoubleSide, defines: { BLOB: 1 }, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true })); o.renderOrder = 1;
+    })().catch(e => { this.drying = null; throw e; });
+  }
+  // the canyon's boulders: small ones everywhere, big ones mostly at the foot of the walls; always the same for the same canyon
+  strewn(o) { let x = o.M.s0 * 7919 | 1; const r = () => { x = (x * 16807) % 2147483647; return x / 2147483647; }, L = []; for (let s = o.s0; s < o.s1; s += .35 + .75 * r()) { const i = Math.min(o.M.n - 1, Math.max(0, Math.round(s - o.M.s0))) * 4, sd = r() < .5 ? -1 : 1, half = sd > 0 ? o.path[i + o.M.n * 4 + 2] : o.path[i + 3], z = .26 + 3.1 * r() ** 6, w = Math.max(z / 3.4, r()); L.push({ s, o: sd * half * (.08 + 1.02 * Math.sqrt(w)), z, a: r() * 6.28, k: .8 + .55 * r(), m: L.length % 6 }); } return L; }
+  rocks(cam, s) {
+    const L = this.cur.rocks ||= this.strewn(this.cur), low = this.R.quality === 'low', n = this.stones.map(() => 0), cap = low ? 9 : 34, B = this.blobs; let b = 0; const set = (g, i, q) => { g.attributes.iP.setXYZW(i, q.s, q.o, q.z, q.a); g.attributes.iK.setX(i, q.k); };
+    for (const q of L) { const d = q.s - s; if (d < -14 || d > (low ? 60 + 90 * q.z : 90 + 170 * q.z)) continue; if (n[q.m] < cap) { set(this.stones[q.m], n[q.m]++, q); if (b < 240) set(B, b++, q); } } this.stones.forEach((g, i) => { g.instanceCount = n[i]; g.attributes.iP.needsUpdate = g.attributes.iK.needsUpdate = true; }); B.instanceCount = b; B.attributes.iP.needsUpdate = B.attributes.iK.needsUpdate = true;
+  }
   // one gorge: where its pieces stand, the river, the room to fly in
   section(id) {
     return (this.fetching ||= {})[id] ||= (async () => {
-      const [M, path, room, water, air] = await Promise.all([fetch('hd/' + id + '/sec.json?v=3').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array)]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      const [M, path, room, water, air] = await Promise.all([fetch('hd/' + id + '/sec.json?v=3').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), DRY.includes(id) && this.dry()]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
       const o = { id, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
       const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
       for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
@@ -113,7 +179,7 @@ export class HD {
   // makes a gorge the one that is drawn and flown
   use(o) {
     if (this.cur && this.cur !== o) { const keep = this.next(o); for (const id in this.secs) { const q = this.secs[id]; if (q !== o && q !== keep && q.rt) { q.rt.dispose(); q.rt = null; q.lit = ''; } } }
-    this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
+    this.dryNow = DRY.includes(o.id); this.river.visible = !this.dryNow; this.floor.visible = this.floorS.visible = this.dryNow; this.c.uTint.value.set(...TINT[o.id] || [1, 1, 1]); this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
   }
   // starts from a chosen stretch
   async go(id) { if (!STAGES[id] || this.cur.id === id) return; const o = await this.section(id); await this.lighten(o); this.use(o); }
@@ -154,6 +220,6 @@ export class HD {
     for (const s of this.sets) for (const l of s) l.sh.n = 0; const su = this.R.U.uSun.value, w = this.w ||= new THREE.Vector3(), live = this.R.q.shadow;
     for (const p of this.P) { sp.center.copy(p.c); sp.radius = p.r; const D = p.c.distanceTo(cam.position); if (live) { w.subVectors(p.c, focus || cam.position); const a = w.dot(su); if (a > -160 && w.addScaledVector(su, -a).length() < 150 + p.r) put(this.sets[p.k][D < 90 * q ? 1 : 2].sh, p); }
       if (!this.fr.intersectsSphere(sp) || (this.R.quality === 'low' && (p.s > s + 430 || p.s < s - 60))) continue; const d = Math.max(0, D - p.r * .7), l = this.R.quality === 'low' ? (d < 16 ? 1 : d < 70 ? 2 : 3) : d < 38 * q ? 0 : d < 120 * q ? 1 : d < 330 * q ? 2 : 3; put(this.sets[p.k][l], p); n[l]++; }
-    this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
+    if (this.dryNow) this.rocks(cam, s); this.tris = 0; for (const s of this.sets) for (const e of s) { flush(e); flush(e.sh); this.tris += (e.n + e.sh.n) * e.g.index.count / 3; } this.n = n;
   }
 }

@@ -1,7 +1,7 @@
 # light for every placed piece: sky + bounce (rgb, no direct sun) and sun visibility, one value per vertex of detail level 2
 import os; HERE=os.path.dirname(os.path.abspath(__file__))
 import bpy,sys,numpy as np,time,math
-from hd_layout import *
+from layout import *
 s0,s1,spp=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]); t0=time.time(); AP=pieces(*RANGE)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.render.threads_mode='FIXED'; sc.render.threads=int(os.environ.get('TH','4'))
 b=lambda X:np.stack([X[...,0]-1800,-X[...,2],X[...,1]-2250],-1)
@@ -20,7 +20,9 @@ X,F,R=merge(A,2,1); o=mesh('recv',X,F,rk); Y,G,_=merge(B,3,0); mesh('occ',Y,G,rk
 ss=np.arange(s0-160,s1+160,6.); hs=np.r_[-6:96:6.]; k=len(hs)
 for sd in(0,1):
     q=C(ss); Z=np.stack([world(ss,np.full_like(ss,h),q[:,6 if sd else 5]+lean(ss,np.full_like(ss,h))+10,sd) for h in hs],1); mesh(f'fl{sd}',Z.reshape(-1,3),np.array([[i*k+j,i*k+j+1,(i+1)*k+j] for i in range(len(ss)-1) for j in range(k-1)]+[[i*k+j+1,(i+1)*k+j+1,(i+1)*k+j] for i in range(len(ss)-1) for j in range(k-1)]),rk)
-Z=np.stack([world(ss,np.full_like(ss,-.3),np.full_like(ss,x),1) for x in(-24,24)],1); mesh('river',Z.reshape(-1,3),np.array([[i*2,i*2+1,i*2+2] for i in range(len(ss)-1)]+[[i*2+1,i*2+3,i*2+2] for i in range(len(ss)-1)]),wt)
+if DRY:
+    fo=np.arange(-24,25,3.); fk=len(fo); fs=np.arange(s0-160,s1+160,3.); Z=np.stack([world(fs,floor(fs,np.full_like(fs,x)),np.full_like(fs,x),1) for x in fo],1); mesh('floor',Z.reshape(-1,3),np.array([[i*fk+j,i*fk+j+1,(i+1)*fk+j] for i in range(len(fs)-1) for j in range(fk-1)]+[[i*fk+j+1,(i+1)*fk+j+1,(i+1)*fk+j] for i in range(len(fs)-1) for j in range(fk-1)]),mat('floor',(.30,.265,.21)))
+else: Z=np.stack([world(ss,np.full_like(ss,-.3),np.full_like(ss,x),1) for x in(-24,24)],1); mesh('river',Z.reshape(-1,3),np.array([[i*2,i*2+1,i*2+2] for i in range(len(ss)-1)]+[[i*2+1,i*2+3,i*2+2] for i in range(len(ss)-1)]),wt)
 su=np.array(J['sun']); W=bpy.data.worlds.new('w'); sc.world=W; W.use_nodes=True; N=W.node_tree; sk=N.nodes.new('ShaderNodeTexSky'); sk.sun_elevation=math.asin(su[1]); sk.sun_rotation=math.atan2(su[0],-su[2]); sk.altitude=2200; sk.sun_disc=False; N.links.new(sk.outputs[0],N.nodes['Background'].inputs[0])
 o.data.color_attributes.new('L','FLOAT_COLOR','POINT'); o.data.color_attributes.active_color=o.data.color_attributes['L']; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
 sc.cycles.max_bounces=4; sc.cycles.diffuse_bounces=4; bk=sc.render.bake; bk.target='VERTEX_COLORS'; bk.margin=0; bk.use_pass_color=False
