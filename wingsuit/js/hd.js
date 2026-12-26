@@ -45,10 +45,11 @@ float sunVis(vec3 P,vec3 n,float baked){ if(uSMOn<.5) return baked; vec3 q=(uSMa
   return mix(s/8.,baked,smoothstep(.36,.48,ed)); }
 `;
 const ROCK_F = S.COMMON + SUNVIS + /* glsl */`
-uniform sampler2D uD,uN,uDet2; uniform vec3 uSL,uTint; uniform float uK,uSat,uVal; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
+uniform sampler2D uD,uN,uDet2; uniform vec3 uSL,uTint; uniform float uK,uSat,uVal,uDry; varying vec3 vP,vN,vL; varying vec2 vT; varying float vS;
 float det(vec3 q,vec3 w){ return texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; }
 void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); if(dot(n0,V)<-.25&&!gl_FrontFacing) n0=n0;
-  vec3 c=texture2D(uD,vT).rgb; float mx=max(c.r,max(c.g,c.b)); c=(mx-(mx-c)*uSat)*uVal*uTint;
+  vec3 c=texture2D(uD,vT).rgb; float mx=max(c.r,max(c.g,c.b)); c=(mx-(mx-c)*uSat)*uVal; { float g=smoothstep(-.10,.02,(c.g-c.r)/(mx+.005))*uDry; c=mix(c,vec3(dot(c,vec3(.3,.6,.1)))*vec3(1.42,1.04,.66),g*.92); c*=uTint; } // dry canyons: lichen the colour of the stone in place of moss
+ 
   vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 t=texture2D(uN,vT).xyz*2.-1.; t.y=-t.y; vec3 n=normalize(T*iv*t.x+B*iv*t.y+n0*max(t.z,.2));
   vec3 w=pow(abs(n0),vec3(5.)); w/=w.x+w.y+w.z; float dist=length(vP-uCam); vec3 q=vP*.32; float h=det(q,w); c*=clamp(.45+(h-.15)*1.75,.45,1.5);
   { vec3 r1=cross(dp2,n),r2=cross(n,dp1); float D=dot(dp1,r1),e=.045*smoothstep(90.,15.,dist); vec2 dh=vec2(dFdx(h),dFdy(h))*e; n=normalize(abs(D)*n-sign(D)*(dh.x*r1+dh.y*r2)); }
@@ -116,7 +117,7 @@ void main(){ vec4 a,b; frameAt(iP.x,a,b); vec2 R=normalize(b.xy); float cs=cos(i
 const BLOB_F = /* glsl */`varying vec2 vT; void main(){ float r=length(vT); gl_FragColor=vec4(vec3(mix(.28,1.,smoothstep(.35,1.,r))),1.); }`;
 const BOULDER_F = S.COMMON + SUNVIS + /* glsl */`
 uniform sampler2D uBD,uBN,uDet2,uWL; uniform vec2 uWA; uniform vec3 uSL,uTint; uniform float uK; varying vec3 vP,vN; varying vec2 vT; varying vec4 vC;
-void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT); vec3 c=t.rgb*t.rgb; float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.35)*vec3(1.95,1.85,1.72)*uTint;
+void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT); vec3 c=t.rgb*t.rgb; float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.35)*vec3(2.0,1.82,1.60)*uTint;
   vec3 dp1=dFdx(vP),dp2=dFdy(vP); vec2 d1=dFdx(vT),d2=dFdy(vT); vec3 a=cross(dp2,n0),b=cross(n0,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y; float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20)); vec3 m=texture2D(uBN,vT).xyz*2.-1.; m.y=-m.y; vec3 n=normalize(T*iv*m.x*1.3+B*iv*m.y*1.3+n0*m.z);
   vec3 w=pow(abs(n0),vec3(4.)); w/=w.x+w.y+w.z; vec3 q=vP*.45; float h=texture2D(uDet2,q.zy).r*w.x+texture2D(uDet2,q.xz).r*w.y+texture2D(uDet2,q.xy).r*w.z; c*=clamp(.5+(h-.15)*1.6,.5,1.45);
   vec4 wl=texture2D(uWL,vec2((vC.x-uWA.x)/uWA.y,vC.y/56.+.5)); vec3 amb=wl.rgb*wl.rgb*16.; float up=n.y*.5+.5,ao=mix(.35,1.,smoothstep(.05,.6,vC.z)); vec3 L=amb*mix(.34,1.12,up)*ao+uSL*max(dot(n,uSun),0.)*sunVis(vP,n0,wl.a)+uSL*wl.a*.06*(1.-up); gl_FragColor=vec4(air(c*L*uK,vP),1.); }`;
@@ -125,7 +126,7 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT
 const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
 const ORDER = ['a', 'b', 'e', 'g', 'd']; // the finished stretches, down the course
-const DRY = 'cefg', TINT = { c: [1.02, .98, .95], e: [1.16, 1.0, .82], f: [1.16, 1.0, .82], g: [1.08, .95, .84] }; // dry canyons, and the colour of their stone
+const DRY = 'cefg', TINT = { c: [1.02, .98, .95], e: [1.30, 1.03, .76], f: [1.26, .98, .78], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
 export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Dry canyon', '800 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'] };
 
 export class HD {
@@ -134,7 +135,7 @@ export class HD {
     const R = this.R, M = this.models = (await fetch('hd/hd.json?v=3').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section(ORDER[0])]);
-    this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)) }, most = 400;
+    this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0) }, most = 400;
     this.sets = M.map((m, i) => {
       const buf = (i ? b : a).buffer, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(i ? bd : ad), uN: v(i ? bn : an), uDet2: v(det), uSat: v(i ? .38 : .75), uVal: v(i ? 1 : 1.05) }, { side: THREE.DoubleSide }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
       return m.lods.map(([off, nv, ni]) => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
@@ -179,7 +180,7 @@ export class HD {
   // makes a gorge the one that is drawn and flown
   use(o) {
     if (this.cur && this.cur !== o) { const keep = this.next(o); for (const id in this.secs) { const q = this.secs[id]; if (q !== o && q !== keep && q.rt) { q.rt.dispose(); q.rt = null; q.lit = ''; } } }
-    this.dryNow = DRY.includes(o.id); this.river.visible = !this.dryNow; this.floor.visible = this.floorS.visible = this.dryNow; this.c.uTint.value.set(...TINT[o.id] || [1, 1, 1]); this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
+    this.dryNow = DRY.includes(o.id); this.river.visible = !this.dryNow; this.floor.visible = this.floorS.visible = this.dryNow; this.c.uDry.value = +this.dryNow; this.c.uTint.value.set(...TINT[o.id] || [1, 1, 1]); this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
   }
   // starts from a chosen stretch
   async go(id) { if (!STAGES[id] || this.cur.id === id) return; const o = await this.section(id); await this.lighten(o); this.use(o); }
