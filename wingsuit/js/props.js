@@ -10,7 +10,7 @@ export class Props {
   static async load() { const [b, rd, rn, sd, sn, pl, pn] = await Promise.all([grab('assets/rocks.bin').then(r => r.arrayBuffer()), ...['rocks_d', 'rocks_n', 'stone_d', 'stone_n', 'plants', 'plants_n'].map(n => tex(`assets/${n}.webp`))]); return { b, rd, rn, sd, sn, pl, pn }; }
   constructor(R, a) {
     this.R = R; const v = x => ({ value: x }), n = new Uint32Array(a.b, 0, 1)[0], cnt = new Uint32Array(a.b, 4, n * 2); let o = 4 + n * 8, q = o; for (let i = 0; i < n; i++) q += cnt[i * 2] * 32;
-    const U = this.u = { uRD: v(a.rd), uRN: v(a.rn), uSnow: v(0), uKD: v(W.tex.kd), uKN: v(W.tex.kn), uSnowLine: R.terrU.uSnowLine }, big = { BIG: 1 }, mat = R.mat(S.ROCK_V, S.ROCK_F, U, { defines: big }), dep = R.mat(S.ROCK_V, S.DEPTH_F, U, { defines: { DEPTH: 1, BIG: 1 } });
+    const U = this.u = { uRD: v(a.rd), uRN: v(a.rn), uSnow: v(0), uKD: v(W.tex.kd), uKN: v(W.tex.kn), uSnowLine: R.terrU.uSnowLine }, big = W.firs ? { BIG: 1, FIRS: 1 } : { BIG: 1 }, mat = R.mat(S.ROCK_V, S.ROCK_F, U, { defines: big }), dep = R.mat(S.ROCK_V, S.DEPTH_F, U, { defines: { DEPTH: 1, BIG: 1 } });
     this.kinds = []; W.rockProf = [];
     for (let i = 0; i < n; i++) {
       const [nv, ni] = [cnt[i * 2], cnt[i * 2 + 1]], ib = new THREE.InterleavedBuffer(new Float32Array(a.b, o, nv * 8), 8), g = new THREE.BufferGeometry(), ix = new Uint16Array(a.b, q, ni), D = ib.array; o += nv * 32; q += ni * 2; g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 3)); g.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 6)); g.setIndex(new THREE.BufferAttribute(ix, 1));
