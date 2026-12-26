@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import * as S from './shaders.js';
 import { W } from './world.js';
 
-const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=3'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
-const img = (R, n, srgb) => fetch('hd/' + n + '?v=3').then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
+const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=4'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
+const img = (R, n, srgb) => fetch('hd/' + n + '?v=4').then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; });
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
 const NOON = [[2.9, 4.5, 7.2], [66, 52, 37]]; // blue sky, and the sun's light after a bounce off the rock
@@ -125,14 +125,14 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT
 // an hour's light: open sky and bounced sun, each in its colour (rgb), and where the sun shines (a)
 const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = ['a', 'b', 'e', 'f', 'g', 'd', 'c']; // the finished stretches, down the course
+const ORDER = ['a', 'b', 'e', 'g', 'd']; // the finished stretches, down the course
 const DRY = 'cefg', TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86] }; // dry canyons, and the colour of their stone
 export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], e: ['Golden canyon', '800 m'], f: ['Red canyon', '650 m'], g: ['Stone alley', '600 m'], d: ['Lower gorge', '800 m'], c: ['High canyon', '750 m'] };
 
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
   async load(time) {
-    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=3').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
+    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=4').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
     const z = R.quality === 'low' ? '2' : ''; // phones: the same cliffs, quarter-size photographs, one detail level down
     const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp'), this.section(ORDER[0])]);
     this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0) }, most = 400;
@@ -162,7 +162,7 @@ export class HD {
   // one gorge: where its pieces stand, the river, the room to fly in
   section(id) {
     return (this.fetching ||= {})[id] ||= (async () => {
-      const [M, path, room, water, air] = await Promise.all([fetch('hd/' + id + '/sec.json?v=3').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), DRY.includes(id) && this.dry()]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      const [M, path, room, water, air] = await Promise.all([fetch('hd/' + id + '/sec.json?v=4').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), DRY.includes(id) && this.dry()]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
       const o = { id, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
       const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
       for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; }
@@ -171,7 +171,7 @@ export class HD {
   }
   // mixes this hour's light for one gorge; pictures are let go again afterwards
   async lighten(o) {
-    const k = this.now, t = TIMES[k]; if (o.lit === k) return; const pic = async n => { const r = await fetch('hd/' + o.id + '/' + n + '.webp?v=3'); if (!r.ok) throw new Error('Could not load ' + n); const x = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); x.flipY = false; x.generateMipmaps = false; x.minFilter = x.magFilter = THREE.NearestFilter; x.needsUpdate = true; return x; };
+    const k = this.now, t = TIMES[k]; if (o.lit === k) return; const pic = async n => { const r = await fetch('hd/' + o.id + '/' + n + '.webp?v=4'); if (!r.ok) throw new Error('Could not load ' + n); const x = new THREE.Texture(await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); x.flipY = false; x.generateMipmaps = false; x.minFilter = x.magFilter = THREE.NearestFilter; x.needsUpdate = true; return x; };
     const [a, b] = await Promise.all([pic('sky'), pic(t.bake)]), R = this.R, drop = () => { for (const x of [a, b]) { x.image.close(); x.dispose(); } }; if (this.now !== k) { drop(); return this.lighten(o); }
     o.rt ||= this.spare?.height === o.M.H ? this.spare : new THREE.WebGLRenderTarget(4096, o.M.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); if (this.spare === o.rt) this.spare = null;
     const m = this.mixer ||= new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: MIX_F, uniforms: { uA: v(null), uB: v(null), uCA: v(new THREE.Vector3()), uCB: v(new THREE.Vector3()) }, depthTest: false, depthWrite: false }), u = m.uniforms, B = bounce(t); u.uA.value = a; u.uB.value = b; u.uCA.value.set(...t.sky); u.uCB.value.set(...B); R.pass(m, o.rt); u.uA.value = u.uB.value = null; drop();
@@ -184,6 +184,7 @@ export class HD {
   }
   // starts from a chosen stretch
   async go(id) { if (!STAGES[id] || this.cur.id === id) return; const o = await this.section(id); await this.lighten(o); this.use(o); }
+  stages() { return ORDER; }
   next(o = this.cur) { return this.secs[ORDER[(ORDER.indexOf(o.id) + 1) % ORDER.length]]; }
   ready() { const n = this.next(); return n && n.lit === this.now ? n : null; }
   // fetches the gorge after this one while you fly

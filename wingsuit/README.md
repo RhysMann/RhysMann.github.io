@@ -59,4 +59,8 @@ Built by `tools/scans/hd_*.py`, with `SEC=a|b|d` naming the gorge: `hd_prep` (de
 
 ### The menu
 
-A Swiss trail signpost over live flight in the current gorge (`gorgeCam` in `js/main.js`). With the detailed gorges on, each blade is a stretch (`STAGES` in `js/hd.js`) and the flight starts there; otherwise each is a course. `assets/load.webp` (loading screen) and `assets/hours.webp` (the time buttons) are pictures taken in the game.
+Live flight in the current gorge (`gorgeCam` in `js/main.js`) behind a title, three choices and one Jump button. Each choice (`picker`) opens slanted full-screen photographs: where (`STAGES` in `js/hd.js`, or the courses without the detailed gorges), when (`TIMES`) and suit. The photographs in `assets/menu/` and `assets/load.webp` are pictures taken in the game. A flight through the gorges has no finish, so no medals are earned there and every suit is open.
+
+### Dry canyons
+
+Gorges `c e f g` have no river (`DRY` in `js/hd.js`). Their floor is a mesh whose height is `floorH`, the same sum as `floor` in `tools/scans/hd_layout.py`, with two scanned stone textures (`hd/g0*`, `hd/g1*`, made by `tools/scans/hd_ground.py`). Scanned boulders are strewn on it (`strewn`, `rocks`) and lit by the floor's light picture. Moss is turned to lichen (`uDry`) and each canyon has its own stone colour (`TINT`).

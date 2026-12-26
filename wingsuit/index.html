@@ -5,11 +5,11 @@
 <title>Nordwand</title>
 <meta name="claude:search" content="A fast 3D wingsuit proximity-flying game set in the real Swiss Alps. Dive off the Eiger, Jungfrau and the Lauterbrunnen walls, skim the terrain to build a multiplier and boost, thread gates and chase medals. Photoreal mountains from satellite and elevation data, full-screen, keyboard, mouse, touch or gamepad.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b1420">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&display=swap">
 <link rel="preload" as="image" href="assets/load.webp">
-<link rel="stylesheet" href="style.css?v=18">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/world.js":"./js/world.js?v=18","./js/render.js":"./js/render.js?v=18","./js/shaders.js":"./js/shaders.js?v=18","./js/flyer.js":"./js/flyer.js?v=18","./js/hd.js":"./js/hd.js?v=18","./js/audio.js":"./js/audio.js?v=18","./js/canyon.js":"./js/canyon.js?v=18","./js/game.js":"./js/game.js?v=18","./js/intro.js":"./js/intro.js?v=18","./js/rivals.js":"./js/rivals.js?v=18","./js/gorge.js":"./js/gorge.js?v=18","./js/spruce.js":"./js/spruce.js?v=18","./js/strew.js":"./js/strew.js?v=18","./js/props.js":"./js/props.js?v=18"}}</script>
+<link rel="stylesheet" href="style.css?v=19">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","./js/world.js":"./js/world.js?v=19","./js/render.js":"./js/render.js?v=19","./js/shaders.js":"./js/shaders.js?v=19","./js/flyer.js":"./js/flyer.js?v=19","./js/hd.js":"./js/hd.js?v=19","./js/audio.js":"./js/audio.js?v=19","./js/canyon.js":"./js/canyon.js?v=19","./js/game.js":"./js/game.js?v=19","./js/intro.js":"./js/intro.js?v=19","./js/rivals.js":"./js/rivals.js?v=19","./js/gorge.js":"./js/gorge.js?v=19","./js/spruce.js":"./js/spruce.js?v=19","./js/strew.js":"./js/strew.js?v=19","./js/props.js":"./js/props.js?v=19"}}</script>
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
@@ -17,18 +17,16 @@
 <div id="load"><h1>Nordwand</h1><p id="loadtxt">Surveying the Bernese Alps</p><div class="bar"><i id="loadbar"></i></div></div>
 
 <section id="menu" class="screen" hidden>
-  <header><h1>Nordwand</h1><p>Wingsuit flying in the real Swiss Alps. The closer you fly, the faster you score.</p></header>
-  <div class="post"><i class="pole"></i><div class="courses" id="courses" role="radiogroup" aria-label="Where to fly"></div></div>
-  <div class="foot">
-    <div class="times" id="times" role="radiogroup" aria-label="Time of day" hidden></div>
-    <div class="suits" id="suits" role="radiogroup" aria-label="Suit"></div>
-    <div class="row">
-      <button id="fly" class="go">Jump</button>
-      <button id="daily" class="alt">Daily jump</button>
-      <button id="opts" class="alt">Settings</button>
+  <header><h1>Nordwand</h1><button id="daily" class="txt">Daily jump</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
+  <div class="dock">
+    <div class="picks">
+      <button class="pk" data-p="where"><small>Where</small><b id="pwhere"></b></button>
+      <button class="pk" data-p="when" id="pkwhen"><small>When</small><b id="pwhen"></b></button>
+      <button class="pk" data-p="suit"><small>Suit</small><b id="psuit"></b></button>
     </div>
-    <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Imagery: contains modified Copernicus Sentinel data 2022, 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
+    <button id="fly" class="go">Jump</button>
   </div>
+  <div id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="pkt"><h2 id="pkt"></h2><button id="pkx" class="ico" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><div class="slabs" id="slabs" role="radiogroup"></div></div>
 </section>
 
 <div id="gog" hidden aria-hidden="true"><i></i></div>
@@ -63,13 +61,15 @@
   <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
 </section>
 
-<section id="pause" class="screen" hidden><div class="card"><h2 id="ptitle">Paused</h2>
-  <div class="set"><label for="sq">Graphics</label><select id="sq"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small id="snote" style="grid-column:1/-1;opacity:.75;margin-top:-6px"></small>
-  <label for="sview">View</label><select id="sview"><option value="0">Behind pilot</option><option value="1">Inside goggles</option></select>
-  <label for="sman">Control height yourself</label><input type="checkbox" id="sman">
-  <label for="sinv" id="linv">Swap up and down</label><input type="checkbox" id="sinv"><label for="smus">Music</label><input type="checkbox" id="smus"><label for="ssnd">Sound</label><input type="checkbox" id="ssnd"><label for="sline">Flight line</label><input type="checkbox" id="sline"><label for="sghost">Show my best run</label><input type="checkbox" id="sghost"></div>
+<section id="pause" class="screen" hidden><div class="card"><div class="top"><h2 id="ptitle">Paused</h2><div class="row"><button id="resume" class="go">Resume</button><button id="quit" class="alt">Menu</button></div></div>
+  <div class="set"><label><span>Graphics<small id="snote"></small></span><select id="sq"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <label><span>View</span><select id="sview"><option value="0">Behind pilot</option><option value="1">Inside goggles</option></select></label>
+  <label><span>Music</span><input type="checkbox" id="smus"></label><label><span>Sound</span><input type="checkbox" id="ssnd"></label>
+  <label><span>Flight line</span><input type="checkbox" id="sline"></label><label><span>Show my best run</span><input type="checkbox" id="sghost"></label>
+  <label><span>Control height yourself</span><input type="checkbox" id="sman"></label><label id="linv"><span>Swap up and down</span><input type="checkbox" id="sinv"></label></div>
   <p class="help">Press Space, click or tap to jump off the edge. Steer left and right with the mouse, arrow keys, A and D, a gamepad, or by dragging on a touch screen. Height is automatic. Hold Space, Shift or the mouse button to boost. Tuck in behind a rival to fill your boost. V switches the goggles view. R restarts, Esc pauses.</p>
-  <div class="row"><button id="resume" class="go">Resume</button><button id="quit" class="alt">Menu</button></div></div></section>
-<script type="module" src="js/main.js?v=18"></script>
+  <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Imagery: contains modified Copernicus Sentinel data 2022, 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
+  </div></section>
+<script type="module" src="js/main.js?v=19"></script>
 </body>
 </html>
