@@ -14,7 +14,7 @@ export const TIMES = {
   noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], e: .74, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
-  moon: { name: 'Moonlight', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
+  moon: { name: 'Night', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
 const FRAME = /* glsl */`
 uniform highp sampler2D uCourse; uniform float uS0,uSN;
@@ -74,7 +74,8 @@ void main(){ vec3 V=vP-uCam; float d=length(V); V/=d; vec2 f=vec2(vR.y,-vR.x); v
 // an hour's light: open sky and bounced sun, each in its colour (rgb), and where the sun shines (a)
 const MIX_F = /* glsl */`uniform sampler2D uA,uB; uniform vec3 uCA,uCB; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); int h=textureSize(uA,0).y; float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uB,p+ivec2(0,h),0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = ['a', 'b', 'd']; // the river gorges, down the course
+const ORDER = ['a', 'b', 'd']; // the finished stretches, down the course
+export const STAGES = { a: ['River gorge', '900 m'], b: ['The narrows', '750 m'], d: ['Lower gorge', '800 m'] };
 
 export class HD {
   constructor(R, gorge) { this.R = R; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); }
@@ -114,6 +115,8 @@ export class HD {
     if (this.cur && this.cur !== o) { const keep = this.next(o); for (const id in this.secs) { const q = this.secs[id]; if (q !== o && q !== keep && q.rt) { q.rt.dispose(); q.rt = null; q.lit = ''; } } }
     this.cur = o; Object.assign(this, { P: o.P, M: o.M, s0: o.s0, s1: o.s1, path: o.path, room: o.room, air: o.air }); const c = this.c; c.uCourse.value = o.course; c.uS0.value = o.M.s0; c.uSN.value = o.M.n; c.uLight.value = o.rt.texture; c.uTH.value = o.M.TH; c.uWL.value = o.wt; c.uWA.value.set(o.M.w0, o.M.wn); c.uSE.value = o.M.s0 + o.M.n - 3; if (this.id) this.set(this.id); this.relit?.();
   }
+  // starts from a chosen stretch
+  async go(id) { if (!STAGES[id] || this.cur.id === id) return; const o = await this.section(id); await this.lighten(o); this.use(o); }
   next(o = this.cur) { return this.secs[ORDER[(ORDER.indexOf(o.id) + 1) % ORDER.length]]; }
   ready() { const n = this.next(); return n && n.lit === this.now ? n : null; }
   // fetches the gorge after this one while you fly

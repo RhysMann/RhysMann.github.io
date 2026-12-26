@@ -56,3 +56,7 @@ Built by `tools/scans/hd_*.py`, with `SEC=a|b|d` naming the gorge: `hd_prep` (de
 ### Light on the pilot and the bridges
 
 `HD.probe` reads the light measured along the flight line (six sides, every 3 m, four heights). `HD.lightUp` gives it to each pilot, `Props.light` to the stone viaducts. The folds of the suit are simulated nylon seen from above (`flyer_cloth.py`, `flyer_cloth_tex.py` → `assets/cloth.webp`).
+
+### The menu
+
+A Swiss trail signpost over live flight in the current gorge (`gorgeCam` in `js/main.js`). With the detailed gorges on, each blade is a stretch (`STAGES` in `js/hd.js`) and the flight starts there; otherwise each is a course. `assets/load.webp` (loading screen) and `assets/hours.webp` (the time buttons) are pictures taken in the game.
