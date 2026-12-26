@@ -3,7 +3,7 @@ import json,os,numpy as np
 from scipy.interpolate import CubicSpline
 J=json.load(open('path.json')); n=J['gn']; T=np.array(J['tex'],'f4').reshape(4,n,4); A,B,E=T[0].astype(float),T[1].astype(float),T[2].astype(float); S=A[:,3]
 SECS={'a':((7980,8920),3),'b':((9640,10440),5),'d':((15550,16415),7),
- 'c':((6250,7030),9),'e':((11620,12440),11),'f':((12470,13130),12),'g':((14120,14740),13),'h':((3720,4560),17)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC]; ICE=SEC in 'h'; DRY=ICE or SEC in 'cefg' # h: glacier ice; c e f g: dry canyons; the rest river gorges; the draw order depends on range and seed (a: the approved frame)
+ 'c':((6250,7030),9),'e':((11620,12440),11),'f':((12470,13130),12),'g':((14120,14740),13),'h':((3720,4560),17),'i':((840,1440),19),'j':((2220,2960),23)}; SEC=os.environ.get('SEC','a'); RANGE,SEED=SECS[SEC]; ICE=SEC in 'hij'; DRY=ICE or SEC in 'cefg' # h i j: glacier ice; c e f g: dry canyons; the rest river gorges; the draw order depends on range and seed (a: the approved frame)
 _i=np.searchsorted(S,RANGE); K=slice(1240,1470) if SEC=='a' else slice(max(0,_i[0]-60),_i[1]+60); C=CubicSpline(S[K],np.c_[A[K,0],A[K,1],A[K,2],B[K,0],B[K,1],E[K]]) # x F z rx rz aL aR topL topR
 def lean(s,h): return 3.4+15*(1-np.exp(-np.maximum(0,h)/75))
 def world(s,h,o,sd):
@@ -21,8 +21,8 @@ def pieces(s0,s1,H=100,seed=SEED):
         for sd in(0,1):
             h=-3.5
             while h<H:
-                s=s0-r.uniform(0,50); rs=r.uniform(1.45,1.85); a=int(r.integers(2))
-                while s<s1: k=f'ice_{a}'; a^=int(r.random()<.8); sc=rs*r.uniform(.92,1.1); w=FC[k][2]*sc; out.append(dict(k=k,sd=sd,s=round(s+w/2,2),h=round(h+r.uniform(-1.5,1.2),2),sc=round(sc,3),m=int(r.random()<.5),o=round(r.uniform(0,2.4),2))); s+=w*.66
+                s=s0-r.uniform(0,50); rs=r.uniform(*{'i':(1.25,1.6),'j':(1.8,2.25)}.get(SEC,(1.45,1.85))); a=int(r.integers(2))
+                while s<s1: k=f'ice_{a}'; a^=int(r.random()<.8); sc=rs*r.uniform(.92,1.1); w=FC[k][2]*sc; out.append(dict(k=k,sd=sd,s=round(s+w/2,2),h=round(h+r.uniform(-1.5,1.2),2),sc=round(sc,3),m=int(r.random()<.5),o=round(r.uniform(*((.6,2.8) if SEC=='j' else (0,2.4))),2))); s+=w*.66
                 h+=rs*14.3*.58
         return out
     for sd in(0,1):
