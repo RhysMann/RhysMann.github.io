@@ -1,7 +1,7 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=48';
-import { TREELINE } from './places.js?v=48';
+import { W, N, PX, HALF, height } from './world.js?v=49';
+import { TREELINE } from './places.js?v=49';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -32,12 +32,18 @@ const SNAKE = { 4: [12, 430], 5: [5, 520], 6: [15, 470] }, TOURS = { 4: [15, 580
 const HDS = [[2180, 3030], [7940, 9010], [14080, 14830], [18350, 19111]];
 function slalom(p, S, kind, arc, L, d, others) {
   const busy = p.map(q => others.some(o => (o[0] - q[0]) ** 2 + (o[2] - q[2]) ** 2 < 125 * 125)); // another course crosses here, perhaps at another height
-  const n = S.length, swiss = !d.level, t = swiss ? .4 : (d.level - 1) / 14, lam0 = lerp(1100, 1000, t), amp0 = lerp(58, 66, t), want = Math.max(3, Math.min(6, Math.round(L / 2900))), runs = [], open = swiss ? [] : ['stones', ...d.mix.filter(k => k === 'forest')], idx = s => { let a = 0, b = n - 1; while (a < b) { const m = a + b + 1 >> 1; S[m] <= s ? a = m : b = m - 1; } return a; };
+  const n = S.length, swiss = !d.level, t = swiss ? .4 : (d.level - 1) / 14, lam0 = lerp(1100, 1000, t), amp0 = lerp(46, 56, t), want = Math.max(3, Math.min(6, Math.round(L / 2900))), runs = [], open = swiss ? [] : ['stones', ...d.mix.filter(k => k === 'forest')], idx = s => { let a = 0, b = n - 1; while (a < b) { const m = a + b + 1 >> 1; S[m] <= s ? a = m : b = m - 1; } return a; };
   const bend = p.map((_, i) => { const a = p[Math.max(0, i - 8)], m = p[i], b = p[Math.min(n - 1, i + 8)], h = Math.atan2(b[0] - m[0], m[2] - b[2]) - Math.atan2(m[0] - a[0], a[2] - m[2]); return Math.abs(Math.atan2(Math.sin(h), Math.cos(h))); });
   for (let q = 0; q < want; q++) { let best = 1e9, at = -1, len = 0, nt = 0, lam = 0, amp = 0;
     for (const [c, f] of [[5, 1], [3, 1], [3, .84], [3, .72]]) { nt = c; lam = lam0 * f; amp = amp0 * f ** 1.5; len = lam * nt / 2; const goal = 1100 + (L - 1700 - len) * (q + .35) / want; for (let s = 950; s < L - 520 - len; s += 40) { if (runs.some(r => s < r.s1 + 340 && s + len > r.s0 - 340)) continue; const a = idx(s - 60), b = idx(s + len + 60); let c = Math.abs(s - goal) / 900, hit = 0; for (let i = a; i <= b; i++) { hit += arc[i] + (swiss && (WALL(kind[i]) || HDS.some(h => S[i] > h[0] - 90 && S[i] < h[1] + 90) || busy[i]) ? 1 : 0); c += bend[i] / 1.3; } if (!hit && c < best) { best = c; at = s; } } if (at >= 0) break; }
     if (at < 0) continue; const s0 = at, s1 = at + len, i0 = idx(s0 - 70), i1 = idx(s1 + 70), y = p[idx(at + len / 2)][1]; let k = KIND[open[q % open.length || 0]]; if (k === 4 && p[i0][1] > d.tree - 60) k = 6; if (!swiss) for (let i = i0; i <= i1; i++) kind[i] = k; runs.push({ s0, s1, lam, amp, dir: q & 1 ? -1 : 1, apex: Array.from({ length: nt }, (_, j) => idx(s0 + lam * (.25 + j * .5))) }); }
   return runs.sort((a, b) => a.s0 - b.s0);
+}
+// Where one stretch runs into the next the bends can add up. Round off every one that is tighter than a held corner, which is the tightest turn there should be
+function relax(P, ab, L, swiss) {
+  const n = P.length, K = 6, free = P.map((p, j) => p[3] < 660 || p[3] > L - 60 || swiss && HDS.some(h => p[3] > h[0] - 70 && p[3] < h[1] + 70) ? 0 : 1 - sm(.6, .98, ab[j])); let m = new Float32Array(n);
+  for (let t = 0; t < 500; t++) { let any = 0; const k = new Float32Array(n); for (let i = K; i < n - K; i++) { const a = P[i - K], p = P[i], b = P[i + K], h = Math.atan2(b[0] - p[0], p[2] - b[2]) - Math.atan2(p[0] - a[0], a[2] - p[2]), c = Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) / ((b[3] - a[3]) / 2); if (c > 1 / lerp(340, 270, Math.min(1, ab[i] * 4)) && free[i] > .02) { k[i] = 1; any = 1; } }
+    if (!any) break; m = blur([...k], 8); const X = P.map(p => p[0]), Z = P.map(p => p[2]); for (let i = K; i < n - K; i++) { const w = Math.min(1, m[i] * 1.5) * free[i] * .5; if (w > 0) { P[i][0] += ((X[i - K] + X[i + K]) / 2 - X[i]) * w; P[i][2] += ((Z[i - K] + Z[i + K]) / 2 - Z[i]) * w; } } }
 }
 function weave(S, kind, w, ab, L, starts, runs, tour) {
   const n = S.length, off = new Float32Array(n), turns = [], calm = new Float32Array(n), hush = new Float32Array(n); let d = 0;
@@ -54,7 +60,7 @@ const tower = (a, b, x, z, Y) => { const q = Math.atan2(b, -a) * 9, rib = 13 * n
 
 // def.gorge = { start, half: floor half-width, wall: height, sway, wave: metres }, def.mix = order of section kinds
 // spots, in metres down the course, where test flights showed a rock could not fairly be passed
-const DROP_AT = { jungfrau: [4722, 9079, 10014, 10262, 12684, 14575, 15170, 18462, 19200, 20804], table: [4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [11180, 11565], paine: [2229, 8678, 8919, 12907], matterhorn: [2149, 5110], dolomites: [7049], angel: [3756, 4424, 4611, 10228], trango: [4112] };
+const DROP_AT = { jungfrau: [4722, 9079, 10014, 10262, 12684, 14575, 14912, 15170, 18462, 19200, 20804], table: [2612, 4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [1898, 11180, 11429, 11565], paine: [2229, 8678, 8919, 12907, 14079], matterhorn: [2149, 2664, 5110, 13510], dolomites: [7049], angel: [3756, 4424, 4611, 10228, 12895, 13263], trango: [4112, 8381], everest: [10563, 14678], trolltunga: [4609] };
 export function carve(defs) {
   const jobs = defs.map(d => {
     const g = d.gorge, src = W.courses[d.id], flat = src.path || src, arcs = src.corners || [], p = densePath(flat), n = p.length; let S;
@@ -69,7 +75,7 @@ export function carve(defs) {
     const w = blur(kind.map(k => WALL(k) ? 1 : 0), 24), ab = blur(arc, 30), fo = blur(kind.map(k => DROP[k]), 12), ease = blur(w0, 40).map((v, i) => v * (1 - ab[i])), mat = [5, 3, 2, 4].map(k => blur(kind.map(q => q === k ? 1 : 0), 5)), { off: wv, turns, hush } = plan ? weave(S, kind, w, ab, L, d.starts, runs, d.level) : { off: null, turns: [] }, path = p.map((q, i) => {
       const a = p[Math.max(0, i - 3)], b = p[Math.min(n - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = ease[i] * (hush ? 1 - hush[i] : 1) * g.sway * Math.sin(S[i] / g.wave * 6.2832) + (wv ? wv[i] : 0); const u = [q[0] - (b[2] - a[2]) / l * o, q[1], q[2] + (b[0] - a[0]) / l * o, S[i], w[i], ab[i], kind[i], fo[i], mat.map(m => m[i])]; u[10] = !!plan; return u;
     });
-    return { d, path, L, turns };
+    if (plan) relax(path, ab, L, !d.level); return { d, path, L, turns };
   });
   const H = W.h, cut = new Uint8Array(N * N), D = new Float32Array(N * N), I = new Int32Array(N * N), at = c => (c + .5) * PX - HALF, idx = v => Math.round((v + HALF) / PX - .5);
   // nearest point of a flight line for every texel within R of it
@@ -99,7 +105,7 @@ export function carve(defs) {
     } else if (k === 4 && p[4] < .2) { const gap = 18 + 7 * n1(s / 38, side + 31) + 5 * (1 - s / L); W.forest[o] = r < gap ? 0 : 255; } else if (r < (k === 5 ? 26 : 29)) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else if (k === 5 && r < 95 && p[1] < TREELINE - 200 && n1(s / 160, side + 41) > .38) W.forest[o] = Math.max(W.forest[o], 210);
   });
     // a knot of firs at every other turn, right where a straight line would take you
-    for (const [q, t] of turns.entries()) { const p = path[t.i]; if (p[1] > TREELINE - 120 || p[6] === 5 || !(q % 2) === (p[6] === 4)) { t.rock = p[6] !== 5; continue; } const a = path[t.i - 2], b = path[t.i + 2], l = Math.hypot(b[0] - a[0], b[2] - a[2]), e = -t.sd * (d.level ? 30 : 31), x = p[0] - (b[2] - a[2]) / l * e, z = p[2] + (b[0] - a[0]) / l * e, ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let c = -1; c < 2; c++) if (Math.hypot(at(ci + c) - p[0], at(cj + j) - p[2]) > 17.5) { W.forest[(cj + j) * N + ci + c] = 255; cut[(cj + j) * N + ci + c] = 0; } }
+    for (const [q, t] of turns.entries()) { const p = path[t.i]; if (p[1] > TREELINE - 120 || p[6] === 5 || !(q % 2) === (p[6] === 4)) { t.rock = p[6] !== 5; continue; } const a = path[t.i - 2], b = path[t.i + 2], l = Math.hypot(b[0] - a[0], b[2] - a[2]), e = -t.sd * (d.level ? 30 : 31), x = p[0] - (b[2] - a[2]) / l * e, z = p[2] + (b[0] - a[0]) / l * e, ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let c = -1; c < 2; c++) if (Math.hypot(at(ci + c) - p[0], at(cj + j) - p[2]) > 27) { W.forest[(cj + j) * N + ci + c] = 255; cut[(cj + j) * N + ci + c] = 0; } }
   }
   // the launch: a plateau behind the scanned ledge, then nothing
   W.ledges = {};
@@ -131,7 +137,7 @@ export function carve(defs) {
     for (let i = 40; i < n - 90; i++) { const p = path[i], s = p[3]; if (s < s0 || s > L - 420) continue; if (T.arches.some(a => s > a.s - 200 && s < a.s + 115)) continue; if (path[i - 4][5] > .3 || p[5] > .3 || path[i + 10][5] > .7) continue; // held corners and bridges are their own test
       if (p[4] > .04 && p[4] < .96 || p[4] < .4 && [12, 20, 28, 36].some(m => path[i + m][4] > .3) || p[4] > .4 && path[i - 10][4] < .9) continue; // leave room to line up with the mouth of a gorge
       const at0 = apex.includes(i); if (!at0 && (W.runs[d.id] || []).some(r => i > r.apex[0] - 34 && i < r.apex[r.apex.length - 1] + 24)) continue; // a slalom has its rocks at the turns
-      if (!at0) { let k = 0; for (let m = i - 22; m <= i + 8; m += 3) { const a = path[Math.max(0, m - 7)], b = path[m], c = path[m + 7], h = Math.atan2(c[0] - b[0], b[2] - c[2]) - Math.atan2(b[0] - a[0], a[2] - b[2]); k = Math.max(k, Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) / ((c[3] - a[3]) / 2)); } if (k > 1 / 290) continue; } // and none stands round a sharp bend
+      if (!at0) { let k = 0; for (let m = i - 22; m <= i + 8; m += 3) { const a = path[Math.max(0, m - 7)], b = path[m], c = path[m + 7], h = Math.atan2(c[0] - b[0], b[2] - c[2]) - Math.atan2(b[0] - a[0], a[2] - b[2]); k = Math.max(k, Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) / ((c[3] - a[3]) / 2)); } if (k > 1 / 480) continue; } // and none stands round a sharp bend
       const t = s / L, r = k => n1(q * 7.3 + k, 91 + lv * 9), wall = p[4] > .4, half = wall ? Math.min(G.a[i * 2], G.a[i * 2 + 1]) : 17; if (half < 8.5) continue;
       if (r(1) < .74 || same > 0) { side = -side; same = 0; } else same++; const swing = apex.indexOf(i) >= 0 && turns.find(t => t.i === i); if (swing) { side = -swing.sd; same = 0; } /* in a slalom the way through is inside the turn */ const mid = !swing && q > 6 && lv > .4 && half > 11.5 && r(2) < .2, edge = mid ? 0 : q < 3 ? .3 : Math.max(.4, Math.min(half - 10.5, lerp(.5, 1.4 + lv, r(3)))), F = Math.min(G.F[i], p[1] - 8), l = i + 1;
       const gone = no.some(v => Math.abs(v - s) < 45), rest = !d.level ? q % 3 > 0 : lv > .7 ? q % 3 === 2 : q % 2 === 1, put = (off, R, h) => gone || rest || /* every other one is a breather, one in three on the hardest mountains */ T.rocks.push({ x: p[0] + G.R[i * 2] * off, z: p[2] + G.R[i * 2 + 1] * off, y: Math.min(F, wall ? F : height(p[0] + G.R[i * 2] * off, p[2] + G.R[i * 2 + 1] * off)) - 2, r: R, h, m: q * 3 + (off * 10 & 3), a: r(4) * 6.28 + off, big: 1 }), H = p[1] - F;
