@@ -26,7 +26,7 @@ function canopyGeometry() {
 export class Flyer {
   constructor(R, ghost = false, lite = ghost) {
     const v = x => ({ value: x }), col = () => v(new THREE.Vector3()); this.ghost = ghost;
-    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.02), uFlut: v(1), uSpread: v(0), uCloth: v(CLOTH), uLK: v(0), uLS: v(0), uLR: v(new THREE.Vector3(1, 0, 0)), uLP: v([0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3())) };
+    this.u = { uC1: col(), uC2: col(), uC3: col(), uRel: v(50), uGhost: v(ghost ? .9 : 0), uSheen: v(.02), uGlow: v(0), uFlut: v(1), uSpread: v(0), uCloth: v(CLOTH), uLK: v(0), uLS: v(0), uLR: v(new THREE.Vector3(1, 0, 0)), uLP: v([0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3())) };
     const g = lite ? LITE : GEO, o = ghost ? { transparent: true, depthWrite: false, blending: THREE.NormalBlending } : { side: THREE.DoubleSide };
     this.obj = new THREE.Group(); this.obj.rotation.order = 'YXZ'; this.body = new THREE.Mesh(g, R.mat(S.MESH_V, S.SUIT_F, this.u, { defines: { SUIT: 1, FLY: 1 }, ...o })); this.body.scale.setScalar(1.17); this.body.frustumCulled = false; this.obj.add(this.body); if (ghost) this.body.renderOrder = 20;
     if (!ghost) {

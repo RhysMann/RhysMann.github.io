@@ -7,7 +7,7 @@ ob=load(sc); R=mathutils.Euler([math.radians(a) for a in Q('ROT','(18,-28,0)')])
 def lamp(at,size,e,col):
     L=bpy.data.lights.new('k','AREA'); L.size=size; L.energy=e; L.color=col; a=bpy.data.objects.new('k',L); a.matrix_world=k.matrix_world@mathutils.Matrix.Translation(at)@(mathutils.Vector((0,0,-1.8))-mathutils.Vector(at)).to_track_quat('-Z','Y').to_matrix().to_4x4(); a.visible_camera=False; sc.collection.objects.link(a)
 lamp((3.2,.9,-.6),.7,Q('KEY','260'),(1,.55,.27)); lamp((-3.0,1.6,-3.6),1.2,Q('RIM','120'),(.45,.65,1))
-RV=Q('RV','()'); SU=[((.0016,.0509,.2612),(.0063,.2404,.2927),(.3894,.3569,.0379)),((.3461,.3461,.3246),(.0045,.1494,.0465),(.3894,.0379,.1202))]
+RV=Q("RV","()"); SU=[((.0029,.1650,.5200),(.3461,.3569,.3677),(.0175,.0175,.0194)),((.5600,.0120,.1700),(.0175,.0175,.0194),(.3623,.3461,.3300))]
 for (x_,y_,z_,rx,ry,rz),su in zip(RV,SU):
     b2=load(sc,cols=su); b2.matrix_world=k.matrix_world@mathutils.Matrix.Translation((x_,y_,z_))@mathutils.Matrix.Rotation(math.radians(rx-0),4,'X')@mathutils.Matrix.Rotation(math.radians(ry),4,'Y')@mathutils.Matrix.Rotation(math.radians(rz),4,'Z')@mathutils.Matrix.Rotation(math.pi/2*0,4,'X')@mathutils.Euler((0,0,0)).to_matrix().to_4x4()@mathutils.Matrix(((1,0,0,0),(0,0,1,0),(0,-1,0,0),(0,0,0,1)))@mathutils.Matrix.Rotation(math.pi,4,'Z')
 f=Q('FS','0')

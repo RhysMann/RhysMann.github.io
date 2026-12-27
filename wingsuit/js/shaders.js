@@ -310,7 +310,7 @@ varying vec3 vO; varying float vH;
 #endif
 varying vec3 vP,vN,vL; varying float vM,vA;
 #ifdef FLY
-varying float vS; uniform float uDim,uLK,uLS; uniform sampler2D uCloth; uniform vec3 uLP[6],uLR; // light measured in the air of the detailed gorge: right, left, up, down, ahead, behind; how much of it, sun, the course's right
+varying float vS; uniform float uDim,uLK,uLS,uGlow; uniform sampler2D uCloth; uniform vec3 uLP[6],uLR; // light measured in the air of the detailed gorge: right, left, up, down, ahead, behind; how much of it, sun, the course's right
 // the draped cloth's own folds (tools/scans/flyer_cloth.py): bends the normal, returns how open the spot is
 float drape(inout vec3 N,vec3 V,float k){ vec3 t=texture2D(uCloth,vec2(vL.x,vL.z)*.5+.5).rgb; vec2 g=(t.xy*2.-1.)*1.5*k; vec3 p1=dFdx(vP),p2=dFdy(vP); vec2 u1=dFdx(vL.xz),u2=dFdy(vL.xz); vec3 a=cross(p2,N),b=cross(N,p1); float D=dot(p1,a); vec3 X=a*u1.x+b*u2.x,Z=a*u1.y+b*u2.y; float iv=1./(abs(D)+1e-12)*sign(D); vec3 G=(X*g.x+Z*g.y)*iv; float l=length(G); G*=min(1.,1.6/max(l,1e-4)); N=normalize(N-G); return t.z; }
 vec3 airL(vec3 n){ vec3 F=vec3(uLR.z,0.,-uLR.x); vec3 d=vec3(dot(n,uLR),n.y,dot(n,F)),q=d*d; return (d.x>0.?uLP[0]:uLP[1])*q.x+(d.y>0.?uLP[2]:uLP[3])*q.y+(d.z>0.?uLP[4]:uLP[5])*q.z; }
@@ -396,6 +396,7 @@ void main(){ float mM=vM; bool gr=mM>7.5||(mM>.5&&mM<2.5); vec3 gh;
   c+=uC2*uSheen*pow(1.-max(dot(N,V),0.),3.)*uAmb; if(mM>4.5&&mM<5.5) c+=alb*uSunCol*sh*.35*max(-dot(N,uSun),0.);
   if(uGhost>0.){ float f=pow(1.-abs(dot(N,V)),1.6); gl_FragColor=vec4(uC2*(f*2.6+.12)*(uAmb.b+.4),(f*.75+.10)*uGhost); return; }
 #ifdef FLY
+  c+=uGlow*alb*(uSunCol*.25+uAmb+.12);
   c*=uDim;
 #endif
   gl_FragColor=vec4(air(c,vP),1.); }`;
@@ -609,7 +610,15 @@ export const GATE_F = /* glsl */`varying vec3 vL,vP,vN; uniform vec3 uCol,uCam; 
 export const SHAFT_V = /* glsl */`uniform vec3 uCam,uAt; varying vec2 vQ; void main(){ vQ=vec2(position.x*2.,position.y); vec3 d=uAt-uCam; float D=length(d.xz); vec3 r=normalize(vec3(-d.z,0.,d.x)+vec3(1e-4,0.,0.)); vec3 p=uAt+r*position.x*max(5.,D*.022)+vec3(0.,position.y*max(150.,D*.55),0.); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`;
 export const SHAFT_F = /* glsl */`varying vec2 vQ; uniform vec3 uCol; uniform float uA,uTime; void main(){ float e=1.-abs(vQ.x),y=1.-vQ.y; float a=smoothstep(0.,1.,e)*y*y*.62+smoothstep(.72,.95,e)*y*.35; vec3 c=mix(uCol,vec3(uCol.r)*vec3(1.,.93,.80),smoothstep(.55,.85,e)*.85); gl_FragColor=vec4(c*(1.+.4*smoothstep(.75,1.,fract(vQ.y*3.+uTime*.8))),min(1.,a*1.25)*uA); }`;
 export const TRAIL_V = `attribute float a; attribute float side; varying float vA,vS; varying vec3 vP; void main(){ vA=a; vS=side; vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`;
-export const TRAIL_F = COMMON + /* glsl */`varying float vA,vS; varying vec3 vP; uniform vec3 uCol; void main(){ float e=1.-vS*vS; float n=texture2D(uNoise,vP.xz*.045+vP.y*.03).b*.6+texture2D(uNoise,vP.zy*.013).g*.6; float al=vA*e*e*smoothstep(.36,.82,n+e*.2)*.06; if(al<.004) discard; float dc=distance(vP,uCam); al*=smoothstep(5.,16.,dc); vec3 c=mix(uCol,vec3(.75),.93)*(uSunCol*.35+uAmb)*(.75+.4*n); gl_FragColor=vec4(air(c,vP),al*.8); }`;
+export const TRAIL_F = COMMON + /* glsl */`varying float vA,vS; varying vec3 vP; uniform vec3 uCol; void main(){ float e=1.-vS*vS; float n=texture2D(uNoise,vP.xz*.045+vP.y*.03).b*.6+texture2D(uNoise,vP.zy*.013).g*.6; float al=vA*e*e*smoothstep(.36,.82,n+e*.2)*.06;
+#ifndef SMOKE
+ if(al<.004) discard;
+#endif
+ float dc=distance(vP,uCam); al*=smoothstep(5.,16.,dc); vec3 c=mix(uCol,vec3(.75),.93)*(uSunCol*.35+uAmb)*(.75+.4*n);
+#ifdef SMOKE
+  al=vA*e*(.45+.75*smoothstep(.30,.80,n))*.86*smoothstep(2.5,9.,dc); c=mix(uCol,vec3(.8),.03+.09*e*n)*(uSunCol*.30+uAmb*1.1+.10)*(.7+.5*n);
+#endif
+ gl_FragColor=vec4(air(c,vP),al*.8); }`;
 export const STREAK_V = /* glsl */`attribute vec3 off; uniform vec3 uCam,uVel; uniform float uLen,uB; varying float vA; void main(){ vec3 p=mod(off-uCam+uB*.5,uB)-uB*.5; float d=length(p); vec3 dir=normalize(uVel); vec3 sd=normalize(cross(dir,p+vec3(.001))); vec3 w=uCam+p+dir*position.y*uLen+sd*position.x*.012*(1.+d*.05); vA=smoothstep(uB*.5,uB*.2,d)*smoothstep(1.5,5.,d); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`;
 export const STREAK_F = `varying float vA; uniform vec3 uCol; uniform float uA; void main(){ gl_FragColor=vec4(uCol,vA*uA); }`;
 export const PUFF_V = `attribute vec3 vel; attribute vec2 dat; uniform float uAge,uPx; varying float vA; void main(){ float t=uAge; vec3 p=position+vel*(1.-exp(-t*2.2))/2.2+vec3(0.,-2.2*t*t*dat.y,0.); vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(uPx*dat.x*(1.+t*3.)/max(-m.z,.5),420.); vA=exp(-t*1.5)*(1.-exp(-t*30.)); }`;
