@@ -43,7 +43,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #hint{left:0;right:0;bottom:24%;text-align:center;font-size:clamp(18px,2.2vw,26px);font-weight:750;opacity:0;transition:opacity .4s;padding:0 20px}#hint.on{opacity:1}
 #pausebtn{position:absolute;pointer-events:auto;right:clamp(10px,2.4vw,32px);top:calc(14px + var(--safe-t));width:48px;padding:0;background:none}#pausebtn::before{content:"";display:block;width:16px;height:20px;margin:auto;border:solid #fff;border-width:0 5px}
 #tboost{display:none;position:absolute;pointer-events:auto;right:22px;bottom:calc(112px + var(--safe-b));width:104px;height:104px;border-radius:50%;background:var(--red);color:#0c0d0f;opacity:.9;text-shadow:none;font-weight:900;font-style:italic;touch-action:none;padding:0;font-size:18px}
-.touch #tboost{display:block}.touch .key{display:none}
+#tboost.dry{opacity:.35}#tboost.hit{animation:tb .28s ease-out}@keyframes tb{0%{transform:scale(.86)}60%{transform:scale(1.08)}}#boostbar{position:relative}#boostbar:after{content:'';position:absolute;left:50%;top:0;width:2px;height:100%;background:rgba(12,13,15,.7)}.touch #tboost{display:block}.touch .key{display:none}
 #over,#pause{align-items:flex-end;justify-content:flex-start;background:linear-gradient(90deg,rgba(6,12,22,.62),transparent 75%);overflow-y:auto}
 .card{width:min(560px,100%);display:grid;gap:16px;margin-top:auto}
 #oscore{font-size:clamp(68px,12vw,136px);font-weight:900;line-height:.85;font-stretch:76%;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
@@ -54,8 +54,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media(max-width:760px){.go{flex:1;padding:0 20px}.bc{width:30vw}#ostats dd{font-size:20px}.credit{font-size:13px}}
 @media(max-height:520px){.go,.alt{min-height:48px}#oscore{font-size:54px}#over .card{gap:8px;width:min(720px,100%)}#over h2{font-size:28px}#over .key{display:none}#ostats{gap:8px 16px}#ostats dd{font-size:18px}#ostats dt{font-size:13px}#tboost{bottom:calc(76px + var(--safe-b));width:88px;height:88px}}
 #gog{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}#gog[hidden]{display:none}
-#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=31) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
-@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=31)}}
+#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=32) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
+@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=32)}}
 [hidden]{display:none!important}
 #viewbtn{pointer-events:auto;position:absolute;right:calc(clamp(16px,3vw,40px) - 6px);top:calc(66px + var(--safe-t));width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;background:none}#viewbtn svg{width:28px;fill:none;stroke:#fff;stroke-width:2.6;filter:drop-shadow(0 1px 4px rgba(0,10,30,.5))}#viewbtn[aria-pressed=true] svg{fill:#fff}
 @media(prefers-reduced-motion:reduce){#arrow i{animation:none}#call.a,#pop.a,#multi.bump #mult{animation-timing-function:step-end}}

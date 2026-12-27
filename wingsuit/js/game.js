@@ -1,7 +1,7 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=31';
-import { lean } from './canyon.js?v=31';
-import { reach } from './props.js?v=31';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=32';
+import { lean } from './canyon.js?v=32';
+import { reach } from './props.js?v=32';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -36,7 +36,7 @@ const roomAt = (r, s, h, sd) => { const i = clamp(Math.round(s - r.s0), 0, r.n -
 export class Sim {
   constructor(course) {
     this.C = course; const p = course.pts[course.i0], q = course.pts[course.i0 + 6]; this.x = p[0]; this.y = p[1]; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = course.def.plan ? Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) : -.8; this.bank = 0; this.v = 112; this.t = 0;
-    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false; this.spare = 1; this.grace = 0; this.run = 0;
+    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.burn = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false; this.spare = 1; this.grace = 0; this.run = 0;
   }
   clearance() {
     const { x, y, z } = this, h = height(x, z); this.agl = y - h; const e = 5, nx = height(x + e, z) - height(x - e, z), nz = height(x, z + e) - height(x, z - e), ny = 2 * e / Math.hypot(nx, nz, 2 * e); let d = this.agl * Math.max(.35, ny);
@@ -66,12 +66,14 @@ export class Sim {
     if (far > 0) { let need = -9; for (const t of [.12, .3, .55, .85]) { const k = 8 + this.v * t, x = this.x + Math.sin(this.yaw) * k, z = this.z - Math.cos(this.yaw) * k; need = Math.max(need, Math.atan2(height(x, z) + (forestAt(x, z) > .12 ? 32 : 11) - this.y, k)); } g = cany ? lerp(g, Math.max(need, -1), far) : Math.max(lerp(g, need, far), need); }
     return clamp(g, -1.2, .6);
   }
+  // one tap, one burst: half a bar, or what is left of it. Tapping again adds another
+  fire() { if (this.state !== 'fly' || this.boost < .05) return false; this.burn = Math.min(this.boost, this.burn + .5); return true; }
   step(dt, ix, iy, bst) {
     if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base;
     this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2)); const hold = clamp(ix * Math.sign(this.cs) / .5, 0, 1) * Math.abs(this.cs); /* held corners: keep pressing the right way and the wing carves the arc */
     this.yaw += (clamp(Math.max(34, v * v * .0058) * Math.sin(this.bank) / v, -.95, .95) * (1 - .92 * hold) + lerp(this.turn, this.arc, hold) * v * Math.cos(this.gam) + lerp(this.align * (1 - Math.min(1, Math.abs(ix) * .8)), this.track, hold)) * dt; // same turning circle at any speed
     const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = this.auto ? this.autoPitch() : lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * (this.auto ? 9 : 3.1)));
-    const b = bst && this.boost > 0 ? 1 : 0; if (b) this.boost = Math.max(0, this.boost - .36 * dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
+    const b = (bst || this.burn > 0) && this.boost > 0 ? 1 : 0; this.burn = b ? Math.max(0, this.burn - .36 * dt) : 0; if (b) this.boost = Math.max(0, this.boost - .36 * dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
     // steady push while descending: normal flight sits where boost used to
     this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + (this.auto ? Math.max(10.5 * clamp(-this.gam / .4, 0, 1), 15.2 + 9.81 * 1.12 * Math.sin(this.gam)) : 10.5 * clamp(-this.gam / .4, 0, 1)) + 25 * this.boosting) * dt; this.v = clamp(this.v, 26, 175); if (this.v > this.top) this.top = this.v;
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;

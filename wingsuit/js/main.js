@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=31';
-import { W, loadWorld, height } from './world.js?v=31';
-import { carve } from './canyon.js?v=31';
-import { Renderer, QUALITY, MOODS } from './render.js?v=31';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=31';
-import { Audio } from './audio.js?v=31';
-import { mobile, died, watch, setLean } from './web.js?v=31';
-import { Intro } from './intro.js?v=31';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=31';
-import { Gorge } from './gorge.js?v=31';
-import { HD, TIMES, STAGES } from './hd.js?v=31';
-import { Props } from './props.js?v=31';
-import { Strew } from './strew.js?v=31';
-import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=31';
+import * as S from './shaders.js?v=32';
+import { W, loadWorld, height } from './world.js?v=32';
+import { carve } from './canyon.js?v=32';
+import { Renderer, QUALITY, MOODS } from './render.js?v=32';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=32';
+import { Audio } from './audio.js?v=32';
+import { mobile, died, watch, setLean } from './web.js?v=32';
+import { Intro } from './intro.js?v=32';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=32';
+import { Gorge } from './gorge.js?v=32';
+import { HD, TIMES, STAGES } from './hd.js?v=32';
+import { Props } from './props.js?v=32';
+import { Strew } from './strew.js?v=32';
+import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=32';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -71,7 +71,7 @@ function start(id, daily) {
   hintT = 0; camP.set(sim.x, sim.y + 4, sim.z).add(V3(-Math.sin(sim.yaw) * 9, 1, Math.cos(sim.yaw) * 9)); R.post.flash = calm ? 0 : .7; inp.mx = inp.my = 0; inp.useMouse = false;
 }
 // one press and the pilot is gone
-function jump() { if (mode !== 'ready') return; snd.init(); const again = intro.lt >= 0; if (!again) snd.gasp(); intro.leap(); if (again) return; snd.rise(intro.span(sim)); $('ready').classList.add('leapt'); inp.block = true; $('gl').focus({ preventScroll: true }); }
+function jump() { if (mode !== 'ready') return; snd.init(); const again = intro.lt >= 0; if (!again) snd.gasp(); intro.leap(); if (again) return; snd.rise(intro.span(sim)); $('ready').classList.add('leapt'); $('gl').focus({ preventScroll: true }); }
 function airborne() { mode = 'play'; riv.on = true; show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov; pv.x = 1e9; place(1); shake = calm ? 0 : .15; R.post.kick = .6; snd.land(); snd.whoosh(); if (hd?.on && !qs.has('full') && hd.from) drop(); }
 // the menu flies over the finest part near the chosen start
 const show0 = () => hd.from || 9560;
@@ -143,23 +143,23 @@ function bind() {
   $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); show('pause'); };
   $('sq').value = save.q; $('sinv').checked = save.inv; $('smus').checked = save.mus; $('ssnd').checked = save.snd; $('sline').checked = save.line; $('sghost').checked = save.ghost; $('sghost').onchange = e => { save.ghost = e.target.checked; persist(); }; $('sman').checked = save.manual; const inv = () => { $('sinv').hidden = $('linv').hidden = !save.manual; }; inv(); $('sman').onchange = e => { save.manual = e.target.checked; sim.auto = !save.manual; inv(); persist(); }; $('sview').onchange = e => setView(e.target.value === '1'); $('viewbtn').onclick = e => { setView(!save.fp); e.currentTarget.blur(); $('gl').focus({ preventScroll: true }); }; setView(save.fp);
   $('sq').onchange = e => { delete save.tier; delete save.sc; save.q = e.target.value; persist(); location.reload(); }; $('sinv').onchange = e => { save.inv = e.target.checked; persist(); }; $('smus').onchange = e => { snd.music = save.mus = e.target.checked; persist(); }; $('ssnd').onchange = e => { save.snd = e.target.checked; snd.setOn(save.snd); persist(); }; $('sline').onchange = e => { save.line = e.target.checked; persist(); };
-  addEventListener('keydown', e => { if (e.target.closest?.('select,input')) return; const k = e.code; if (/^(Arrow|Space)/.test(k) && (mode === 'play' || mode === 'ready')) e.preventDefault(); if (e.repeat) return; inp.keys[k] = 1; if (k === 'KeyV' && mode !== 'menu') setView(!save.fp); if (/Arrow|Key[WASD]$/.test(k)) inp.useMouse = false;
+  addEventListener('keydown', e => { if (e.target.closest?.('select,input')) return; const k = e.code; if (/^(Arrow|Space)/.test(k) && (mode === 'play' || mode === 'ready')) e.preventDefault(); if (e.repeat) return; if (/^(Space|Shift)/.test(k)) burst(); inp.keys[k] = 1; if (k === 'KeyV' && mode !== 'menu') setView(!save.fp); if (/Arrow|Key[WASD]$/.test(k)) inp.useMouse = false;
     if (mode === 'menu' && !$('pick').hidden) { if (k === 'Escape') shut(); else if (/^Arrow/.test(k)) { e.preventDefault(); const L = [...$('slabs').children], i = L.indexOf(document.activeElement); L[(i + (k === 'ArrowRight' || k === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); } return; }
     if (mode === 'ready' && (k === 'Space' || k === 'Enter') && !(e.target.closest?.('button') && e.target.id !== 'jump')) { e.preventDefault(); jump(); } else if (mode === 'ready' && k === 'Escape') menu(); else if (k === 'KeyR' && (mode === 'play' || mode === 'over')) retry(); else if (mode === 'over' && (k === 'Space' || k === 'Enter') && !(k === 'Enter' && e.target.closest?.('button')) && stateT > .35) { e.preventDefault(); retry(); } else if (k === 'Escape' || k === 'KeyP') mode === 'play' ? pause() : mode === 'pause' ? unpause() : mode === 'over' ? menu() : 0; else if (mode === 'menu' && (k === 'Space' || k === 'Enter') && !e.target.closest?.('button')) { e.preventDefault(); start(sel); } });
-  addEventListener('keyup', e => { delete inp.keys[e.code]; if (e.code === 'Space' && mode === 'over') e.preventDefault(); }); addEventListener('blur', () => { inp.keys = {}; inp.down = false; pause(); }); document.addEventListener('visibilitychange', () => document.hidden && pause());
+  addEventListener('keyup', e => { delete inp.keys[e.code]; if (e.code === 'Space' && mode === 'over') e.preventDefault(); }); addEventListener('blur', () => { inp.keys = {}; pause(); }); document.addEventListener('visibilitychange', () => document.hidden && pause());
   const c = $('gl'); addEventListener('pointermove', e => { if (e.pointerType === 'touch') { if (inp.touch && e.pointerId === inp.touch.id) { const r = Math.min(innerWidth, innerHeight) * .17; inp.tx = clamp((e.clientX - inp.touch.x) / r, -1, 1); inp.ty = clamp((e.clientY - inp.touch.y) / r, -1, 1); } return; } if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) inp.useMouse = true; const m = Math.min(innerWidth, innerHeight) * .42; inp.mx = clamp((e.clientX - innerWidth / 2) / m, -1, 1); inp.my = clamp((e.clientY - innerHeight * .5) / m, -1, 1); });
-  c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); if (mode === 'ready') { if (e.pointerType === 'touch') document.body.classList.add('touch'); jump(); return; } if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (!inp.touch) inp.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; } else inp.down = true; });
-  const up = e => { if (inp.touch && e.pointerId === inp.touch.id) { inp.touch = null; inp.tx = inp.ty = 0; } if (e.pointerType !== 'touch') inp.down = false; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); inp.tb = true; }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) tb.addEventListener(k, () => { inp.tb = false; }); addEventListener('contextmenu', e => e.preventDefault()); const fit = () => R.resize(innerWidth, innerHeight); addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 600); }); // iPhones report the new size late
+  c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); if (mode === 'ready') { if (e.pointerType === 'touch') document.body.classList.add('touch'); jump(); return; } if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (!inp.touch) inp.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; taps[e.pointerId] = [e.clientX, e.clientY, performance.now()]; } else burst(); });
+  const taps = {}, up = e => { const q = taps[e.pointerId]; delete taps[e.pointerId]; if (q && e.type === 'pointerup' && performance.now() - q[2] < 230 && Math.hypot(e.clientX - q[0], e.clientY - q[1]) < 12) burst(); /* a quick tap anywhere, also with the other thumb */ if (inp.touch && e.pointerId === inp.touch.id) { inp.touch = null; inp.tx = inp.ty = 0; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); burst(); }); addEventListener('contextmenu', e => e.preventDefault()); const fit = () => R.resize(innerWidth, innerHeight); addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 600); }); // iPhones report the new size late
   for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.slabs,.card')) e.preventDefault(); }, { passive: false });
 }
 let padWas = false;
+function burst() { if (mode !== 'play' || !sim.fire()) return; snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
 function read(dt) {
-  const K = inp.keys; let x = (K.ArrowRight || K.KeyD || 0) - (K.ArrowLeft || K.KeyA || 0), y = (K.ArrowDown || K.KeyS || 0) - (K.ArrowUp || K.KeyW || 0), b = K.Space || K.ShiftLeft || K.ShiftRight || inp.down || inp.tb;
+  const K = inp.keys; let x = (K.ArrowRight || K.KeyD || 0) - (K.ArrowLeft || K.KeyA || 0), y = (K.ArrowDown || K.KeyS || 0) - (K.ArrowUp || K.KeyW || 0);
   if (inp.touch) { x = inp.tx; y = inp.ty; } else if (inp.useMouse && !x && !y) { const cv = v => Math.sign(v) * Math.max(0, Math.abs(v) - .05) ** 1.25; x = cv(inp.mx); y = cv(inp.my); }
-  let p; try { p = [...navigator.getGamepads()].find(Boolean); } catch { /* blocked */ } if (p) { const dz = v => Math.abs(v) < .12 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { x = dz(p.axes[0]); y = dz(p.axes[1]); } const a = p.buttons[0]?.pressed || p.buttons[7]?.pressed; b = b || a; if (a && !padWas && stateT > .4) { if (mode === 'over') retry(); else if (mode === 'menu') start(sel); else if (mode === 'ready') jump(); } padWas = a; }
-  if (inp.block) { if (!b) inp.block = false; else b = false; } // the press that jumped is not a boost
-  if (!save.inv) y = -y; /* up dives, down flares; the setting flips it */ const dig = !inp.touch && !inp.useMouse && Math.abs(x) === 1, k = 1 - Math.exp(-dt * 11); if (dig) x *= .62; /* keys are all or nothing, so soften them */ inp.sx += (x - inp.sx) * k; inp.sy += (y - inp.sy) * k; return [clamp(inp.sx, -1, 1), clamp(inp.sy, -1, 1), !!b];
+  let p; try { p = [...navigator.getGamepads()].find(Boolean); } catch { /* blocked */ } if (p) { const dz = v => Math.abs(v) < .12 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { x = dz(p.axes[0]); y = dz(p.axes[1]); } const a = p.buttons[0]?.pressed || p.buttons[7]?.pressed; if (a && !padWas && mode === 'play') burst(); else if (a && !padWas && stateT > .4) { if (mode === 'over') retry(); else if (mode === 'menu') start(sel); else if (mode === 'ready') jump(); } padWas = a; }
+  if (!save.inv) y = -y; /* up dives, down flares; the setting flips it */ const dig = !inp.touch && !inp.useMouse && Math.abs(x) === 1, k = 1 - Math.exp(-dt * 11); if (dig) x *= .62; /* keys are all or nothing, so soften them */ inp.sx += (x - inp.sx) * k; inp.sy += (y - inp.sy) * k; return [clamp(inp.sx, -1, 1), clamp(inp.sy, -1, 1), false];
 }
 
 // ------------------------------------------------------------------ presentation
@@ -222,7 +222,7 @@ function hud(dt) {
   $('place').firstElementChild.textContent = PLACES[rank]; $('place').lastElementChild.textContent = draft > 0 ? 'slipstream' : 'of 3'; $('place').classList.toggle('one', rank === 1);
   riv.all.forEach((r, i) => { const t = $('riv' + i), c = r.f.obj.position.clone().add(V3(0, 1.5, 0)), cs = c.clone().applyMatrix4(R.cam.matrixWorldInverse), d = r.s - meS; c.project(R.cam); const v = cs.z < -3 && cs.z > -520 && Math.abs(c.x) < .95 && Math.abs(c.y) < .9 && !r.done; const bk = !v && !r.done && d < 4 && d > -60; t.style.display = v || bk ? 'block' : 'none'; if (bk) { t.style.left = (r.x > 0 ? 66 : 34) + '%'; t.style.top = '90%'; t.textContent = `▼ ${r.d.name} ${Math.max(1, Math.round(-d))} m behind`; } if (v) { t.style.left = 50 + c.x * 50 + '%'; t.style.top = 50 - c.y * 50 + '%'; t.textContent = `${r.d.name} ${Math.abs(Math.round(d))} m`; } $('rd' + i).style.left = clamp(r.s / course.len, 0, 1) * 100 + '%'; });
   const s = sim; shownScore += (s.score - shownScore) * (1 - Math.exp(-dt * 10)); $('score').textContent = fmt(shownScore); $('time').textContent = (s.t / PACE).toFixed(1); $('gates').textContent = `Gate ${Math.min(s.gate + 1, course.gates.length)} of ${course.gates.length}`; $('spd').textContent = Math.round(s.v * 3.6 * PACE); const d = Math.max(0, s.d); $('agl').textContent = d > 60 ? Math.round(s.agl) : d.toFixed(d < 10 ? 1 : 0); $('agl').parentNode.classList.toggle('hot', s.d < 9);
-  $('prog').firstElementChild.style.width = s.progress() * 100 + '%'; $('mult').textContent = '×' + s.mult; $('multi').classList.toggle('on', s.heat > .05); $('ring').style.strokeDasharray = (s.heat % 1) * 100 + ' 100'; const b = $('boostbar'); b.firstElementChild.style.width = s.boost * 100 + '%'; b.classList.toggle('full', s.boost > .5);
+  $('prog').firstElementChild.style.width = s.progress() * 100 + '%'; $('mult').textContent = '×' + s.mult; $('multi').classList.toggle('on', s.heat > .05); $('ring').style.strokeDasharray = (s.heat % 1) * 100 + ' 100'; const b = $('boostbar'); b.firstElementChild.style.width = s.boost * 100 + '%'; b.classList.toggle('full', s.boost >= .5); $('tboost').classList.toggle('dry', s.boost < .05);
   // next-ring marker: floats above the ring through terrain, becomes an edge arrow when the ring leaves the view
   const g = course.gates[s.gate], a = $('arrow'), mk = $('mark');
   if (g) {
@@ -231,7 +231,7 @@ function hud(dt) {
     if (off) { let x = cs.x, y = cs.y; const l = Math.hypot(x, y) || 1; x /= l; y /= l; a.style.left = 50 + x * 37 + '%'; a.style.top = 50 - y * 30 + '%'; a.firstElementChild.style.transform = `rotate(${Math.atan2(x, y)}rad)`; }
     else { mk.style.left = clamp(50 + top.x * 50, 5, 95) + '%'; mk.style.top = clamp(50 - top.y * 50, 20, 88) + '%'; }
   } else a.style.display = mk.style.display = 'none';
-  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; } else if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Skim the rock to build your multiplier'], [10.3, 14.5, T ? 'Hold Boost when the bar fills' : 'Hold Space to boost'], [15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
+  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; } else if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Skim the rock to build your multiplier'], [10.3, 14.5, T ? 'Tap Boost when the bar turns yellow' : 'Press Space to boost'], [15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
 }
 
 // ------------------------------------------------------------------ main loop
