@@ -1,7 +1,7 @@
-import * as THREE from 'three';
-import * as S from './shaders.js';
-import { spruce, fir } from './spruce.js';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js';
+import * as THREE from '../vendor/three.module.min.js';
+import * as S from './shaders.js?v=31';
+import { spruce, fir } from './spruce.js?v=31';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=31';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
@@ -33,11 +33,12 @@ function transmittance(alt, dirY, turb) {
   return bR.map((k, i) => Math.exp(-(k * r + 4.4e-6 * turb * m + bO[i] * z)));
 }
 
+const clampF = v => v > 0 ? Math.min(v, 6e4) : 0;
 export class Renderer {
   constructor(canvas, q) {
     this.quality = q;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
+    r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.capabilities.maxTextures = r.getContext().getParameter(r.getContext().MAX_COMBINED_TEXTURE_IMAGE_UNITS); // the 16 a phone allows are per stage; three counts both together
     if (!r.getContext().getExtension('EXT_color_buffer_float') && !r.getContext().getExtension('EXT_color_buffer_half_float')) throw new Error('This device cannot render to floating-point targets.');
     this.cam = new THREE.PerspectiveCamera(70, 1, 1, 90000); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true;
     this.q = { ...QUALITY[q] }; this.scale = 1; this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fs.frustumCulled = false;
@@ -69,6 +70,7 @@ export class Renderer {
     this.skyMat.uniforms.uTurb.value = m.turb; this.pass(this.skyMat, this.skyRT); U.uSky.value = this.skyRT.texture;
     // ambient = cosine-weighted average of the sky we just rendered
     const buf = new Uint16Array(384 * 192 * 4), amb = [0, 0, 0]; let w = 0; this.r.readRenderTargetPixels(this.skyRT, 0, 0, 384, 192, buf);
+    if (!buf.some(v => v)) { const g = this.r.getContext(), F = new Float32Array(buf.length); this.r.setRenderTarget(this.skyRT); g.readPixels(0, 0, 384, 192, g.RGBA, g.FLOAT, F); F.forEach((v, i) => { buf[i] = THREE.DataUtils.toHalfFloat(clampF(v)); }); } // some phone chips only hand back full floats
     for (let y = 97; y < 192; y += 3) { const s = (y + .5) / 96 - 1, el = s * s * Math.PI / 2, k = Math.sin(el) * Math.cos(el) * s; for (let x = 0; x < 384; x += 8) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) amb[c] += Math.min(THREE.DataUtils.fromHalfFloat(buf[o + c]), 12) * k; w += k; } }
     U.uAmb.value.set(...amb).multiplyScalar(3.3 / w); const s = U.uSunCol.value, A = U.uAmb.value;
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);

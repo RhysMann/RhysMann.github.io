@@ -1,10 +1,11 @@
 // Things that stand in your way or rush past: scanned rocks, stone viaducts, crash barriers.
-import * as THREE from 'three';
-import * as S from './shaders.js';
-import { W, height } from './world.js';
+import * as THREE from '../vendor/three.module.min.js';
+import * as S from './shaders.js?v=31';
+import { W, height } from './world.js?v=31';
+import { picture } from './web.js?v=31';
 
 const grab = async u => { const r = await fetch(u); if (!r.ok) throw new Error('Could not load ' + u); return r; };
-const tex = async u => { const b = await createImageBitmap(await (await grab(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
+const tex = async u => { const b = await picture(u), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
 const HN = 12, AN = 24;
 export class Props {
   static async load() { const [b, rd, rn, sd, sn, pl, pn] = await Promise.all([grab('assets/rocks.bin').then(r => r.arrayBuffer()), ...['rocks_d', 'rocks_n', 'stone_d', 'stone_n', 'plants', 'plants_n'].map(n => tex(`assets/${n}.webp`))]); return { b, rd, rn, sd, sn, pl, pn }; }

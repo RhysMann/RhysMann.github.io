@@ -1,15 +1,16 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
-import * as THREE from 'three';
-import * as S from './shaders.js';
-import { W, height } from './world.js';
+import * as THREE from '../vendor/three.module.min.js';
+import * as S from './shaders.js?v=31';
+import { W, height } from './world.js?v=31';
+import { mobile, picture, slim, strip as cut, free, gunzip } from './web.js?v=31';
 
-const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=7'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); };
+const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=7'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await gunzip(r)); };
 // big jobs take turns, a few frames apart, so loading never stalls the flight
 let line = Promise.resolve(); const turn = f => line = line.catch(() => {}).then(() => new Promise(q => setTimeout(q, 45))).then(f);
-const phone = () => matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches || /[?&]phone/.test(location.search);
+const phone = () => mobile;
 const small = R => R.quality === 'low' || phone() ? '2' : ''; // phones: the same photographs, a quarter of the memory
-const img = (R, n, srgb) => fetch('hd/' + n + '?v=7').then(r => { if (!r.ok) throw new Error('Could not load ' + n); return r.blob(); }).then(b => createImageBitmap(b, { imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => turn(() => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); b.close?.(); return t; }));
+const img = (R, n, srgb) => picture('hd/' + n + '?v=7').then(slim).then(b => turn(() => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); free(b); return t; }));
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
 const NOON = [[2.9, 4.5, 7.2], [66, 52, 37]]; // blue sky, and the sun's light after a bounce off the rock
@@ -228,13 +229,13 @@ export class HD {
   }
   // mixes this hour's light for one gorge; pictures are let go again afterwards
   async lighten(o) {
-    const k = this.now, t = TIMES[k]; if (o.lit === k) return; const pic = async n => { const r = await fetch('hd/' + o.id + '/' + n + '.webp?v=7'); if (!r.ok) throw new Error('Could not load ' + n); return createImageBitmap(await r.blob(), opt); }, opt = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-    const [a, b] = await Promise.all([pic('sky'), pic(t.bake)]), R = this.R, drop = () => { a.close(); b.close(); }; if (this.now !== k) { drop(); return this.lighten(o); }
+    const k = this.now, t = TIMES[k]; if (o.lit === k) return; const pic = n => picture('hd/' + o.id + '/' + n + '.webp?v=7');
+    const [a, b] = await Promise.all([pic('sky'), pic(t.bake)]), R = this.R, drop = () => { free(a); free(b); }; if (this.now !== k) { drop(); return this.lighten(o); }
     o.rt ||= this.spare?.height === o.M.H ? this.spare : new THREE.WebGLRenderTarget(4096, o.M.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); if (this.spare === o.rt) this.spare = null;
     const m = this.mixer ||= new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: MIX_F, uniforms: { uA: v(null), uB: v(null), uS: v(null), uCA: v(new THREE.Vector3()), uCB: v(new THREE.Vector3()), uY: v(0) }, depthTest: false, depthWrite: false }), u = m.uniforms, [A, B] = hues(o.id, t); 
     // strip by strip, each in its own turn: the whole picture at once would hold up the flight
-    const H = 256, strip = async (x, y, h) => { const t = new THREE.Texture(await createImageBitmap(x, 0, y, 4096, h, opt)); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
-    for (let y = 0; y < o.M.H; y += H) { const h = Math.min(H, o.M.H - y), [p, q, r] = await Promise.all([strip(a, y, h), strip(b, y, h), strip(b, y + o.M.H, h)]), job = () => { u.uA.value = p; u.uB.value = q; u.uS.value = r; u.uCA.value.set(...A); u.uCB.value.set(...B); u.uY.value = y; const e = o.rt; e.scissorTest = true; e.scissor.set(0, y, 4096, h); e.viewport.set(0, 0, 4096, o.M.H); R.pass(m, e); e.scissorTest = false; u.uA.value = u.uB.value = u.uS.value = null; for (const x of [p, q, r]) { x.dispose(); x.image.close(); } }; await (o === this.cur || !this.cur ? job() : turn(job)); }
+    const H = 256, strip = async (x, y, h) => { const t = new THREE.Texture(await cut(x, y, 4096, h)); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+    for (let y = 0; y < o.M.H; y += H) { const h = Math.min(H, o.M.H - y), [p, q, r] = await Promise.all([strip(a, y, h), strip(b, y, h), strip(b, y + o.M.H, h)]), job = () => { u.uA.value = p; u.uB.value = q; u.uS.value = r; u.uCA.value.set(...A); u.uCB.value.set(...B); u.uY.value = y; const e = o.rt; e.scissorTest = true; e.scissor.set(0, y, 4096, h); e.viewport.set(0, 0, 4096, o.M.H); R.pass(m, e); e.scissorTest = false; u.uA.value = u.uB.value = u.uS.value = null; for (const x of [p, q, r]) { x.dispose(); free(x.image); } }; await (o === this.cur || !this.cur ? job() : turn(job)); }
     drop(); if (this.now !== k) return this.lighten(o);
    
     const w = o.water, d = o.wt.image.data, j = { noon: 1, set: 3, rise: 5 }[t.bake]; for (let i = 0, n = w.length / 7; i < n; i++) { const s = (w[i * 7] / 255) ** 2, q = (w[i * 7 + j] / 255) ** 2 / 2; for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, Math.sqrt((s * A[c] + q * B[c]) / 16) * 255 + .5); d[i * 4 + 3] = w[i * 7 + j + 1]; } o.wt.needsUpdate = true; o.lit = k;

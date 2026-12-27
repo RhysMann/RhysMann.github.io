@@ -4,13 +4,14 @@ export class Audio {
   constructor() { this.on = true; this.music = true; }
   init() {
     if (this.c) { this.c.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not this one */ } // an iPhone's silent switch would mute the game otherwise
     const c = this.c = new AC(), g = (v, to) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(c.destination); this.master = g(this.on ? .8 : 0, comp);
     const n = c.sampleRate * 3, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 2.6, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } this.rev = c.createConvolver(); this.rev.buffer = ir; this.rev.connect(g(.45, this.master));
     const src = (type, f, q, out) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); fl.connect(out); s.start(0, Math.random() * 2); return fl; };
     this.wG = g(0, this.master); this.wF = src('lowpass', 400, .4, this.wG); this.hG = g(0, this.master); this.hF = src('bandpass', 1800, .9, this.hG); this.rG = g(0, this.master); src('lowpass', 95, 1.2, this.rG); this.bG = g(0, this.master); this.bF = src('bandpass', 700, 1.4, this.bG);
-    this.mus = g(0, this.master); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .5; this.lp.frequency.value = 900; this.lp.connect(this.mus); this.lay = [0, 0, 0].map(v => g(v, this.lp)); this.rg = g(0, this.master); document.addEventListener('visibilitychange', () => document.hidden ? c.suspend() : c.resume());
+    this.mus = g(0, this.master); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .5; this.lp.frequency.value = 900; this.lp.connect(this.mus); this.lay = [0, 0, 0].map(v => g(v, this.lp)); this.rg = g(0, this.master); const wake = () => { if (!document.hidden && c.state !== 'running') c.resume().catch(() => {}); }; document.addEventListener('visibilitychange', () => document.hidden ? c.suspend() : wake()); for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, wake, true); // calls and alarms stop the sound; the next touch brings it back
   }
   // heartbeat, breath and a low drone. Returns 0..1, the pulse of the last beat, so the picture can throb with it
   dread(dt, level, breath, play) {
@@ -42,7 +43,7 @@ export class Audio {
   medal(n) { if (!this.c) return; const t = this.c.currentTime;[0, 4, 7, 12, 16].slice(0, 2 + n).forEach((k, i) => { this.env('triangle', 392 * 2 ** (k / 12), t + i * .11, .9, .2, this.master); this.env('sine', 784 * 2 ** (k / 12), t + i * .11, 1.1, .08, this.rev); }); }
   click() { if (this.c) this.env('sine', 900, this.c.currentTime, .05, .1, this.master, 500); }
   // ---- the score (tools/music.py): three layers that loop together, and a rise that carries the leap into the first bar
-  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=30').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
+  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=31').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
   decode() { if (!this.c || !this.raw) return; const r = this.raw; this.raw = null; Promise.all(r.map(b => new Promise((y, n) => this.c.decodeAudioData(b, y, n)))).then(b => { this.buf = b; }, () => {}); }
   roll(at) { // all layers from bar one, on one clock
     const c = this.c; this.halt(at); this.src = this.buf.slice(0, 3).map((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + LOOP; s.connect(this.lay[i]); s.start(at, PAD); return s; }); this.from = at;

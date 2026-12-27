@@ -1,17 +1,18 @@
-import * as THREE from 'three';
-import * as S from './shaders.js';
-import { W, loadWorld, height } from './world.js';
-import { carve } from './canyon.js';
-import { Renderer, QUALITY, MOODS } from './render.js';
-import { Flyer, SUITS, loadFlyer } from './flyer.js';
-import { Audio } from './audio.js';
-import { Intro } from './intro.js';
-import { Rivals, RIVALS, PLACES } from './rivals.js';
-import { Gorge } from './gorge.js';
-import { HD, TIMES, STAGES } from './hd.js';
-import { Props } from './props.js';
-import { Strew } from './strew.js';
-import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js';
+import * as THREE from '../vendor/three.module.min.js';
+import * as S from './shaders.js?v=31';
+import { W, loadWorld, height } from './world.js?v=31';
+import { carve } from './canyon.js?v=31';
+import { Renderer, QUALITY, MOODS } from './render.js?v=31';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=31';
+import { Audio } from './audio.js?v=31';
+import { mobile, died, watch, setLean } from './web.js?v=31';
+import { Intro } from './intro.js?v=31';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=31';
+import { Gorge } from './gorge.js?v=31';
+import { HD, TIMES, STAGES } from './hd.js?v=31';
+import { Props } from './props.js?v=31';
+import { Strew } from './strew.js?v=31';
+import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=31';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -149,7 +150,8 @@ function bind() {
   const c = $('gl'); addEventListener('pointermove', e => { if (e.pointerType === 'touch') { if (inp.touch && e.pointerId === inp.touch.id) { const r = Math.min(innerWidth, innerHeight) * .17; inp.tx = clamp((e.clientX - inp.touch.x) / r, -1, 1); inp.ty = clamp((e.clientY - inp.touch.y) / r, -1, 1); } return; } if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) inp.useMouse = true; const m = Math.min(innerWidth, innerHeight) * .42; inp.mx = clamp((e.clientX - innerWidth / 2) / m, -1, 1); inp.my = clamp((e.clientY - innerHeight * .5) / m, -1, 1); });
   c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); if (mode === 'ready') { if (e.pointerType === 'touch') document.body.classList.add('touch'); jump(); return; } if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (!inp.touch) inp.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; } else inp.down = true; });
   const up = e => { if (inp.touch && e.pointerId === inp.touch.id) { inp.touch = null; inp.tx = inp.ty = 0; } if (e.pointerType !== 'touch') inp.down = false; }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); inp.tb = true; }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) tb.addEventListener(k, () => { inp.tb = false; }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resize', () => R.resize(innerWidth, innerHeight));
+  const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); inp.tb = true; }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) tb.addEventListener(k, () => { inp.tb = false; }); addEventListener('contextmenu', e => e.preventDefault()); const fit = () => R.resize(innerWidth, innerHeight); addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 600); }); // iPhones report the new size late
+  for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.slabs,.card')) e.preventDefault(); }, { passive: false });
 }
 let padWas = false;
 function read(dt) {
@@ -276,12 +278,20 @@ export function frame(ms, forced) {
 }
 
 // first-run guess; adapt() then tunes resolution live and remembers a lower tier if it has to
-function guess() { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) return (navigator.deviceMemory || 8) < 4 ? 'low' : 'medium'; try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); g.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|software/i.test(n)) return 'low'; if (/intel(?!.*arc)|mali|adreno|radeon\(tm\) graphics|vega \d/i.test(n)) return 'medium'; } catch { /* fall through */ } return 'high'; }
+function guess() { if (mobile) return (navigator.deviceMemory || 8) < 4 ? 'low' : 'medium'; try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); g.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|software/i.test(n)) return 'low'; if (/intel(?!.*arc)|mali|adreno|radeon\(tm\) graphics|vega \d/i.test(n)) return 'medium'; } catch { /* fall through */ } return 'high'; }
+
+// phones take the graphics away from pages in the background, or when memory runs out. Fetch everything again, and ask for less if it keeps happening
+function lost() {
+  let n = 0; try { const [t, k] = JSON.parse(sessionStorage.getItem('nwlost') || '[0,0]'); n = Date.now() - t < 9e4 ? k + 1 : 1; sessionStorage.setItem('nwlost', JSON.stringify([Date.now(), n])); } catch { /* private mode */ }
+  R?.r.setAnimationLoop(null); if (n > 1 && save.q === 'auto') { save.tier = 'low'; persist(); } $('load').hidden = false; $('load').classList.remove('gone'); document.body.classList.add('loading');
+  if (n > 3) { $('loadtxt').textContent = 'This device ran out of graphics memory. Close other tabs, then open the game again.'; $('loadbar').parentNode.hidden = true; return; }
+  $('loadtxt').textContent = 'Getting the mountain back'; const go = () => { if (!document.hidden) location.reload(); }; document.addEventListener('visibilitychange', go); setTimeout(go, 500);
+}
 
 (async () => {
   try {
-    snd.load(); const scans = Intro.load(), things = Props.load(); scans.catch(() => {}); things.catch(() => {}); await loadWorld(p => { bar(p * 82); if (p > .6) $('loadtxt').textContent = 'Carving the canyons'; }, () => carve(COURSES)); await new Promise(r => setTimeout(r, 30));
-    let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); if (save.q === 'auto' && save.sc && !qs.has('q')) R.scale = clamp(save.sc * 1.06, .6, 1); R.resize(innerWidth, innerHeight); bar(92); await new Promise(r => setTimeout(r, 30));
+    watch(); if (died && save.q === 'auto') { save.tier = 'low'; persist(); } $('gl').addEventListener('webglcontextlost', lost); let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; setLean(mobile && q === 'low'); snd.load(); const scans = Intro.load(), things = Props.load(); scans.catch(() => {}); things.catch(() => {}); await loadWorld(p => { bar(p * 82); if (p > .6) $('loadtxt').textContent = 'Carving the canyons'; }, () => carve(COURSES)); await new Promise(r => setTimeout(r, 30));
+    quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); if (save.q === 'auto' && save.sc && !qs.has('q')) R.scale = clamp(save.sc * 1.06, .6, 1); R.resize(innerWidth, innerHeight); bar(92); await new Promise(r => setTimeout(r, 30));
     await loadFlyer(R.quality === 'low'); me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Loading the scanned gorge'; hd = await new HD(R, gorge, props).load(qs.get('t') || save.tod || 'sunset'); hd.relit = () => props.light(hd); if (save.stage && !qs.has('test')) await hd.go(save.stage).catch(() => {}); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { $('riv' + i).style.color = $('rd' + i).style.background = d.css; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); bar(100);
     if (qs.has('test')) window.__t = { snd, height, me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
