@@ -10,7 +10,7 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo_i.woff2" crossorigin>
 <link rel="preload" as="image" href="assets/load_t.webp" media="(max-aspect-ratio:1/1)">
 <link rel="preload" as="image" href="assets/load_w.webp" media="(min-aspect-ratio:1001/1000)">
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=46">
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
@@ -59,7 +59,7 @@
 
 <section id="over" class="screen" hidden>
   <div class="card"><h2 id="otitle"></h2><p id="osub"></p><div id="oscore">0</div><div id="omedals"></div><dl id="ostats"></dl><p id="ounlock"></p>
-  <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="ranks" class="alt">Leaderboard</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
+  <div class="row"><button id="retry" class="go">Again</button><button id="carry" class="go" hidden>Carry on</button><button id="next" class="alt">Next peak</button><button id="ranks" class="alt">Leaderboard</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
 </section>
 
 <section id="lb" class="screen" role="dialog" aria-modal="true" aria-labelledby="lbh" hidden><div class="card"><div class="top"><h2 id="lbh">Leaderboard</h2><button id="lbx" class="go">Done</button></div><div class="lbf"><select id="lbs" aria-label="Place"></select><label>Your name<input id="lbn" maxlength="14" placeholder="You" autocomplete="nickname" enterkeyhint="done"></label></div><p id="lbt"></p><ol id="lbl"></ol></div></section>
@@ -78,6 +78,6 @@
   </div></section>
 <script nomodule>document.getElementById('loadtxt').textContent='This browser is too old for the game. Please update it, or open the game in a recent Chrome, Edge, Firefox or Safari.'</script>
 <script>window.NW_HD=1</script>
-<script type="module" src="js/main.js?v=45"></script>
+<script type="module" src="js/main.js?v=46"></script>
 </body>
 </html>

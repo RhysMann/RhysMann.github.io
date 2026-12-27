@@ -1,21 +1,21 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=45';
-import { W, loadWorld, height } from './world.js?v=45';
-import { carve } from './canyon.js?v=45';
-import { Renderer, QUALITY, MOODS } from './render.js?v=45';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=45';
-import { Audio } from './audio.js?v=45';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=45';
-import { Intro } from './intro.js?v=45';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=45';
-import { Gorge } from './gorge.js?v=45';
-import { HD, TIMES, STAGES } from './hd.js?v=45';
-import { Props } from './props.js?v=45';
-import { Strew } from './strew.js?v=45';
-import { PLACES as TOUR, here, travel } from './places.js?v=45';
-import { Open } from './open.js?v=45';
-import * as board from './board.js?v=45';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=45';
+import * as S from './shaders.js?v=46';
+import { W, loadWorld, height } from './world.js?v=46';
+import { carve } from './canyon.js?v=46';
+import { Renderer, QUALITY, MOODS } from './render.js?v=46';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=46';
+import { Audio } from './audio.js?v=46';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=46';
+import { Intro } from './intro.js?v=46';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=46';
+import { Gorge } from './gorge.js?v=46';
+import { HD, TIMES, STAGES } from './hd.js?v=46';
+import { Props } from './props.js?v=46';
+import { Strew } from './strew.js?v=46';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=46';
+import { Open } from './open.js?v=46';
+import * as board from './board.js?v=46';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=46';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -65,7 +65,7 @@ function load(id, daily) {
   dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint();
   course = buildCourse(def, daily ? 17 : def.ring || 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = here ? here.snow : R.moodName === 'noon' ? 2850 : 2950;
 }
-function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
+function newSim() { used = false; left = null; sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
 function start(id, daily) {
   snd.init(); const again = mode === 'over' || mode === 'play'; load(id, daily); newSim(); mode = 'ready'; show('ready'); save.plays++; persist();
@@ -106,28 +106,41 @@ function dread(dt) {
 const bar = p => { $('loadbar').style.transform = `scaleX(${p / 100})`; $('loadpct').textContent = Math.round(p) + '%'; };
 const shown = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); }); // let the screen catch up before a long job
 function show(id) { for (const s of ['menu', 'hud', 'over', 'pause', 'ready']) $(s).hidden = s !== id; }
-function menu() { mode = 'menu'; riv.hide(); if (hd) sel = here ? here.id : 'jungfrau'; load(sel); intro.set(course, true); intro.hide(); R.tight = false; R.cam.near = 1; R.cam.updateProjectionMatrix(); R.post.dof = 0; fear = 0; newSim(); if (hd?.on && !qs.has('full')) drop(true); ghost.obj.visible = false; show('menu'); drawMenu(); shotT = 0; }
+function menu() { mode = 'menu'; chal = null; riv.hide(); if (hd) sel = here ? here.id : 'jungfrau'; load(sel); intro.set(course, true); intro.hide(); R.tight = false; R.cam.near = 1; R.cam.updateProjectionMatrix(); R.post.dof = 0; fear = 0; newSim(); if (hd?.on && !qs.has('full')) drop(true); ghost.obj.visible = false; show('menu'); drawMenu(); shotT = 0; }
 function finish(crashed) {
   const pl = crashed ? 0 : rank;
   const s = sim, id = course.def.id, md = dailyRun ? 0 : crashed ? 0 : course.def.medals.filter(m => s.score >= m).length, st = Math.round(s.score); let prev, key = dailyRun ? 'd' + dailyRun.key : id, before = stars();
   if (dailyRun) { prev = save.daily[dailyRun.key] || 0; if (st > prev) save.daily = { [dailyRun.key]: st }; } else { prev = save.best[id] || 0; if (st > prev) save.best[id] = st; save.medals[id] = Math.max(save.medals[id] || 0, md); }
   if (st > prev) { ghosts[key] = rec; for (const k of Object.keys(ghosts)) if (k[0] === 'd' && dailyRun && k !== key) delete ghosts[k]; try { localStorage.setItem(KEY + 'g5', JSON.stringify(ghosts)); } catch { /* storage full */ } } persist();
   // the tour: a time for the table and a medal for the place; only a landing counts
-  const full = here || hd?.all, tid = here ? here.id : 'jungfrau', secs = s.t / PACE, had = save.tour?.[tid]; let nth = 0; if (full && !crashed) { nth = board.record(tid, save.name, secs); const T = save.tour ||= {}; T[tid] = { t: Math.min(secs, had?.t || 1e9), pl: Math.min(pl, had?.pl || 3) }; persist(); }
+  const full = here || hd?.all, tid = here ? here.id : 'jungfrau', secs = s.t / PACE, had = save.tour?.[tid]; let nth = 0; if (full && !crashed && !s.helped) { nth = board.record(tid, save.name, secs); const T = save.tour ||= {}; T[tid] = { t: Math.min(secs, had?.t || 1e9), pl: Math.min(pl, had?.pl || 3) }; persist(); }
+  const at = s.C.pts[s.idx][3], F = save.far ||= {}, was = F[tid] || 0; if (full && !s.helped) { F[tid] = Math.max(was, crashed ? at : s.C.len); persist(); }
+  const near = !crashed ? '' : full && !s.helped && was && was < s.C.len ? at > was ? ` ${fmt(at - was)} m further than ever.` : ` ${fmt(was - at)} m short of your furthest.` : ` ${fmt(Math.max(0, s.C.len - at))} m from landing.`;
+  let day = ''; if (chal && !crashed) { if (save.day?.k !== chal.key) save.day = { k: chal.key, n: streak() + 1 }; persist(); const t = new Date(); t.setDate(t.getDate() + 1); day = `Daily flight landed, ${days(save.day.n)}. Tomorrow: ${daily(t).name}.`; }
+  $('carry').hidden = !(crashed && !used && at > 900); $('over').classList.toggle('offer', !$('carry').hidden);
   const pct = Math.round(s.progress() * 100), M = course.def.medals; $('otitle').textContent = crashed ? sim.stray ? 'Off course.' : ['Wall won.', 'Too close.', 'Impact.', 'So near.'][save.plays % 4] : pl === 1 ? 'You won.' : pl === 2 ? 'Second. So close.' : 'Alive. Last down.';
-  $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + (hd ? spot() : course.def.name) + (crashed ? hd && !hd.all ? '.' : `. ${pct}% of the way down.` : '. Canopy open, heart still going.') + (full ? had?.t ? !crashed && secs < had.t ? ` New best time, ${(had.t - secs).toFixed(1)} s faster.` : ` Best time ${board.clock(had.t)}.` : '' : st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
-  $('ranks').hidden = !full; $('next').hidden = !full; $('next').textContent = here && here.level === TOUR.length ? 'Jungfrau' : 'Next: ' + (here ? TOUR[here.level] : TOUR[0]).name; $('omedals').innerHTML = dailyRun || hd ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [...(hd && !hd.all ? [] : [['Place', pl ? PLACES[pl] + ' of 3' : 'Did not finish']]), ['Time', board.clock(secs) + (nth ? `, no. ${nth}` : '')], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
-  const un = SUITS.filter(u => u.need > before && u.need <= stars()), nx = SUITS.find(u => u.need > stars()); $('ounlock').textContent = hd ? '' : un.length ? `${un.map(u => u.name).join(' and ')} suit unlocked.` : crashed && s.score >= M[0] && !dailyRun ? 'That score was good for a medal. You have to land it.' : !crashed && !dailyRun && md < 3 ? `${fmt(M[md] - s.score)} more for ${['bronze', 'silver', 'gold'][md]}.` : nx && !dailyRun ? `${nx.need - stars()} more medal${nx.need - stars() > 1 ? 's' : ''} unlocks the ${nx.name} suit.` : '';
+  $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + (hd ? spot() : course.def.name) + (crashed ? hd && !hd.all ? '.' : `. ${pct}% of the way down.${near}` : '. Canopy open, heart still going.') + (crashed && near ? '' : s.helped ? ' Second chance used, so the time does not count.' : full ? had?.t ? secs < had.t ? ` New best time, ${(had.t - secs).toFixed(1)} s faster.` : ` Best time ${board.clock(had.t)}.` : '' : st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
+  $('ranks').hidden = $('next').hidden = !full || !$('carry').hidden; $('next').textContent = here && here.level === TOUR.length ? 'Jungfrau' : 'Next: ' + (here ? TOUR[here.level] : TOUR[0]).name; $('omedals').innerHTML = dailyRun || hd ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [...(hd && !hd.all ? [] : [['Place', pl ? PLACES[pl] + ' of 3' : 'Did not finish']]), ['Time', board.clock(secs) + (nth ? `, no. ${nth}` : '')], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  const un = SUITS.filter(u => u.need > before && u.need <= stars()), nx = SUITS.find(u => u.need > stars()); $('ounlock').textContent = hd ? day : un.length ? `${un.map(u => u.name).join(' and ')} suit unlocked.` : crashed && s.score >= M[0] && !dailyRun ? 'That score was good for a medal. You have to land it.' : !crashed && !dailyRun && md < 3 ? `${fmt(M[md] - s.score)} more for ${['bronze', 'silver', 'gold'][md]}.` : nx && !dailyRun ? `${nx.need - stars()} more medal${nx.need - stars() > 1 ? 's' : ''} unlocks the ${nx.name} suit.` : '';
   mode = 'over'; show('over'); countUp(st); if (!crashed) snd.medal(md);
 }
 function countUp(n) { const t0 = performance.now(), el = $('oscore'); (function f() { const k = Math.min(1, (performance.now() - t0) / 700); el.textContent = fmt(n * (1 - (1 - k) ** 3)); if (k < 1 && mode === 'over') requestAnimationFrame(f); })(); }
+// today's flight: the same place and light for everyone, and a count of the days in a row you have landed one
+let chal = null; const streak = () => { const y = new Date(); y.setDate(y.getDate() - 1); return save.day && (save.day.k === DAY() || save.day.k === DAY(y)) ? save.day.n : 0; }, days = n => `${n} day${n > 1 ? 's' : ''} in a row`;
+async function challenge() { const d = daily(); if (d.id !== (here ? here.id : '')) { try { sessionStorage.setItem('nwday', d.key); } catch { /* private mode: it waits on the menu */ } $('daily').textContent = 'Loading'; return travel(d.id); } if (hd.busy) return; hd.busy = true; try { await hd.time(d.when); } catch { /* the light stays */ } hd.busy = false; hd.stage = 'all'; chal = d; start(sel); }
+// carry on after a crash, once a flight. A games site can put a film in front of it: window.NW_OFFER returns a promise of true when the player has earned it
+let used = false, asking = false, left = null; const mayCarry = () => !used && !!left && sim.state === 'crash' && mode === 'over';
+async function carry() {
+  if (!mayCarry() || asking) return; asking = true; const run = sim; let ok = true; if (typeof window.NW_OFFER === 'function') { snd.setOn(false); try { ok = await window.NW_OFFER(); } catch { ok = false; } snd.setOn(save.snd); } asking = false; if (!ok || run !== sim || mode !== 'over') return;
+  used = true; snd.init(); snd.click(); sim.revive(); left.forEach((q, i) => Object.assign(riv.all[i], q)); for (const k in pv) pv[k] = sim[k]; acc = 0; slow = .35; shake = 0; stateT = 0; R.post.hurt = R.post.desat = 0; R.post.flash = calm ? .2 : .6; me.body.rotation.set(0, 0, 0); me.obj.visible = true; fx.trails.forEach(t => { t.pts = []; }); place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5, .76, Math.cos(sim.yaw) * 2.5)); fov = 82; R.cut = true; level(); riv.on = true; mode = 'play'; show('hud'); snd.whoosh(); $('gl').focus({ preventScroll: true });
+}
 const retry = () => { snd.click(); start(course.def.id, dailyRun); };
 function sizeNote() { $('snote').textContent = `Now ${quality}, ${R.rw} × ${R.rh}`; }
 function pause() { if (mode !== 'play') return; mode = 'pause'; $('ptitle').textContent = 'Paused'; $('quit').hidden = false; $('resume').textContent = 'Resume'; sizeNote(); show('pause'); }
 function unpause() { level(); if ($('ptitle').textContent === 'Settings') { mode = 'menu'; show('menu'); } else { mode = 'play'; show('hud'); } }
 function drawMenu() {
-  $('pick').hidden = true; $('pkwhen').hidden = !hd; $('daily').hidden = !!hd; $('pwhere').textContent = spot(); if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name;
-  $('best10').hidden = !hd; const d = save.daily[today()]; $('daily').textContent = d ? `Daily jump ${fmt(d)}` : 'Daily jump';
+  $('pick').hidden = true; $('pkwhen').hidden = !hd; $('pwhere').textContent = spot(); if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name;
+  $('best10').hidden = !hd; const d = save.daily[today()]; $('daily').textContent = hd ? save.day?.k === DAY() ? `Daily done, ${days(save.day.n)}` : `Daily: ${daily().name}` + (streak() ? `, ${days(streak())}` : '') : d ? `Daily jump ${fmt(d)}` : 'Daily jump';
 }
 const won = id => 4 - (save.tour?.[id]?.pl || 4); // three bars for a win, one for getting down third
 // full-screen choice: slanted photographs, one per option
@@ -152,7 +165,7 @@ function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t 
 // ------------------------------------------------------------------ input
 function bind() {
   document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
-  $('fly').onclick = () => start(sel); $('daily').onclick = () => { const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { snd.click(); travel(here ? TOUR[here.level]?.id || '' : TOUR[0].id); }; const ranks = async id => { mode === 'over' || (mode = 'pause'); $('lbs').value = id; $('lbn').value = save.name || ''; $('lb').hidden = false; $('lbl').innerHTML = ''; const { rows, shared } = await board.table(id); $('lbl').replaceChildren(...rows.map(r => { const li = document.createElement('li'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = r.n; c.textContent = board.clock(r.t); li.append(a, c); return li; })); $('lbt').textContent = rows.length ? shared ? 'Fastest in the world' : 'Fastest on this device' : 'Nobody has landed this one yet.'; };
+  $('fly').onclick = () => start(sel); $('carry').onclick = carry; $('daily').onclick = () => { if (hd) { snd.init(); snd.click(); return challenge(); } const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { snd.click(); travel(here ? TOUR[here.level]?.id || '' : TOUR[0].id); }; const ranks = async id => { mode === 'over' || (mode = 'pause'); $('lbs').value = id; $('lbn').value = save.name || ''; $('lb').hidden = false; $('lbl').innerHTML = ''; const { rows, shared } = await board.table(id); $('lbl').replaceChildren(...rows.map(r => { const li = document.createElement('li'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = r.n; c.textContent = board.clock(r.t); li.append(a, c); return li; })); $('lbt').textContent = rows.length ? shared ? 'Fastest in the world' : 'Fastest on this device' : 'Nobody has landed this one yet.'; };
   $('lbs').innerHTML = [['jungfrau', 'Jungfrau'], ...TOUR.map(p => [p.id, `${p.level}. ${p.name}`])].map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); $('lbs').onchange = e => ranks(e.target.value); $('lbn').onchange = e => { save.name = e.target.value = board.clean(e.target.value); persist(); }; $('lbx').onclick = () => { $('lb').hidden = true; if (mode === 'pause') { mode = 'menu'; show('menu'); } }; $('best10').onclick = $('ranks').onclick = () => { snd.init(); snd.click(); ranks(here ? here.id : 'jungfrau'); }
   $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); show('pause'); };
   const full = () => document.body.classList.toggle('full', !!save.full); full(); $('sfull').checked = save.full; $('sfull').onchange = e => { save.full = e.target.checked; full(); persist(); };
@@ -188,7 +201,7 @@ function events() {
     if (k === 'gate') { fx.gates[a].burst = 1; if (live) { snd.gate(c - 1); if (save.full) { $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); } R.post.kick = 1; } }
     else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); if (save.full) call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss' && save.full) { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
     if (k === 'ready' && live) { snd.ready(); restart($('tboost'), 'hit'); }
-    if (k === 'crash') { const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
+    if (k === 'crash') { if (live) left = riv.all.map(r => ({ s: r.s, v: r.v, x: r.x, y: r.y, bank: r.bank, done: r.done, ahead: null })); const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
     if (k === 'done') { if (live) { meS = riv.sAt(sim); rank = 1 + riv.all.filter(r => r.done || r.s >= course.len - 14).length; sim.placeBonus = [0, 20000, 8000, 0][rank]; sim.score += sim.placeBonus; } stateT = 0; slow = .45; me.canopy.visible = true; me.canopy.scale.setScalar(.05); if (live) { snd.canopy(); fx.gates[sim.C.gates.length - 1].burst = 1; } }
   } sim.ev.length = 0;
 }
@@ -314,8 +327,8 @@ function lost() {
     if (here) $('loadtxt').textContent = 'Flying to ' + here.name; watch(); if (died && save.q === 'auto') { save.tier = 'low'; persist(); } $('gl').addEventListener('webglcontextlost', lost); let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; setLean(mobile && q === 'low'); const scans = Intro.load(), things = Props.load(), suits = loadFlyer(q === 'low'); for (const p of [scans, things, suits]) p.catch(() => {}); if (!here && (qs.has('hd') || window.NW_HD)) HD.early(q, qs.get('t') || save.tod); await loadWorld(p => bar(p * 38), async () => { $('loadtxt').textContent = 'Carving the canyons'; await shown(); carve(COURSES); bar(44); await shown(); }); bar(48);
     quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); if (save.q === 'auto' && save.sc && !qs.has('q')) R.scale = clamp(save.sc * 1.06, .6, 1); R.resize(innerWidth, innerHeight); bar(54); await shown();
     await suits; me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Placing every rock and tree'; bar(60); await shown(); fetched.on = n => bar(60 + 36 * (1 - Math.exp(-n / 9))); hd = await new (here ? Open : HD)(R, gorge, props).load(qs.get('t') || save.tod || 'sunset'); hd.relit = () => props.light(hd); if (save.stage && !here && !qs.has('test')) await hd.go(save.stage).catch(() => {}); fetched.on = null; bar(97); await shown(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { const t = $('riv' + i); t.style.setProperty('--c', d.css); t.innerHTML = `<span>${d.name}</span>`; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); bar(100);
-    if (qs.has('test')) window.__t = { laneAt, snd, height, me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
+    if (qs.has('test')) window.__t = { carry, finish, challenge, get chal() { return chal; }, laneAt, snd, height, me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
-    document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900); snd.load(); if (!qs.has('test')) hd?.ahead(); // the music and the next canyon come in while you look round
+    document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900); try { if (hd && sessionStorage.getItem('nwday') === String(DAY()) && !qs.has('test')) challenge(); sessionStorage.removeItem('nwday'); } catch { /* private mode */ } snd.load(); if (!qs.has('test')) hd?.ahead(); // the music and the next canyon come in while you look round
   } catch (e) { console.error(e); $('loadtxt').textContent = 'The mountain would not load: ' + e.message + '. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.'; $('loadbar').parentNode.hidden = true; }
 })();

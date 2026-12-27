@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=45';
-import { lean } from './canyon.js?v=45';
-import { here } from './places.js?v=45';
-import { reach } from './props.js?v=45';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=46';
+import { lean } from './canyon.js?v=46';
+import { here } from './places.js?v=46';
+import { reach } from './props.js?v=46';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -86,6 +86,12 @@ export class Sim {
     this.x += Math.sin(this.yaw) * this.v * h; this.z -= Math.cos(this.yaw) * this.v * h; const G = height(this.x, this.z) + 1.5; this.y = Math.max(G, this.landed ? G : this.y - Math.max(1.6, -Math.sin(this.gam) * this.v) * h);
   }
   hurry() { return 1 + .5 * clamp(this.C.pts[this.idx][3] / this.C.len, 0, 1); } // the further you get, the faster it goes: about a fifth more by the end
+  // a second chance: back on the line a little before the spot, where nothing is in the way
+  revive() {
+    const C = this.C; let s = Math.max(C.pts[C.i0][3] + 40, this.C.pts[this.idx][3] - 220); for (let k = C.blocks.length - 1; k >= 0; k--) { const b = C.blocks[k].s; if (b > s - 20 && b < s + 200) s = Math.max(C.pts[C.i0][3] + 40, b - 300); }
+    const i = idxAt(C, s), a = C.pts[i], b = C.pts[Math.min(C.pts.length - 1, i + 4)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = laneAt(C, a[3]); this.x = a[0] - (b[2] - a[2]) / l * o; this.z = a[2] + (b[0] - a[0]) / l * o; this.y = a[1]; this.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); this.gam = Math.atan2(b[1] - a[1], l); this.idx = i; this.along = a[3];
+    Object.assign(this, { bank: 0, v: 156, boosting: 0, burn: 0, heat: 0, mult: 1, chain: 0, prox: 0, d: 99, tree: 0, lost: 0, stray: false, wall: null, state: 'fly', ev: [], grace: 1.6, helped: true });
+  }
   fire() { if (this.state !== 'fly' || this.charge < RINGS || this.burn > 0) return false; this.charge = 0; this.burn = BURN; this.v += 14; return true; }
   step(dt, ix, iy, bst) {
     if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base, q = Math.max(1, v / 129); /* faster means quicker help, so a bend asks the same of you at any speed */ this.align *= q; this.track *= q;
@@ -99,7 +105,7 @@ export class Sim {
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
     // air squeezed against a cliff pushes back: a drift towards it is slowed, holding on into it is still the end
     if (this.wall?.[0]) { const [sd, a] = this.wall, k = (1 - clamp(a / 8, 0, 1)) * (ix * sd < -.75 ? .3 : 1), n = this.C.pts[Math.min(this.idx + 1, this.C.pts.length - 1)], m = this.C.pts[Math.max(0, this.idx - 1)], l = Math.hypot(n[0] - m[0], n[2] - m[2]) || 1, u = sd * k * 11 * dt; this.x -= (n[2] - m[2]) / l * u; this.z += (n[0] - m[0]) / l * u; this.yaw += sd * k * .5 * dt; }
-    this.clearance(); const safe = this.t < 1.2;
+    this.clearance(); const safe = this.t < 1.2 || this.grace > 0; if (this.grace > 0) this.grace -= dt;
     if (safe && this.agl < 2) this.y = height(this.x, this.z) + 2;
     else if (this.agl < 1.0 || (this.tree && !safe)) { this.state = 'crash'; this.ev.push(['crash']); return; }
     const o = this.C.pts[this.idx], away = Math.hypot(this.x - o[0], this.z - o[2]);

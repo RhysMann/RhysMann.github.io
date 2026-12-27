@@ -1,9 +1,9 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=45';
-import { W, height } from './world.js?v=45';
-import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=45';
+import * as S from './shaders.js?v=46';
+import { W, height } from './world.js?v=46';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=46';
 
 const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
