@@ -1,5 +1,5 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=46';
-import { TREELINE, GROUND } from './places.js?v=46';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=48';
+import { TREELINE, GROUND } from './places.js?v=48';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------
@@ -319,18 +319,22 @@ vec3 airL(vec3 n){ vec3 F=vec3(uLR.z,0.,-uLR.x); vec3 d=vec3(dot(n,uLR),n.y,dot(
 #endif
  uniform vec3 uC1,uC2,uC3; uniform float uRel,uGhost,uSheen;
 // helmet and goggles (tools/scans/helmet.py). h: across, towards the face, towards the crown, in metres
-vec3 gTint; float gMir=0.;
+vec3 gTint; float gMir=0.; uniform vec3 uH1,uH2,uHL; uniform vec2 uHK; // the helmet's shell, its second colour, the lens; how much of a mirror it is, and its pattern
 float hbox(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 vec3 weave(vec2 p,float k,inout vec3 N,vec3 V){ vec2 g=p*420.,i=floor(g); float a=mod(i.x+i.y,4.)<2.?1.:0.; vec2 f=fract(g)-.5; float fade=smoothstep(.55,.15,fwidth(g.x)+fwidth(g.y)); float s=pow(max(1.-abs((a>.5?f.x:f.y))*1.5,0.),1.5); return mix(vec3(.022),mix(vec3(.010),vec3(.050,.052,.058),s*(a>.5?1.:.62)),fade*k); }
 void gear(float m,vec3 h,vec3 V,inout vec3 N,out vec3 alb,out float ro,out float f0){ float ax=abs(h.x),aa=fwidth(h.y)+fwidth(h.z)+fwidth(h.x)+.0003; vec2 sd=vec2(h.y,h.z); vec3 nz=texture2D(uNoise,h.xy*9.+h.z*5.).rgb-.5;
-  if(m<1.5){ float q=h.z-.42*h.y-.10*ax; vec3 w=vec3(.56,.565,.57); alb=w;
+  if(m<1.5){ float q=h.z-.42*h.y-.10*ax; vec3 w=uH1; alb=w; float pt=uHK.y; if(pt<.5){
     alb=mix(alb,uC1,smoothstep(-aa,aa,q-.016)); alb=mix(alb,uC2,smoothstep(-aa,aa,q-.0215)*smoothstep(-aa,aa,.0315-q)); alb=mix(alb,uC3,smoothstep(-aa,aa,q-.036)*smoothstep(-aa,aa,.0395-q)); // the flash that sweeps up from the jaw
     alb=mix(alb,w,smoothstep(-aa,aa,q-.098+.25*max(ax-.034,0.))*smoothstep(-aa,aa,.118-q-.25*max(ax-.034,0.))); // a band over the back of the crown
-    vec3 cf=weave(vec2(h.x,h.y),1.,N,V); float cw=.0345-.05*max(-h.y-.05,0.); alb=mix(cf,alb,smoothstep(-aa,aa,max(ax-cw,.035-h.z))); alb=mix(alb,uC2,smoothstep(-aa,aa,ax-cw)*smoothstep(-aa,aa,cw+.0028-ax)*step(.035,h.z));
+    vec3 cf=weave(vec2(h.x,h.y),1.,N,V); float cw=.0345-.05*max(-h.y-.05,0.); alb=mix(cf,alb,smoothstep(-aa,aa,max(ax-cw,.035-h.z))); alb=mix(alb,uC2,smoothstep(-aa,aa,ax-cw)*smoothstep(-aa,aa,cw+.0028-ax)*step(.035,h.z)); }
+    else if(pt<1.5) alb=mix(alb,uH2,smoothstep(-aa,aa,q+.030-.022*abs(sin(h.y*46.+ax*30.))-.35*max(ax-.05,0.))); // flames running back
+    else if(pt<2.5) alb=mix(alb,uH2,smoothstep(-aa,aa,.0135-abs(ax-.026))*step(-.02,h.z)); // two stripes over the top
+    else if(pt<3.5) alb=mix(alb,uH2,smoothstep(-aa*20.,aa*20.,sin(h.y*92.)*sin(h.z*92.+h.x*40.))*step(.0,h.z)); // checks
+    else alb=mix(weave(vec2(h.x+h.y,h.z),1.,N,V)*1.4,uH2,smoothstep(-aa,aa,.0045-abs(q-.026)));
     float j=h.z+.0565; if(h.y>0.) alb=mix(weave(vec2(h.x+h.y,h.z),1.,N,V),alb,smoothstep(-aa,aa,j)); // carbon jaw
     float ep=hbox(vec2(h.y+.018+.25*(h.z+.02),h.z+.030),vec2(.046,.040),.017); if(ax>.06){ alb=mix(weave(sd,1.,N,V),alb,smoothstep(-aa,aa,ep)); vec2 cp=vec2(h.y+.020,h.z+.030); float bd=hbox(cp,vec2(.0175),.004),cr=min(hbox(cp,vec2(.0110,.0036),.0002),hbox(cp,vec2(.0036,.0110),.0002)); alb=mix(vec3(.42,.006,.010),alb,smoothstep(-aa,aa,bd)); alb=mix(vec3(.62),alb,smoothstep(-aa,aa,cr)); vec2 sc=vec2(abs(h.y+.026)-.034,abs(h.z+.030)-.028); float bo=length(sc)-.0030; alb=mix(vec3(.16),alb,smoothstep(-aa,aa,bo)); }
-    float sc=texture2D(uNoise,vec2(h.y*3.+h.x*17.,h.z*21.)).b; alb*=1.+nz.x*.10; alb=mix(alb,alb*.75+.05,smoothstep(.72,.80,sc)*.35); ro=.17+.10*max(nz.y,0.)+.12*smoothstep(.70,.80,sc); f0=.055; }
-  else if(m<2.5){ alb=vec3(.010,.008,.012); ro=.05; f0=.06; float nv=max(dot(N,V),0.),k=clamp((h.z-.02)/.09+.5,0.,1.); vec3 hot=mix(vec3(1.0,.20,.05),vec3(1.0,.62,.12),k); gTint=mix(mix(vec3(.30,.16,1.0),hot,smoothstep(.10,.62,nv)),vec3(1.),pow(1.-nv,5.)); gMir=.80; if(ax>.115&&h.z>.06){ gTint=vec3(.35,.30,.6); gMir=.25; } }
+    float sc=texture2D(uNoise,vec2(h.y*3.+h.x*17.,h.z*21.)).b; alb*=1.+nz.x*.10; alb=mix(alb,alb*.75+.05,smoothstep(.72,.80,sc)*.35); ro=.17+.10*max(nz.y,0.)+.12*smoothstep(.70,.80,sc); f0=.055; if(uHK.x>0.){ float me=1.; if(h.y>0.) me*=smoothstep(-aa,aa,j); if(ax>.06) me*=smoothstep(-aa,aa,ep); gTint=mix(vec3(.02),alb*mix(vec3(1.45),vec3(2.3,1.45,.9),clamp((alb.r-alb.b)*1.6,0.,1.)),me); ro=mix(ro,.13,me); gMir=.86*me; alb*=1.-.9*me; } }
+  else if(m<2.5){ alb=vec3(.010,.008,.012); ro=.05; f0=.06; float nv=max(dot(N,V),0.),k=clamp((h.z-.02)/.09+.5,0.,1.); vec3 hot=mix(uHL*vec3(1.,.57,.62),min(uHL*vec3(1.,1.77,1.5),vec3(1.)),k); gTint=mix(mix(vec3(.30,.16,1.0),hot,smoothstep(.10,.62,nv)),vec3(1.),pow(1.-nv,5.)); gMir=.80; if(ax>.115&&h.z>.06){ gTint=vec3(.35,.30,.6); gMir=.25; } }
   else if(m<8.5){ alb=weave(sd+h.x,.55,N,V)*.8; ro=.30+nz.x*.12; f0=.05; }
   else { vec2 r=abs(fract(vec2(h.z*560.,(h.y+h.x)*560.))-.5); float fd=smoothstep(3.,.9,distance(uCam,vP)),y=h.z-(.018-.16*max(-h.y-.02,0.)); alb=mix(vec3(.014),uC2,smoothstep(aa,-aa,abs(y)-.0085)); alb=mix(alb,uC3,smoothstep(aa,-aa,abs(abs(y)-.0125)-.0012)); float a=atan(h.x,-h.y)*.13; vec2 p=vec2(mod(a,.030)-.015,y); float ch=abs(p.x-abs(p.y)*.8+.002)-.0024; alb=mix(alb,vec3(.014),smoothstep(aa,-aa,max(ch,abs(y)-.0062))); alb*=1.-.35*fd*smoothstep(.25,.5,max(r.x,r.y)); ro=.78; f0=.03; } }
 // what a mirror lens sees: sky, a jagged skyline, the ground
