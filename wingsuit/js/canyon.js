@@ -1,6 +1,6 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js';
+import { W, N, PX, HALF, height } from './world.js?v=32';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -24,6 +24,19 @@ function straighten(p, S, m) {
 // how far the cliff stands back from the foot of the wall at height h: same formula in GORGE_V
 export const lean = (s, h, side) => 2 + 13 * (1 - Math.exp(-Math.max(0, h) / 75)) + 2.2 * sm(27, 31, h + 5 * Math.sin(s * .013 + side)) + 2.8 * sm(57, 62, h + 7 * Math.sin(s * .009 + side * 2)) + .9 * Math.sin(s * .067 + h * .05 + side * 3) + .6 * Math.sin(s * .151 - h * .09);
 
+// Open country: the flight line snakes, and at every turn something stands where the straight way would have gone.
+const SNAKE = { 4: [12, 430], 5: [5, 520], 6: [15, 470] }; // sideways metres, metres a full swing
+function weave(S, kind, w, ab, L, starts) {
+  const n = S.length, off = new Float32Array(n), turns = [], calm = new Float32Array(n); let d = 0;
+  for (let i = 0; i < n; i++) { d = w[i] > .001 || S[i] < 820 || starts.some(q => S[i] > q - 40 && S[i] < q + 200) ? 0 : d + S[i] - S[Math.max(0, i - 1)]; calm[i] = d; } d = 0; for (let i = n - 1; i >= 0; i--) { d = w[i] > .001 || S[i] > L - 460 || starts.some(q => S[i] > q - 40 && S[i] < q + 200) ? 0 : d + (i < n - 1 ? S[i + 1] - S[i] : 0); calm[i] = sm(30, 170, Math.min(calm[i], d)); }
+  let A = 0, ph = 0; for (let i = 1; i < n; i++) { const [a, l] = SNAKE[kind[i]] || [0, 470], ds = S[i] - S[i - 1]; A += (a * (1 - .75 * ab[i]) - A) * Math.min(1, ds / 90); ph += ds / l; off[i] = A * calm[i] * Math.sin(ph * 6.2832); const q = (ph * 2) % 1; if (q >= .5 && (ph - ds / l) * 2 % 1 < .5 && calm[i] > .3) turns.push({ i, sd: Math.sin(ph * 6.2832) > 0 ? 1 : -1, a: Math.abs(off[i]) }); }
+  return { off, turns };
+}
+
+// the start: a rock tower over the first snowfield. a: metres out in front of the edge, b: to the side
+export const RISE = 230;
+const tower = (a, b, x, z, Y) => { const q = Math.atan2(b, -a) * 9, rib = 13 * n1(q, 71) + 6 * n1(q * 2.7, 72) + 5 * n1((x + z) / 19, 73); return a > 0 ? Y - 22 - a * 6.2 - Math.max(0, b - 15 + rib * .5) * 2.6 + rib * .7 : Y - 2 - Math.max(0, Math.hypot(a * .8, b) - 20 + rib * .6) * (2.3 + .9 * n1(q * .6, 74)) - rib * .5; };
+
 // def.gorge = { start, half: floor half-width, wall: height, sway, wave: metres }, def.mix = order of section kinds
 export function carve(defs) {
   const jobs = defs.map(d => {
@@ -34,10 +47,11 @@ export function carve(defs) {
     // held corners always have walls to follow
     for (let i = 0, m = 0; i < n; i++) if (arc[i]) { let j = i; while (j < n && arc[j]) j++; const k = p[i][1] > 2600 ? 2 - (m & 1) : m & 1 ? 1 : 3; for (; i < j; i++) if (S[i] > g.start && S[i] < L - 420) kind[i] = k; m++; }
     for (let i = 0; i < n;) { let j = i; while (j < n && kind[j] === kind[i]) j++; if (i > 0 && j < n && S[j - 1] - S[i] < 240) for (let k = i; k < j; k++) kind[k] = kind[i - 1]; i = j; }
-    const w = blur(kind.map(k => WALL(k) ? 1 : 0), 24), ab = blur(arc, 30), fo = blur(kind.map(k => DROP[k]), 12), ease = blur(w, 40).map((v, i) => v * (1 - ab[i])), mat = [5, 3, 2, 4].map(k => blur(kind.map(q => q === k ? 1 : 0), 5)), path = p.map((q, i) => {
-      const a = p[Math.max(0, i - 3)], b = p[Math.min(n - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = ease[i] * g.sway * Math.sin(S[i] / g.wave * 6.2832); return [q[0] - (b[2] - a[2]) / l * o, q[1], q[2] + (b[0] - a[0]) / l * o, S[i], w[i], ab[i], kind[i], fo[i], mat.map(m => m[i])];
+    const w0 = blur(kind.map(k => WALL(k) ? 1 : 0), 24), plan = d.plan; if (plan) for (let i = 0, q = 0; i < n; i++) { while (q < plan.length - 1 && S[i] >= plan[q + 1][0]) q++; if (S[i] >= plan[0][0]) kind[i] = KIND[plan[q][1]]; }
+    const w = blur(kind.map(k => WALL(k) ? 1 : 0), 24), ab = blur(arc, 30), fo = blur(kind.map(k => DROP[k]), 12), ease = blur(w0, 40).map((v, i) => v * (1 - ab[i])), mat = [5, 3, 2, 4].map(k => blur(kind.map(q => q === k ? 1 : 0), 5)), { off: wv, turns } = plan ? weave(S, kind, w, ab, L, d.starts) : { off: null, turns: [] }, path = p.map((q, i) => {
+      const a = p[Math.max(0, i - 3)], b = p[Math.min(n - 1, i + 3)], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = ease[i] * g.sway * Math.sin(S[i] / g.wave * 6.2832) + (wv ? wv[i] : 0); const u = [q[0] - (b[2] - a[2]) / l * o, q[1], q[2] + (b[0] - a[0]) / l * o, S[i], w[i], ab[i], kind[i], fo[i], mat.map(m => m[i])]; u[10] = !!plan; return u;
     });
-    return { d, path, L };
+    return { d, path, L, turns };
   });
   const H = W.h, cut = new Uint8Array(N * N), D = new Float32Array(N * N), I = new Int32Array(N * N), at = c => (c + .5) * PX - HALF, idx = v => Math.round((v + HALF) / PX - .5);
   // nearest point of a flight line for every texel within R of it
@@ -57,20 +71,26 @@ export function carve(defs) {
     W.lines[d.id] = path;
   }
   // every line stays open, also where two courses cross; open sections get level ground to skim, trees either side or a road
-  for (const { d, path, L } of jobs) near(path, 120, () => true, (o, i, r, side) => {
+  for (const { d, path, L, turns } of jobs) { near(path, d.plan ? 270 : 120, () => true, (o, i, r, side) => {
     const p = path[i], a = half(d.gorge, L, p, side) + BACK, b = back(L, p, side), F = foot(p) - 2.5 * p[4], can = sm(.3, .8, p[4]), s = p[3], k = p[6]; if (s < 9) return;
-    if (can < 1 && k >= 4) { const t = (1 - sm(k === 5 ? 9 : 16, k === 4 ? 62 : 44, r)) * (1 - can); H[o] = lerp(H[o], F - (k === 5 ? 1.7 : 0), t); }
-    const open = F - 60 * sm(6, 40, s) * (1 - sm(90, 360, s)) + Math.max(0, r - (s < 170 ? 34 + s * .1 : 30)) * (s < 170 ? 1.6 : k === 4 ? .5 : 1.15), wall = F + 240 * sm(a, a + b * 1.25, r) + (r > a + b * 1.25 ? 200 : 0), lim = lerp(open, wall, can); if (H[o] > lim) H[o] = lim;
-    if (k === 4 && p[4] < .2) { const gap = 12.5 + 7 * n1(s / 38, side + 31) + 5 * (1 - s / L); W.forest[o] = r < gap ? 0 : 255; } else if (r < (k === 5 ? 21 : 24)) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else if (k === 5 && r < 95 && p[1] < 2150 && n1(s / 160, side + 41) > .38) W.forest[o] = Math.max(W.forest[o], 210);
+    if (can < 1 && k >= 4) { const t = (1 - sm(k === 5 ? 9 : 16, d.plan ? 135 : k === 4 ? 62 : 44, r)) * (1 - can); H[o] = lerp(H[o], F - (k === 5 ? 1.7 : 0), t); }
+    const bowl = d.plan && s > 900 && k >= 4, roll = bowl ? (.75 + .6 * n1(s / 210, side + 61)) * (Math.max(0, r - 26) * .34 + Math.max(0, r - 120) * .55) : 0, open = F - 60 * sm(6, 40, s) * (1 - sm(90, 360, s)) + (bowl ? roll : Math.max(0, r - (s < 170 ? 34 + s * .1 : 30)) * (s < 170 ? 1.6 : k === 4 ? .5 : 1.15)), wall = F + 240 * sm(a, a + b * 1.25, r) + (r > a + b * 1.25 ? 200 : 0), lim = lerp(open, wall, can); if (H[o] > lim) H[o] = lim;
+    if (d.plan && k >= 4 && p[4] < .2 && p[1] < 2260) { // woods, clearings and single firs
+      const fresh = d.starts.some(q => s > q - 60 && s < q + 330) ? 12 : 0, gap = fresh + (k === 4 ? 22 + 5 * n1(s / 38, side + 31) : k === 5 ? 19 : 23 + 9 * n1(s / 60, side + 33)), x = at(o % N), z = at(o / N | 0), clump = n1(x / 34 + 7 * n1(z / 41, 71), 72) * .55 + n1(z / 29 + 5 * n1(x / 37, 73), 74) * .45, want = k === 4 ? r < 75 || clump > .34 : clump > (r < 60 ? .53 : .50);
+      if (r < gap) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else W.forest[o] = want ? 255 : 0;
+    } else if (k === 4 && p[4] < .2) { const gap = 12.5 + 7 * n1(s / 38, side + 31) + 5 * (1 - s / L); W.forest[o] = r < gap ? 0 : 255; } else if (r < (k === 5 ? 21 : 24)) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else if (k === 5 && r < 95 && p[1] < 2150 && n1(s / 160, side + 41) > .38) W.forest[o] = Math.max(W.forest[o], 210);
   });
+    // a knot of firs at every other turn, right where a straight line would take you
+    for (const [q, t] of turns.entries()) { const p = path[t.i]; if (p[1] > 2230 || p[6] === 5 || !(q % 2) === (p[6] === 4)) { t.rock = p[6] !== 5; continue; } const a = path[t.i - 2], b = path[t.i + 2], l = Math.hypot(b[0] - a[0], b[2] - a[2]), e = -t.sd * 21, x = p[0] - (b[2] - a[2]) / l * e, z = p[2] + (b[0] - a[0]) / l * e, ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let c = -1; c < 2; c++) if (Math.hypot(at(ci + c) - p[0], at(cj + j) - p[2]) > 17.5) { W.forest[(cj + j) * N + ci + c] = 255; cut[(cj + j) * N + ci + c] = 0; } }
+  }
   // the launch: a plateau behind the scanned ledge, then nothing
   W.ledges = {};
   for (const { d, path } of jobs) {
-    const p = path[0], q = path[8], l = Math.hypot(q[0] - p[0], q[2] - p[2]), dx = (q[0] - p[0]) / l, dz = (q[2] - p[2]) / l, Y = p[1], k = 13, ci = idx(p[0]), cj = idx(p[2]); W.ledges[d.id] = [p[0] + dx * 5, Y, p[2] + dz * 5, Math.atan2(dx, -dz)];
-    for (let j = cj - k; j <= cj + k; j++) for (let c = ci - k; c <= ci + k; c++) { const x = at(c) - p[0], z = at(j) - p[2], a = x * dx + z * dz, b = Math.abs(x * dz - z * dx), o = j * N + c; if (a > 0) { if (a < 60) H[o] = Math.min(H[o], Y - 40 - a * 1.6 + Math.max(0, b - 34) * 1.6); } else { const r = Math.hypot(a * .8, b), t = 1 - sm(9, 52, r); H[o] = lerp(H[o], Y - 1.9 + 2.2 * n1(c * .9 + j * 1.3, 2) + Math.min(9, r * .16), t); } if (Math.hypot(a, b) < 34) { W.forest[o] = 0; cut[o] = 1; } }
+    const p = path[0], q = path[8], l = Math.hypot(q[0] - p[0], q[2] - p[2]), dx = (q[0] - p[0]) / l, dz = (q[2] - p[2]) / l, up = d.plan ? RISE : 0, Y = p[1], k = up ? 42 : 13, ci = idx(p[0]), cj = idx(p[2]); W.ledges[d.id] = [p[0] + dx * 5, Y + up, p[2] + dz * 5, Math.atan2(dx, -dz)];
+    for (let j = cj - k; j <= cj + k; j++) for (let c = ci - k; c <= ci + k; c++) { const x = at(c) - p[0], z = at(j) - p[2], a = x * dx + z * dz, b = Math.abs(x * dz - z * dx), o = j * N + c; if (a > 0) { if (a < 60 && b < 89) H[o] = Math.min(H[o], Y - 40 - a * 1.6 + Math.max(0, b - 34) * 1.6); if (up) H[o] = Math.max(H[o], tower(a, b, x, z, Y + up)); } else { const r = Math.hypot(a * .8, b), t = 1 - (up ? sm(9, 24, r) : sm(9, 52, r)); if (up) H[o] = Math.max(H[o], tower(a, b, x, z, Y + up)); H[o] = lerp(H[o], Y + up - 1.9 + 2.2 * n1(c * .9 + j * 1.3, 2) + Math.min(9, r * .16), t); } if (Math.hypot(a, b) < 34) { W.forest[o] = 0; cut[o] = 1; } }
   }
   W.cut = cut; W.gorge = {}; W.things = {};
-  for (const { d, path, L } of jobs) {
+  for (const { d, path, L, turns } of jobs) {
     // everything the cliff mesh and the collision need, one column per 6 m of course
     const n = path.length, G = { n, L, a: new Float32Array(n * 2), F: new Float32Array(n), top: new Float32Array(n * 2), R: new Float32Array(n * 2) }, tex = G.tex = new Float32Array(n * 4 * 4);
     for (let i = 0; i < n; i++) { const p = path[i], q = path[Math.max(0, i - 1)], e = path[Math.min(n - 1, i + 1)], l = Math.hypot(e[0] - q[0], e[2] - q[2]) || 1, rx = -(e[2] - q[2]) / l, rz = (e[0] - q[0]) / l, F = foot(p); G.F[i] = F; G.R[i * 2] = rx; G.R[i * 2 + 1] = rz;
@@ -81,12 +101,14 @@ export function carve(defs) {
     // things to dodge: standing rocks, stone viaducts, road furniture
     const T = W.things[d.id] = { rocks: [], arches: [], posts: [], lamps: [] }; let last = 0, sd = 1, seed = 0;
     for (let i = 40; i < n - 90; i++) { const p = path[i], k = p[6], s = p[3], rx = G.R[i * 2], rz = G.R[i * 2 + 1], put = (off, r, tall) => { const x = p[0] + rx * off, z = p[2] + rz * off; let y = 1e9; for (let q = 0; q < 6; q++) y = Math.min(y, height(x + Math.cos(q * 1.047) * r * .62, z + Math.sin(q * 1.047) * r * .62)); T.rocks.push({ x, z, y: Math.max(y, height(x, z) - r * .7), r, h: r * tall, m: seed % 7, a: n1(seed * 1.7, 5) * 6.28 }); seed++; };
-      if (k === 6 && p[4] < .15 && s > 900) { const gap = lerp(92, 66, s / L); if (s - last > gap) { last = s; sd = -sd; const R = 11 + 9 * n1(s, 5); put(sd * (R * .95 + 9 + 5 * n1(s, 3) + 7 * (1 - s / L)), R, 1.25 + .9 * n1(s, 7)); put(-sd * (30 + 22 * n1(s, 9)), 8 + 11 * n1(s, 10), .8 + 1.1 * n1(s, 12)); put(sd * (56 + 30 * n1(s, 13)), 7 + 10 * n1(s, 14), .8 + .8 * n1(s, 15)); for (let q = 0; q < 3; q++) put((q - 1) * 9 + 6 * n1(s, 16 + q), 1.2 + 1.8 * n1(s, 20 + q), .7); } }
+      if (d.plan) { const t = turns.find(t => t.i === i && t.rock); if (t && p[4] < .05) { const R = 9 + 5 * n1(s, 5), o = -t.sd; put(o * (R * .95 + 17 + 3 * n1(s, 3) + 3 * (1 - s / L)), R, 1.2 + .9 * n1(s, 7)); put(-o * (R * .8 + 18 + 9 * n1(s, 9)), 6 + 8 * n1(s, 10), .9 + 1.1 * n1(s, 12)); if (k === 6) { put(o * (46 + 30 * n1(s, 13)), 7 + 9 * n1(s, 14), .8 + .8 * n1(s, 15)); for (let q = 0; q < 3; q++) put((q - 1) * 9 + 6 * n1(s, 16 + q), 1.2 + 1.8 * n1(s, 20 + q), .7); } }
+        else if (k >= 4 && k !== 5 && p[4] < .05 && s > 900 && i % 13 === 0) put((n1(s, 81) < .5 ? -1 : 1) * (20 + 26 * n1(s, 82)), 2.5 + 6 * n1(s, 83) ** 2, .8 + .8 * n1(s, 84)); }
+      else if (k === 6 && p[4] < .15 && s > 900) { const gap = lerp(92, 66, s / L); if (s - last > gap) { last = s; sd = -sd; const R = 11 + 9 * n1(s, 5); put(sd * (R * .95 + 9 + 5 * n1(s, 3) + 7 * (1 - s / L)), R, 1.25 + .9 * n1(s, 7)); put(-sd * (30 + 22 * n1(s, 9)), 8 + 11 * n1(s, 10), .8 + 1.1 * n1(s, 12)); put(sd * (56 + 30 * n1(s, 13)), 7 + 10 * n1(s, 14), .8 + .8 * n1(s, 15)); for (let q = 0; q < 3; q++) put((q - 1) * 9 + 6 * n1(s, 16 + q), 1.2 + 1.8 * n1(s, 20 + q), .7); } }
       if ((k === 5 || k === 3) && p[4] < .2 === (k === 5) && s > 1500 && (T.arches.length ? s - T.arches[T.arches.length - 1].s : 999) > (k === 5 ? 330 : 420) && path[i + 25][6] === k && path[i - 15][6] === k && !p[5] && (() => { const h = j => Math.atan2(path[j + 3][0] - path[j][0], path[j + 3][2] - path[j][2]), t = h(i - 22) - h(i + 4), u = h(i - 9) - h(i + 4), f = v => Math.abs(Math.atan2(Math.sin(v), Math.cos(v))); return f(t) < .28 && f(u) < .12; })()) T.arches.push({ i, s, x: p[0], z: p[2], F: G.F[i], rx, rz, top: p[1] + 13 + 6 * n1(s, 8), span: 13.5 + 3 * (1 - s / L) });
       if (k === 5 && p[4] < .5 && i % 5 === 0) T.lamps.push([p[0] + rx * 5.6, G.F[i], p[2] + rz * 5.6, Math.atan2(rx, rz)]); }
   }
   const c = W.chalets, keep = []; for (let i = 0; i < c.length; i += 3) if (!jobs.some(({ path }) => path.some((q, j) => j % 5 === 0 && Math.hypot(q[0] - c[i], q[2] - c[i + 1]) < (q[4] > .01 ? 140 : 34)))) keep.push(c[i], c[i + 1], c[i + 2]);
   // hamlets beside the road
-  for (const { path } of jobs) path.forEach((p, i) => { if (p[6] !== 5 || p[4] > .05 || i % 7 || p[1] > 2100 || n1(p[3] / 150, 51) < .45) return; const sd = i % 2 ? 1 : -1, q = path[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, o = sd * (19 + 16 * n1(i, 52)), x = p[0] - (q[2] - p[2]) / l * o, z = p[2] + (q[0] - p[0]) / l * o; keep.push(x, z, Math.round((Math.atan2(q[2] - p[2], q[0] - p[0]) + (n1(i, 53) - .5) * .5) * 100)); const ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) W.forest[(cj + j) * N + ci + k] = 0; });
+  for (const { path } of jobs) path.forEach((p, i) => { if (!(p[6] === 5 || p[6] === 6 && p[10]) || p[4] > .05 || i % 7 || p[1] > 2160 || n1(p[3] / 150, 51) < .45) return; const sd = i % 2 ? 1 : -1, q = path[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, o = sd * (19 + 16 * n1(i, 52)), x = p[0] - (q[2] - p[2]) / l * o, z = p[2] + (q[0] - p[0]) / l * o; keep.push(x, z, Math.round((Math.atan2(q[2] - p[2], q[0] - p[0]) + (n1(i, 53) - .5) * .5) * 100)); const ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) W.forest[(cj + j) * N + ci + k] = 0; });
   W.chalets = keep;
 }

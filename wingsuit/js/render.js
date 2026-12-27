@@ -1,13 +1,13 @@
-import * as THREE from 'three';
-import * as S from './shaders.js';
-import { spruce } from './spruce.js';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js';
+import * as THREE from '../vendor/three.module.min.js';
+import * as S from './shaders.js?v=32';
+import { spruce, fir } from './spruce.js?v=32';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=32';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
 export const QUALITY = {
   low: { mp: .5, out: 1, msaa: 0, shade: 1024, near: 0, far: 900, cloud: 0, shadow: false, grid: 1.9, hi: 0, fir3: 38 },
-  medium: { mp: 1, out: 2.3, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1, fir3: 62 },
+  medium: { mp: .85, out: 1.7, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1, fir3: 62 },
   high: { mp: 2.1, out: 4.2, msaa: 4, shade: 2048, near: 190, far: 1800, cloud: 34, shadow: true, grid: 1.35, hi: 1, fir3: 95 },
 };
 const HAL = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -17,6 +17,11 @@ export const MOODS = {
   afternoon: { sk: 1.35, el: 47, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
   noon: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
   golden: { sk: 1.6, el: 24, sky: 2, src: 12.9, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.10, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
+  // the detailed gorge's own hours: the sun stands where its light was baked
+  gRise: { sk: 1.5, el: 24, sky: 2, src: 12.9, az: 75, turb: 1.7, haze: 6.5e-5, cl: [.54, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.1, con: 0, ts: [0, .06, .25], th: [.35, .14, -.12] },
+  gSet: { sk: 1.9, el: 17, sky: 2, src: 12.9, az: 248, turb: 2.2, haze: 8.5e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: 1, exp: .33, sat: 1.1, con: 0, ts: [.05, 0, .30], th: [.55, .12, -.30] },
+  gDusk: { sk: 1.5, el: 17, sky: 3, src: 7.8, az: 248, turb: 1.8, haze: 7e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .42, sat: 1.1, con: 0, ts: [.12, 0, .45], th: [.45, 0, .12] },
+  gNight: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 3e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1, con: 0, ts: [0, 0, 0], th: [0, 0, 0] },
   alpenglow: { sk: 1.7, el: 11, sky: 3, src: 7.8, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.10, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
 };
 
@@ -28,16 +33,18 @@ function transmittance(alt, dirY, turb) {
   return bR.map((k, i) => Math.exp(-(k * r + 4.4e-6 * turb * m + bO[i] * z)));
 }
 
+const clampF = v => v > 0 ? Math.min(v, 6e4) : 0;
 export class Renderer {
   constructor(canvas, q) {
+    this.quality = q;
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-    r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false;
+    r.autoClear = false; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.info.autoReset = false; r.capabilities.maxTextures = r.getContext().getParameter(r.getContext().MAX_COMBINED_TEXTURE_IMAGE_UNITS); // the 16 a phone allows are per stage; three counts both together
     if (!r.getContext().getExtension('EXT_color_buffer_float') && !r.getContext().getExtension('EXT_color_buffer_half_float')) throw new Error('This device cannot render to floating-point targets.');
     this.cam = new THREE.PerspectiveCamera(70, 1, 1, 90000); this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true;
     this.q = { ...QUALITY[q] }; this.scale = 1; this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fs.frustumCulled = false;
     this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.frame = 0; this.shadowMeshes = [];
     const t = W.tex, v = x => ({ value: x });
-    this.U = { uH: v(t.h), uHF: v(t.hf), uDet: v(t.det), uNoise: v(t.noise), uMask: v(t.mask), uBase: v(null), uBaseF: v(null), uShade: v(null), uSky: v(null),
+    this.U = { uDim: { value: 1 }, uBack: v(new THREE.Vector3()), uMouth: v([new THREE.Vector3(), new THREE.Vector3()]), uH: v(t.h), uHF: v(t.hf), uDet: v(t.det), uNoise: v(t.noise), uMask: v(t.mask), uBase: v(null), uBaseF: v(null), uShade: v(null), uSky: v(null),
       uSun: v(V3(0, 1, 0)), uSunCol: v(V3()), uAmb: v(V3()), uBounce: v(V3()), uCam: v(V3()), uTime: v(0), uHazeK: v(5e-5), uCloudShadow: v(.5),
       uSM: v(null), uSMat: v(new THREE.Matrix4()), uSMOn: v(0) };
     this.post = { exp: 1, mb: 1, flash: 0, hurt: 0, ca: .012, desat: 0 };
@@ -49,7 +56,7 @@ export class Renderer {
 
   bakeBase() {
     const u = { uT: { value: null }, uPx: { value: 0 }, uN: { value: 0 }, uAO: { value: 2.5 } }, m = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.BAKE_BASE, uniforms: u, depthTest: false });
-    const o = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 };
+    const o = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: this.quality === 'high' ? 8 : 4 };
     const a = this.rt(N, N, o), b = this.rt(FN, FN, o);
     u.uT.value = W.tex.h; u.uPx.value = PX; u.uN.value = N; this.pass(m, a);
     u.uT.value = W.tex.hf; u.uPx.value = FPX; u.uN.value = FN; u.uAO.value = 1.5; this.pass(m, b);
@@ -63,6 +70,7 @@ export class Renderer {
     this.skyMat.uniforms.uTurb.value = m.turb; this.pass(this.skyMat, this.skyRT); U.uSky.value = this.skyRT.texture;
     // ambient = cosine-weighted average of the sky we just rendered
     const buf = new Uint16Array(384 * 192 * 4), amb = [0, 0, 0]; let w = 0; this.r.readRenderTargetPixels(this.skyRT, 0, 0, 384, 192, buf);
+    if (!buf.some(v => v)) { const g = this.r.getContext(), F = new Float32Array(buf.length); this.r.setRenderTarget(this.skyRT); g.readPixels(0, 0, 384, 192, g.RGBA, g.FLOAT, F); F.forEach((v, i) => { buf[i] = THREE.DataUtils.toHalfFloat(clampF(v)); }); } // some phone chips only hand back full floats
     for (let y = 97; y < 192; y += 3) { const s = (y + .5) / 96 - 1, el = s * s * Math.PI / 2, k = Math.sin(el) * Math.cos(el) * s; for (let x = 0; x < 384; x += 8) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) amb[c] += Math.min(THREE.DataUtils.fromHalfFloat(buf[o + c]), 12) * k; w += k; } }
     U.uAmb.value.set(...amb).multiplyScalar(3.3 / w); const s = U.uSunCol.value, A = U.uAmb.value;
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
@@ -75,7 +83,7 @@ export class Renderer {
     if (this.house) this.house.material.uniforms.uNight.value = m.el < 8 ? 1.6 : m.el < 16 ? .5 : 0;
   }
   buildSky() {
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uClear: { value: 1 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uSkyLo: { value: V3(1, 1, 1) }, uSkyHi: { value: V3(1, 1, 1) }, uClear: { value: 1 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
     this.sky.frustumCulled = false; this.sky.renderOrder = 5; this.scene.add(this.sky);
   }
   buildTerrain() {
@@ -92,36 +100,52 @@ export class Renderer {
     const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uKD: { value: t.kd }, uKN: { value: t.kn }, uKG: { value: t.grain }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
     this.terrU = shared;
     for (let l = 0; l < 10; l++) {
-      const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } });
-      const o = new THREE.Mesh(l ? g1 : g0, m); o.frustumCulled = false; o.renderOrder = l; this.scene.add(o); this.levels.push(o);
+      const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } }, { defines: { ...(W.firs && { FIRS: 1 }), ...(this.quality !== 'high' && { LITE: 1 }) } });
+      const o = new THREE.Mesh(l ? g1 : g0, m); o.frustumCulled = false; o.renderOrder = 4.5 + l * .01; /* after everything that stands on it: hidden ground costs nothing */ this.scene.add(o); this.levels.push(o);
     }
   }
   // only the trees in view, nearest shapes in full; places come from the same lattice the GPU uses
   updateFirs() {
-    const c = this.cam.position, R = this.q.fir3 + 12, e = this.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, full = this.q.fir3 < 50 ? 14 : 26, half = Math.min(1.45, Math.atan(Math.tan(this.cam.fov * .00873) * this.cam.aspect) + .12), cs = Math.cos(half);
-    if (this.firAt.size > 6000) this.firAt.clear(); for (const f of this.firs) f.c = 0;
+    const c = this.cam.position, R = this.q.fir3 + 12, e = this.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, full = this.q.fir3 < 50 ? W.firs ? 20 : 14 : 26, half = Math.min(1.45, Math.atan(Math.tan(this.cam.fov * .00873) * this.cam.aspect) + .12), cs = Math.cos(half);
+    if (this.firAt.size > 6000) this.firAt.clear(); for (const f of this.firs) f.c = 0; const see = [];
     const steep = Math.abs(e[9]) > .6, i0 = Math.floor((c.x - R) / TREE_CELL), i1 = Math.floor((c.x + R) / TREE_CELL), j0 = Math.floor((c.z - R) / TREE_CELL), j1 = Math.floor((c.z + R) / TREE_CELL);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i * 65536 + j; let t = this.firAt.get(k); if (t === undefined) { t = treeAt(i, j); if (t) { const a = hash3(i, j), b = hash3(i + 7919, j); t.a = b[1] * 6.2832; t.t = b[2]; t.p = t.x * .05 + t.z * .07 + a[0] * 3; } this.firAt.set(k, t); } if (!t) continue;
       const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d >= R || (!steep && d > 9 && ((dx + fx / fl * 6) * fx + (dz + fz / fl * 6) * fz) / fl < (d + 6) * cs - 6)) continue;
-      const f = this.firs[(t.t >= .8 ? 1 : 0) + (d > full ? 2 : 0)], o = f.c * 4; if (f.c >= f.n) continue; f.b[0].array.set([t.x, t.y, t.z, t.h], o); f.b[1].array.set([t.a, t.t, t.p, d], o); f.c++;
+      see.push([d, t]);
+    }
+    see.sort((a, b) => a[0] - b[0]); for (const [d, t] of see) { // nearest first, so what they hide is never painted
+      const f = this.firs[(t.t >= (W.firs ? .6 : .8) ? 1 : 0) + (d > full ? 2 : 0)], o = f.c * 4; if (f.c >= f.n) continue; f.b[0].array.set([t.x, t.y, t.z, t.h], o); f.b[1].array.set([t.a, t.t, t.p, d], o); f.c++;
     }
     for (const f of this.firs) { f.g.instanceCount = f.c; f.m.visible = f.c > 0; for (const b of f.b) { b.clearUpdateRanges(); b.addUpdateRange(0, f.c * 4); b.needsUpdate = true; } }
   }
+  // far trees: only the places the camera can see, nearest first, from lists made once per direction
+  aimTrees() {
+    const e = this.cam.matrixWorld.elements, fy = -e[9], g = this.flat.geometry, n = this.flatN, put = (a, c) => { if (g.attributes.cell !== a) { g.setAttribute('cell', a); g.instanceCount = c; this.flat.material.uniforms.uAim.value = a === this.flatAll ? 0 : 1; g._maxInstanceCount = n * n; } };
+    if (Math.abs(fy) > .55) return put(this.flatAll, n * n);
+    const S = 24, t = Math.tan(this.cam.fov * .00873), half = Math.atan(t * Math.hypot(this.cam.aspect, 1)) + .09 + Math.PI / S + Math.abs(fy) * .45, hb = Math.ceil(half / .12), sec = ((Math.round(Math.atan2(-e[8], e[10]) / (2 * Math.PI) * S) % S) + S) % S, key = sec * 100 + hb; let q = this.flatSec.get(key);
+    if (!q) {
+      if (!this.flatRing) { const a = [], R = this.q.far / TREE_CELL + 1.5; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i - (n >> 1), z = j - (n >> 1), d = x * x + z * z; if (d < R * R) a.push([d, x, z]); } a.sort((p, q) => p[0] - q[0]); this.flatRing = a; }
+      const an = sec / S * 2 * Math.PI, dx = Math.sin(an), dz = -Math.cos(an), c = Math.cos(Math.min(Math.PI, hb * .12)), out = []; for (const [d, x, z] of this.flatRing) if (d < 36 || x * dx + z * dz > Math.sqrt(d) * c - 2) out.push(x, z);
+      q = new THREE.InstancedBufferAttribute(new Int16Array(out), 2); if (this.flatSec.size > 40) this.flatSec.clear(); this.flatSec.set(key, q);
+    }
+    put(q, q.count);
+  }
   updateTerrain() {
     const c = this.cam.position;
+    if (this.trim && (this.trimAt ||= V3(1e9)).distanceTo(c) > 12) { this.trimAt.copy(c); const L = [], C = W.chalets, M = new THREE.Matrix4(); for (let i = 0; i < C.length / 3; i++) { const d = Math.hypot(C[i * 3] - c.x, C[i * 3 + 1] - c.z); if (d < 230) L.push([d, i]); } L.sort((a, b) => a[0] - b[0]).splice(16); L.forEach(([, i], k) => { this.house.getMatrixAt(i, M); this.trim.setMatrixAt(k, M); }); this.trim.count = L.length; this.trim.instanceMatrix.needsUpdate = true; }
     this.levels.forEach((o, l) => { const s = this.q.grid * 2 ** l, u = o.material.uniforms; u.uS.value = s; u.uC.value.set(Math.round(c.x / s / 2) * 2, Math.round(c.z / s / 2) * 2); });
   }
   buildTrees() {
     const q = this.q, geo = grid => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const c = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { c[i * 2] = i % grid; c[i * 2 + 1] = i / grid | 0; } g.setAttribute('cell', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = grid * grid; return g; };
-    const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
-      const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: depth ? { DEPTH: 1 } : a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
-    const flat = mk(q.far, false); flat.material.uniforms.uR0.value = q.fir3; this.scene.add(flat);
+    const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uAim: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
+      const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: { ...(depth ? { DEPTH: 1 } : a2c && { A2C: 1 }), ...(W.firs && { FIRS: 1 }) }, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
+    const flat = mk(q.far, false); flat.material.uniforms.uR0.value = q.fir3; this.scene.add(flat); this.flat = flat; this.flatAll = flat.geometry.attributes.cell; this.flatN = Math.ceil(q.far * 2 / TREE_CELL) + 2; this.flatSec = new Map();
     // whole 3D spruces around the camera; the flat ones take over past fir3 metres
     this.firs = [0, 1, 2, 3].map(i => {
-      const s = spruce(i & 1, i > 1), g = new THREE.InstancedBufferGeometry(), n = 420, b = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
+      const s = W.firs ? fir(W.firs, i) : spruce(i & 1, i > 1), g = new THREE.InstancedBufferGeometry(), n = 420, b = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
       g.setAttribute('position', new THREE.BufferAttribute(s.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(s.U, 2)); g.setAttribute('k', new THREE.BufferAttribute(s.K, 3)); g.setIndex(new THREE.BufferAttribute(s.I, 1)); g.setAttribute('at', b[0]); g.setAttribute('ab', b[1]); g.instanceCount = 0;
-      const a2c = q.msaa > 0, m = new THREE.Mesh(g, this.mat(S.SPRUCE_V, S.SPRUCE_F, { uR1: { value: q.fir3 }, uSp: { value: W.tex.sp }, uSpN: { value: W.tex.spN }, uBark: { value: W.tex.bark } }, { side: THREE.DoubleSide, defines: a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return { g, b, m, n, c: 0 };
+      const a2c = q.msaa > 0, m = new THREE.Mesh(g, this.mat(S.SPRUCE_V, S.SPRUCE_F, { uR1: { value: q.fir3 }, uSp: { value: W.tex.sp }, uSpN: { value: W.tex.spN }, uBark: { value: W.tex.bark } }, { side: THREE.DoubleSide, defines: { ...(a2c && { A2C: 1 }), ...(W.firs && { FIRS: 1 }) }, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return { g, b, m, n, c: 0 };
     }); this.firAt = new Map();
     if (q.shadow) this.shadowMeshes.push(mk(q.near, true));
   }
@@ -130,11 +154,23 @@ export class Renderer {
     const w = 4, l = 5, h = 5.2, r = 8.2, y0 = -4; quad([-w, y0, l], [w, y0, l], [w, h, l], [-w, h, l], 0); quad([w, y0, -l], [-w, y0, -l], [-w, h, -l], [w, h, -l], 0); quad([w + .02, y0, l], [w + .02, y0, -l], [w + .02, h, -l], [w + .02, h, l], 0); quad([-w - .02, y0, -l], [-w - .02, y0, l], [-w - .02, h, l], [-w - .02, h, -l], 0);
     quad([-w, h, l], [w, h, l], [0, r, l], [0, r, l], 0); quad([w, h, -l], [-w, h, -l], [0, r, -l], [0, r, -l], 0);
     const e = 1.3, k = (r - h) / w, L = l + 1.5, W2 = w + e, he = h - e * k; for (const s of [1, -1]) { const A = [s * W2, he, s * L], B = [s * W2, he, -s * L], C = [0, r + .25, -s * L], D = [0, r + .25, s * L]; quad(A, B, C, D, 1); quad(D.map((v, i) => i == 1 ? v - .3 : v), C.map((v, i) => i == 1 ? v - .3 : v), B.map((v, i) => i == 1 ? v - .3 : v), A.map((v, i) => i == 1 ? v - .3 : v), 1, .4); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('mat', new THREE.Float32BufferAttribute(mt, 1)); g.setAttribute('aAo', new THREE.Float32BufferAttribute(ao, 1));
-    const c = W.chalets, cnt = c.length / 3, u = { uNight: { value: 0 }, uFlut: { value: 0 }, uSpread: { value: 0 } }, m = this.house = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.HOUSE_F, u, { side: THREE.DoubleSide }), cnt), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0);
+    const base = p.length / 3; if (W.firs) { // balcony with flower boxes, rafters, ridge beam, chimney
+      const box = (x0, x1, y0, y1, z0, z1, m, o = 1) => { quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], m, o); quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], m, o); quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], m, o); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], m, o); quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], m, o); quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], m, o * .5); };
+      box(-4.1, 4.1, 2.62, 2.78, l, l + 1.25, 2); box(-4.1, 4.1, 3.62, 3.74, l + 1.13, l + 1.27, 2); for (let i = 0; i <= 20; i++) box(-4.1 + i * .405, -3.93 + i * .405, 2.78, 3.62, l + 1.17, l + 1.22, 2); for (const x of [-4.1, 3.94]) box(x, x + .16, 2.62, 5.1, l + 1.1, l + 1.26, 2);
+      for (let i = 0; i < 4; i++) { const x = -3.8 + i * 1.98; box(x, x + 1.6, 3.4, 3.62, l + 1.24, l + 1.46, 2); for (let k = 0; k < 7; k++) { const a = x + .02 + k * .225, d = .5 + .5 * Math.sin(i * 7 + k * 2.4); box(a, a + .21, 3.56, 3.76 + .16 * d, l + 1.22, l + 1.5 + .08 * d, 3); } }
+      box(-.14, .14, r - .32, r - .02, -L, L, 2); for (const s of [1, -1]) for (const x of [-4, 3.8]) box(x, x + .2, h - .3, h - .06, s > 0 ? l : -L, s > 0 ? L : -l, 2, .7); box(1.3, 2.15, r - 1.6, r + .95, -2.2, -1.35, 4); box(1.2, 2.25, r + .95, r + 1.05, -2.3, -1.25, 4);
+      // poles across the shingles, weighed down with stones, and a cap along the ridge
+      const top = x => r + .25 - Math.abs(x) * (r + .25 - he) / W2; box(-.3, .3, r + .2, r + .3, -L, L, 2);
+      for (const s of [1, -1]) for (const q of [1.5, 3, 4.6]) { const x = s * q, y = top(x); box(x - .06, x + .06, y - .04, y + .1, -L, L, 2); for (let i = 0; i < 6; i++) { const t = Math.sin(i * 12.9 + q * 78.2 + s) * 43.7 % 1, z = -L + .7 + i * (2 * L - 1.4) / 5 + t * .5, a = .19 + .09 * Math.abs(t); box(x - a - s * .1, x + a - s * .1, y - .1, y + .2 + .1 * Math.abs(t), z - a * 1.2, z + a * 1.2, 4); } }
+      for (const s of [1, -1]) for (const e2 of [L]) { const z = s * e2, A = [s * W2, he - .28, z], B = [0, r - .03, z], C = [0, r + .25, z], D = [s * W2, he, z], A2 = [-s * W2, he - .28, z], D2 = [-s * W2, he, z]; quad(A, B, C, D, 2); quad(B, A2, D2, C, 2); }
+    }
+    const part = (i, j) => { const g = new THREE.BufferGeometry(); for (const [k, v, c] of [['position', p, 3], ['normal', n, 3], ['mat', mt, 1], ['aAo', ao, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v.slice(i * c, j * c), c)); return g; }, g = part(0, base);
+    const c = W.chalets, cnt = c.length / 3, u = { uNight: { value: 0 }, uFlut: { value: 0 }, uSpread: { value: 0 }, uHW: { value: null }, uHR: { value: null } }, m = this.house = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.HOUSE_F, u, { side: THREE.DoubleSide, defines: W.firs ? { FIRS: 1 } : {} }), cnt), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = V3(0, 1, 0);
+    if (W.firs) for (const [k, f] of [['uHW', 'hut_w'], ['uHR', 'hut_r']]) u[k].value = new THREE.TextureLoader().load('hd/' + f + '.webp', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; });
     this.houses = new Map();
     for (let i = 0; i < cnt; i++) { const x = c[i * 3], z = c[i * 3 + 1], y = height(x, z), s = .85 + (i * 37 % 50) / 90; q.setFromAxisAngle(up, -c[i * 3 + 2] / 100 + Math.PI / 2); M.compose(V3(x, y - .3, z), q, V3(s, s * .95, s * 1.1)); m.setMatrixAt(i, M); const k = (Math.floor(x / 32)) + ',' + Math.floor(z / 32); (this.houses.get(k) || this.houses.set(k, []).get(k)).push([x, y, z, s]); }
     m.frustumCulled = false; this.scene.add(m);
+    if (p.length / 3 > base) { const f = this.trim = new THREE.InstancedMesh(part(base, p.length / 3), m.material, 16); f.frustumCulled = false; f.count = 0; this.scene.add(f); } // only the houses you can see it on wear it
     const d = new THREE.InstancedMesh(g, this.mat(S.MESH_V, S.DEPTH_F, u, { defines: { DEPTH: 1 }, side: THREE.DoubleSide }), cnt); d.instanceMatrix = m.instanceMatrix; d.frustumCulled = false; this.shadowMeshes.push(d);
   }
   // Waterfalls down the Lauterbrunnen walls (Staubbach and neighbours): find the lip, hang a sheet
@@ -169,7 +205,7 @@ export class Renderer {
     this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
     this.adaptMat = fsm(S.ADAPT_F, { uT: v(null), uPrev: v(null), uK: v(1) }); this.adapt = [0, 1].map(() => this.rt(1, 1)); this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
-    this.finalMat = fsm(S.FINAL_F, { uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
+    this.finalMat = fsm(S.FINAL_F, { uFilm: v(new THREE.Vector2()), uNightG: v(0), uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
   }
   resize(w, h) {
     this.w = w; this.h = h; const dpr = devicePixelRatio || 1, fit = mp => Math.sqrt(mp * 1e6 / (w * h)), po = Math.min(dpr, fit(this.q.out)), pr = Math.min(po * 1.25, fit(this.q.mp) * this.scale, dpr * (dpr < 1.5 ? 1.25 : 1)); this.pr = pr; this.r.setPixelRatio(po); this.r.setSize(w, h, false);
@@ -183,7 +219,7 @@ export class Renderer {
   setScale(s) { this.scale = s; this.resize(this.w, this.h); }
   render(time, focus) {
     const r = this.r, U = this.U, cam = this.cam, P = this.post, m = this.mood; r.info.reset(); this.frame++; cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uTime.value = time;
-    const snap = this.cut; this.updateTerrain(); this.updateFirs(); this.renderShadow(focus || cam.position);
+    const snap = this.cut; this.updateTerrain(); this.updateFirs(); this.aimTrees(); this.renderShadow(focus || cam.position);
     // draw a fraction of a pixel off centre; everything after this uses the straight camera
     const P0 = cam.projectionMatrix.clone(), jn = this.frame % 16 + 1, jx = HAL(jn, 2) - .5, jy = HAL(jn, 3) - .5; cam.projectionMatrix.elements[8] -= jx * 2 / this.rw; cam.projectionMatrix.elements[9] -= jy * 2 / this.rh;
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, cam); cam.projectionMatrix.copy(P0);

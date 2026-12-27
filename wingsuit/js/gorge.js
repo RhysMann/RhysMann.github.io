@@ -1,14 +1,14 @@
 // The corridor you fly through: real vertical cliffs, rivers, ice and road, drawn as one strip that follows
 // the flight line. The shape comes from canyon.js, the rock relief from photo-scanned cliffs (tools/scans).
-import * as THREE from 'three';
-import * as S from './shaders.js';
-import { W } from './world.js';
+import * as THREE from '../vendor/three.module.min.js';
+import * as S from './shaders.js?v=32';
+import { W } from './world.js?v=32';
 
 const SPAN = 16; // path points (6 m) per piece
 const LODS = [[72, 84, 3], [26, 40, 5], [10, 18, 14]]; // steps along, steps up, number of pieces
 export class Gorge {
   constructor(R) {
-    this.R = R; this.u = { uPath: { value: null }, uPN: { value: 1 }, uKD: { value: W.tex.kd }, uKN: { value: W.tex.kn }, uKG: { value: W.tex.grain }, uMD: R.terrU.uMD, uMN: R.terrU.uMN, uSat: R.terrU.uSat, uRD: { value: W.tex.road }, uSnowLine: R.terrU.uSnowLine, uHi: R.terrU.uHi };
+    this.R = R; this.u = { uHD: { value: new THREE.Vector2() }, uPath: { value: null }, uPN: { value: 1 }, uKD: { value: W.tex.kd }, uKN: { value: W.tex.kn }, uKG: { value: W.tex.grain }, uMD: R.terrU.uMD, uMN: R.terrU.uMN, uSat: R.terrU.uSat, uRD: { value: W.tex.road }, uSnowLine: R.terrU.uSnowLine, uHi: R.terrU.uHi };
     const mk = depth => R.mat(S.GORGE_V, depth ? S.DEPTH_F : S.GORGE_F, this.u, { side: THREE.DoubleSide, defines: depth ? { DEPTH: 1 } : {} }), m = mk(false), md = mk(true);
     this.sets = LODS.map(([nx, ny, cnt], l) => {
       const g = new THREE.InstancedBufferGeometry(), p = [], id = [], nf = Math.max(3, ny >> 3), nc = Math.max(2, ny >> 4), row = []; for (let i = 0; i <= nf; i++) row.push(i / nf); for (let i = 1; i <= ny; i++) row.push(1 + i / ny); for (let i = 1; i <= nc; i++) row.push(2 + i / nc);

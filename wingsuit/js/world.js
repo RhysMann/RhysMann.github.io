@@ -1,6 +1,7 @@
 // World data: real elevation + satellite imagery of the Jungfrau region.
 // x = east, z = south, y = metres above sea level. Origin: UTM32N 420200 / 5158700.
-import * as THREE from 'three';
+import * as THREE from '../vendor/three.module.min.js';
+import { mobile, png, slim, lean } from './web.js?v=32';
 
 export const HALF = 7000, N = 2048, PX = 2 * HALF / N;       // inner map
 export const FHALF = 32000, FN = 1024, FPX = 2 * FHALF / FN; // far map
@@ -14,6 +15,7 @@ const loadImg = src => new Promise((res, rej) => {
   const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src;
 });
 function pixels(img) {
+  if (img.data) return img.data;
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   return g.getImageData(0, 0, c.width, c.height).data;
@@ -28,8 +30,9 @@ function decodeHeight(img, n, q) {
   }
   return out;
 }
-function tex(img, { srgb = false, repeat = false, aniso = 8, mip = true } = {}) {
-  const t = new THREE.Texture(img); t.flipY = false; t.needsUpdate = true; t.anisotropy = aniso;
+const ANISO = mobile ? 4 : 8; // phones pay for every extra read at a slant
+function tex(img, { srgb = false, repeat = false, aniso = ANISO, mip = true, clear = false } = {}) {
+  const t = new THREE.Texture(clear ? img : slim(img)); t.flipY = false; t.needsUpdate = true; t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (!mip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
@@ -37,8 +40,9 @@ function tex(img, { srgb = false, repeat = false, aniso = 8, mip = true } = {}) 
 }
 // photo-scanned materials packed into one array texture: cliff, broken cliff, scree, alpine rock, meadow, snow
 function layers(imgs, srgb, n = 1024) {
+  if (lean) { n >>= 1; imgs = imgs.map(slim); }
   const a = new Uint8Array(n * n * 4 * imgs.length); imgs.forEach((im, i) => a.set(pixels(im), i * n * n * 4));
-  const t = new THREE.DataArrayTexture(a, n, n, imgs.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  const t = new THREE.DataArrayTexture(a, n, n, imgs.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = ANISO;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 function floatTex(a, n) {
@@ -49,11 +53,12 @@ function floatTex(a, n) {
 export async function loadWorld(progress, carve) {
   const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'grain.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
+  if (typeof location !== 'undefined' && (window.NW_HD || /[?&]hd\b/.test(location.search))) { const X = { 'fir.webp': 'fir_f', 'fir_n.webp': 'fir_fn', 'spruce.webp': 'fir_d', 'spruce_n.webp': 'fir_n', 'bark.webp': 'fir_b', 'm1_d.webp': 'm1_d', 'm1_n.webp': 'm1_n', ...Object.fromEntries([0, 2, 3].flatMap(i => ['d', 'n'].map(k => [`m${i}_${k}.webp`, `m${i}_${k}`]))) }; names.forEach((n, i) => { if (X[n]) names[i] = '../hd/' + X[n] + '.webp'; }); W.firs = await fetch('hd/firs.bin').then(r => { if (!r.ok) throw new Error('Could not load the trees'); return r.arrayBuffer(); }); } // the scanned firs
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
   const json = f => fetch('assets/' + f).then(r => { if (!r.ok) throw new Error('Could not load ' + f); return r.json(); }).then(tick);
   const [imgs, chalets, courses] = await Promise.all([
-    Promise.all(names.map(n => loadImg('assets/' + n).then(tick))), json('chalets.json'), json('courses.json')]);
+    Promise.all(names.map(n => (/^height/.test(n) ? png : loadImg)('assets/' + n).then(tick))), json('chalets.json'), json('courses.json')]);
   const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, sp, spN, bark, grain, k0, k1, k0n, k1n, road, s0, s1, s2, s3, ...scans] = imgs;
   W.h = decodeHeight(hi, N, .2); W.hf = decodeHeight(hf, FN, 1);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
@@ -68,7 +73,7 @@ export async function loadWorld(progress, carve) {
   const mc = document.createElement('canvas'); mc.width = mc.height = N; const mg = mc.getContext('2d'), mi = new ImageData(mp, N, N); for (let i = 0; i < N * N; i++) mp[i * 4 + 1] = W.cut[i] ? 0 : W.forest[i]; mg.putImageData(mi, 0, 0);
   W.tex = {
     h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mc),
-    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), sky: [s0, s1, s2, s3].map(s => { const t = tex(s, { aniso: 1, mip: false }); t.wrapS = THREE.RepeatWrapping; return t; }), road: tex(road, { repeat: true, aniso: 16 }), kd: layers([k0, k1], true, 2048), kn: layers([k0n, k1n], false, 2048), fir: tex(fir, { srgb: true, aniso: 4 }), firN: tex(firN, { aniso: 2 }), sp: tex(sp, { srgb: true, aniso: 4 }), spN: tex(spN, { aniso: 2 }), grain: tex(grain, { repeat: true, aniso: 8 }), bark: tex(bark, { srgb: true, repeat: true, aniso: 4 }), snow: tex(snow, { repeat: true, aniso: 16 }),
+    md: layers(scans.filter((_, i) => !(i & 1)), true), mn: layers(scans.filter((_, i) => i & 1), false), sky: [s0, s1, s2, s3].map(s => { const t = tex(s, { aniso: 1, mip: false }); t.wrapS = THREE.RepeatWrapping; return t; }), road: tex(road, { repeat: true, aniso: 16 }), kd: layers([k0, k1], true, 2048), kn: layers([k0n, k1n], false, 2048), fir: tex(fir, { srgb: true, aniso: 4, clear: true }), firN: tex(firN, { aniso: 2 }), sp: tex(sp, { clear: true, srgb: true, aniso: 4 }), spN: tex(spN, { aniso: 2 }), grain: tex(grain, { repeat: true, aniso: 8 }), bark: tex(bark, { srgb: true, repeat: true, aniso: 4 }), snow: tex(snow, { repeat: true, aniso: 16 }),
     det: tex(detail, { repeat: true, aniso: 1 }), noise: tex(noise, { repeat: true, aniso: 1 }), vol: volumeNoise(),
   };
 }
