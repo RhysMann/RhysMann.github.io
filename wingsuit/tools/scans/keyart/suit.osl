@@ -1,0 +1,27 @@
+// the wingsuit and helmet, ported from the game's own shader; point cloud attributes come in as inputs
+float S(float a,float b,float v){ float t=clamp((v-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
+float crease(vector p){ vector q=p+.045*vector(sin(p[1]*11.),sin(p[2]*8.3+1.7),sin(p[0]*13.+.6))+.018*vector(sin(p[2]*27.),sin(p[0]*31.),sin(p[1]*23.)); float a=sin(q[1]*34.+q[0]*19.+2.1*sin(q[2]*12.+q[0]*7.)),b=sin(q[1]*21.-q[0]*31.+q[2]*17.+1.4*sin(q[1]*9.)); float m=.5+.5*sin(q[0]*9.+q[1]*5.)*sin(q[1]*7.+q[2]*6.); a=1.-abs(a); b=1.-abs(b); return a*a*(.35+.65*m)+b*b*(1.-.6*m)*.8; }
+float hbox(float x,float y,float bx,float by,float r){ float qx=abs(x)-bx+r,qy=abs(y)-by+r; return hypot(max(qx,0.),max(qy,0.))+min(max(qx,qy),0.)-r; }
+color weave(float x,float y){ float gx=x*420.,gy=y*420.; float a=mod(floor(gx)+floor(gy),4.)<2.?1.:0.; float f=a>.5?mod(gx,1.)-.5:mod(gy,1.)-.5; float s=pow(max(1.-abs(f)*1.5,0.),1.5); return mix(color(.010),color(.050,.052,.058),s*(a>.5?1.:.62)); }
+shader suit(point P0=0,float M=0,float seam=0,color C1=color(.2404,.0035,.0029),color C2=color(.4223,.1298,.0035),color C3=color(.0035,.0642,.2095),
+  output color Col=0,output float Rough=.6,output float Metal=0,output float Coat=0,output float Sheen=0,output float H=0,output color Tint=1,output float Trans=0){
+  float x=abs(P0[0]),z=P0[2],y=P0[1]; float n1=noise("perlin",P0*9.),n2=noise("perlin",P0*38.),n3=noise("perlin",P0*3.1+7.); float e=.0012; H=0;
+  if(M<.5){ float ch=z+x*.62; color c=C1; float p1=S(-e,e,ch-.02)*S(-e,e,.27-ch),p2=S(-e,e,ch-.285)*S(-e,e,.335-ch),p3=S(-e,e,x-.70-.25*(z+.35)),p4=S(-e,e,z-.62),p5=S(-e,e,-.40-z-.55*x);
+    c=mix(c,C2,p1); c=mix(c,color(.40,.40,.39),p2); c=mix(c,C3,p3); c=mix(c,C2,p4); c=mix(c,C3,p5*step(.19,x));
+    float cut=min(min(min(abs(ch-.02),abs(ch-.27)),min(abs(ch-.285),abs(ch-.335))),min(abs(x-.70-.25*(z+.35)),abs(z-.62))); float sd=min(seam*.03,cut);
+    c*=.95+.18*n1+.08*n2; c=mix(c,c*.6+color(.030,.026,.020),S(.1,.6,n3+z*.2)*.25);
+    normal On=transform("object",N); float wx=abs(On[0]),wy=abs(On[1]),wz=abs(On[2]); float tu=wz>wx&&wz>wy?P0[0]:wx>wy?z:P0[0],tv=wz>wx&&wz>wy?z:y; float rx=abs(mod(tu*150.,1.)-.5),rz=abs(mod(tv*150.,1.)-.5); float rip=S(.40,.48,max(rx,rz)); c*=1.-.07*rip;
+    c*=1.-.45*S(.0055,0,sd); float th=S(.0010,.0004,abs(sd-.0055))*step(.42,mod((x+z)*150.,1.)); c=mix(c,c*1.5+.05,th*.7); float th2=S(.0010,.0004,abs(sd-.0095))*step(.42,mod((x+z)*150.,1.)); c=mix(c,c*1.5+.05,th2*.7);
+    Col=c; Rough=.52+.1*n2; Sheen=.04; H=.0045*crease(vector(P0[0]*1.5,z*2.1,y*1.5))-.0020*S(.005,0,sd)+.0006*th+.00010*rip+.0009*n2; Trans=.10; }
+  else if(M>.5&&M<2.5||M>7.5){ float hz=z,hy=(z*.40776-(y-.118))/.91309,hx=P0[0]; float ax=x,aa=.00025;
+    if(M<1.5){ float q=hz-.42*hy-.10*ax; color w=color(.56,.565,.57); color a=w; a=mix(a,C1,S(-aa,aa,q-.016)); a=mix(a,C2,S(-aa,aa,q-.0215)*S(-aa,aa,.0315-q)); a=mix(a,C3,S(-aa,aa,q-.036)*S(-aa,aa,.0395-q)); float b2=.25*max(ax-.034,0.); a=mix(a,w,S(-aa,aa,q-.098+b2)*S(-aa,aa,.118-q-b2));
+      float cw=.0345-.05*max(-hy-.05,0.); a=mix(weave(hx,hy),a,S(-aa,aa,max(ax-cw,.035-hz))); a=mix(a,C2,S(-aa,aa,ax-cw)*S(-aa,aa,cw+.0028-ax)*step(.035,hz)); if(hy>0) a=mix(weave(hx+hy,hz),a,S(-aa,aa,hz+.0565));
+      float ep=hbox(hy+.018+.25*(hz+.02),hz+.030,.046,.040,.017); if(ax>.06){ a=mix(weave(hy,hz),a,S(-aa,aa,ep)); float cx=hy+.020,cy=hz+.030,bd=hbox(cx,cy,.0175,.0175,.004),cr=min(hbox(cx,cy,.0110,.0036,.0002),hbox(cx,cy,.0036,.0110,.0002)); a=mix(color(.42,.006,.010),a,S(-aa,aa,bd)); a=mix(color(.62),a,S(-aa,aa,cr)); }
+      float sc=noise("perlin",vector(hx*60.,hy*18.,hz*190.)); a=mix(a,a*.75+.05,S(.45,.6,sc)*.4); Col=a; Rough=.28+.12*S(.4,.6,sc); Coat=1; H=.0001*n2; }
+    else if(M<2.5){ Metal=1; Rough=.035; float k=clamp((hz-.02)/.09+.5,0,1); Col=mix(color(1.0,.22,.06),color(1.0,.62,.14),k); }
+    else if(M<8.5){ Col=weave(hy+hx,hz)*.8; Rough=.35; Coat=.6; }
+    else { float s=hz-(.018-.16*max(-hy-.02,0.)); color a=mix(color(.014),C2,S(aa,-aa,abs(s)-.0085)); a=mix(a,C3,S(aa,-aa,abs(abs(s)-.0125)-.0012)); float an=atan2(hx,-hy)*.13; float px=mod(an,.030)-.015; float c2=abs(px-abs(s)*.8+.002)-.0024; a=mix(a,color(.014),S(aa,-aa,max(c2,abs(s)-.0062))); Col=a; Rough=.8; H=.0004*max(abs(mod(hz*560.,1.)-.5),abs(mod((hy+hx)*560.,1.)-.5)); } }
+  else if(M<3.5){ float cx=abs(mod(P0[0]*260.,1.)-.5),cz=abs(mod(z*260.,1.)-.5); color a=color(.012,.013,.015)*(1.+n2*.5)*(1.-.25*S(.36,.5,max(cx,cz))); a=mix(a,C2,S(0,.002,x-.092)*.9); a=mix(a,C3,S(.0022,.0008,abs(x-.088))); Col=a; Rough=.7; Sheen=.2; H=.004*crease(P0*1.3)+.0003*max(cx,cz); }
+  else if(M<5.5){ Col=color(.014,.014,.015)*(1.+n2); Rough=.55; H=.0012*n2+.003*crease(P0*2.); }
+  else if(M<6.5){ Col=C3*.9; Rough=.6; H=.001*n2; }
+  else { Col=color(.30,.31,.32); Rough=.45; Metal=.6; } }

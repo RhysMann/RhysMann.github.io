@@ -8,16 +8,17 @@
 <meta name="theme-color" content="#0c0d0f">
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo_i.woff2" crossorigin>
-<link rel="preload" as="image" href="assets/load.webp">
-<link rel="stylesheet" href="style.css?v=37">
+<link rel="preload" as="image" href="assets/load_t.webp" media="(max-aspect-ratio:1/1)">
+<link rel="preload" as="image" href="assets/load_w.webp" media="(min-aspect-ratio:1001/1000)">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
 
-<div id="load"><h1>Nordwand</h1><p id="loadtxt">Surveying the Bernese Alps</p><div class="bar"><i id="loadbar"></i></div></div>
+<div id="load"><div class="art"></div><h1>Nordwand</h1><div class="bar"><i id="loadbar"></i></div><div class="lt"><p id="loadtxt">Surveying the Bernese Alps</p><b id="loadpct">0%</b></div></div>
 
 <section id="menu" class="screen" hidden>
-  <header><h1>Nordwand</h1><button id="daily" class="txt">Daily jump</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
+  <header><h1>Nordwand</h1><button id="daily" class="txt">Daily jump</button><button id="best10" class="txt">Leaderboard</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
   <div class="dock">
     <div class="picks">
       <button class="pk" data-p="where"><small>Where</small><b id="pwhere"></b></button>
@@ -29,11 +30,11 @@
   <div id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="pkt"><h2 id="pkt"></h2><button id="pkx" class="ico" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button><div class="slabs" id="slabs" role="radiogroup"></div></div>
 </section>
 
-<div id="gog" hidden aria-hidden="true"><i></i></div>
+<div id="gog" hidden aria-hidden="true"><i></i><b></b></div>
 <section id="hud" hidden aria-live="off">
   <div class="tl"><div id="score">0</div><div id="best"></div></div>
   <div class="tr"><span id="time">0.0</span><small id="gates"></small></div>
-  <div id="prog"><i></i><b id="ghostdot"></b><b id="rd0" class="rd"></b><b id="rd1" class="rd"></b></div>
+  <div id="prog"><i></i><b id="ghostdot"></b></div>
   <div id="multi"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle id="ring" cx="50" cy="50" r="44" pathLength="100"/></svg><strong id="mult">×1</strong></div>
   <div id="call"></div><div id="pop"></div>
   <div class="bl"><strong id="spd">0</strong><small>km/h</small></div>
@@ -41,7 +42,7 @@
   <div class="br"><strong id="agl">0</strong><small>m to rock</small></div>
   <div id="mark" aria-hidden="true"><b id="markd"></b><i></i></div>
   <div id="arrow" aria-hidden="true"><i></i><b id="arrowd"></b></div>
-  <div id="place"><b>1st</b><small>of 3</small></div><div id="riv0" class="riv" aria-hidden="true"></div><div id="riv1" class="riv" aria-hidden="true"></div>
+  <div id="place"><b>1st</b><small>of 3</small></div><ol id="board" aria-label="Race order"><li></li><li></li><li></li></ol><div id="riv0" class="riv" aria-hidden="true"></div><div id="riv1" class="riv" aria-hidden="true"></div>
   <div id="hint"></div>
   <button id="pausebtn" aria-label="Pause"></button>
   <button id="viewbtn" aria-label="Goggles view" aria-pressed="false"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M5 2h22q4 0 4 5v4q0 7-7 7h-2q-3 0-4-3-2-3-4 0-1 3-4 3H8q-7 0-7-7V7q0-5 4-5z"/></svg></button>
@@ -58,8 +59,10 @@
 
 <section id="over" class="screen" hidden>
   <div class="card"><h2 id="otitle"></h2><p id="osub"></p><div id="oscore">0</div><div id="omedals"></div><dl id="ostats"></dl><p id="ounlock"></p>
-  <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
+  <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="ranks" class="alt">Leaderboard</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
 </section>
+
+<section id="lb" class="screen" role="dialog" aria-modal="true" aria-labelledby="lbh" hidden><div class="card"><div class="top"><h2 id="lbh">Leaderboard</h2><button id="lbx" class="go">Done</button></div><div class="lbf"><select id="lbs" aria-label="Place"></select><label>Your name<input id="lbn" maxlength="14" placeholder="You" autocomplete="nickname" enterkeyhint="done"></label></div><p id="lbt"></p><ol id="lbl"></ol></div></section>
 
 <section id="turn" role="dialog" aria-labelledby="turnt" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="40" y="18" width="40" height="76" rx="7"/><path d="M54 27h12"/></svg><h2 id="turnt">Turn your phone sideways</h2><p>The game is made for a wide screen. If nothing happens, switch off rotation lock.</p><button id="upright" class="alt">Play upright anyway</button></section>
 
@@ -71,10 +74,10 @@
   <label><span>Flight line</span><input type="checkbox" id="sline"></label><label><span>Show my best run</span><input type="checkbox" id="sghost"></label>
   <label><span>Control height yourself</span><input type="checkbox" id="sman"></label><label id="linv"><span>Swap up and down</span><input type="checkbox" id="sinv"></label></div>
   <p class="help">Press Space, click or tap to jump off the edge. Steer left and right with the mouse, arrow keys, A and D, a gamepad, or by dragging on a touch screen. Height is automatic. Press Space or Shift, click, or tap Boost for one big burst of speed. Fly through three rings to charge the next one. V switches the goggles view. R restarts, Esc pauses.</p>
-  <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Imagery: contains modified Copernicus Sentinel data 2022, 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
+  <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Yosemite, Zion and Grand Canyon terrain: U.S. Geological Survey. Imagery: contains modified Copernicus Sentinel data 2021 to 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
   </div></section>
 <script nomodule>document.getElementById('loadtxt').textContent='This browser is too old for the game. Please update it, or open the game in a recent Chrome, Edge, Firefox or Safari.'</script>
 <script>window.NW_HD=1</script>
-<script type="module" src="js/main.js?v=37"></script>
+<script type="module" src="js/main.js?v=43"></script>
 </body>
 </html>
