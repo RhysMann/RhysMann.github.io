@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=44';
-import { spruce, fir } from './spruce.js?v=44';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=44';
+import * as S from './shaders.js?v=45';
+import { spruce, fir } from './spruce.js?v=45';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=45';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined

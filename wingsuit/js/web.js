@@ -1,3 +1,4 @@
+import { LIGHT } from './small.js?v=45';
 // Everything that differs between browsers and devices lives here.
 const UA = navigator.userAgent, num = re => { const m = UA.match(re); return m ? +m[1] : 0; };
 export const chromium = /Chrom(e|ium)\//.test(UA) && !/Edge\//.test(UA);
@@ -7,9 +8,13 @@ export const mobile = /[?&]phone/.test(location.search) || /Android|iPhone|iPad|
 // older Safari and Firefox ignore or refuse the options that keep a bitmap's numbers untouched; a plain image keeps them
 const plain = typeof createImageBitmap === 'undefined' || (ios && ios < 17) || (safari && safari < 17) || (firefox && firefox < 98) || /[?&]plain/.test(location.search);
 const image = u => new Promise((y, n) => { const i = new Image(); i.onload = () => y(i); i.onerror = () => n(new Error('Could not load ' + u)); i.src = u; });
+// downloads asked for ahead of time, all at once, so nothing waits in line behind something else. Each is handed over once, then forgotten
+const held = new Map(); export function warm(L) { for (let u of L) { u = light(u); if (held.has(u)) continue; const p = fetch(u).then(r => r.ok ? r.blob() : Promise.reject(new Error('Could not load ' + u))); p.catch(() => {}); held.set(u, p); } }
+async function pull(u) { const p = held.get(u); if (p) { held.delete(u); try { return new Response(await p); } catch { /* ask again */ } } const r = await fetch(u); if (!r.ok) throw new Error('Could not load ' + u.split('?')[0]); return r; }
 export async function picture(u) {
+  u = light(u);
   if (plain) return image(u);
-  const r = await fetch(u); if (!r.ok) throw new Error('Could not load ' + u); const b = await r.blob();
+  const b = await (await pull(u)).blob();
   try { return await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { return image(u); }
 }
 // phones short of memory keep their pictures at half size, a quarter of the room. Not for pictures with see-through parts: a canvas spoils those
@@ -46,14 +51,11 @@ export async function gunzip(r) {
   if (native() && r.body) return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const b = await r.arrayBuffer(), u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? ungzip(u) : b;
 }
-// an 8-bit RGB PNG, byte for byte. Private windows and Brave add noise to anything read back from a canvas, and heights cannot take that
-export async function png(u) {
-  const r = await fetch(u); if (!r.ok) throw new Error('Could not load ' + u); const s = new Uint8Array(await r.arrayBuffer()), V = new DataView(s.buffer), w = V.getUint32(16), h = V.getUint32(20), parts = []; if (s[24] !== 8 || s[25] !== 2 || s[28]) throw new Error('Unexpected picture ' + u);
-  for (let p = 8, n; p < s.length; p += n + 12) { n = V.getUint32(p); if (V.getUint32(p + 4) === 0x49444154) parts.push(s.subarray(p + 8, p + 8 + n)); }
-  const z = new Uint8Array(await new Blob(parts).arrayBuffer()), L = w * 3, d = new Uint8Array(native() ? await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer() : inflate(z, 2, (L + 1) * h)), data = new Uint8Array(w * h * 4);
-  for (let y = 0, q = 0; y < h; y++) { const f = d[q++], a = q, b = q - L - 1; for (let x = 0; x < L; x++, q++) { const A = x > 2 ? d[q - 3] : 0, B = y ? d[b + x] : 0; let v = 0; if (f === 1) v = A; else if (f === 2) v = B; else if (f === 3) v = A + B >> 1; else if (f === 4) { const C = x > 2 && y ? d[b + x - 3] : 0, k = A + B - C, i = Math.abs(k - A), j = Math.abs(k - B), l = Math.abs(k - C); v = i <= j && i <= l ? A : j <= l ? B : C; } d[q] += v; } for (let x = 0, o = y * w * 4; x < L; x += 3, o += 4) { data[o] = d[a + x]; data[o + 1] = d[a + x + 1]; data[o + 2] = d[a + x + 2]; data[o + 3] = 255; } }
-  return { width: w, height: h, data };
-}
+export async function bytes(u) { return gunzip(await pull(u)); }
+// two bytes per height, low ones first, then high ones. Not a picture: private windows and Brave add noise to anything read back from a canvas, and heights cannot take that
+export async function planes(u) { const b = new Uint8Array(await bytes(u)), n = b.length >> 1, lo = b.subarray(0, n), hi = b.subarray(n); return { lo, hi }; }
+// phones get lighter copies of the big pictures: the same size on screen, about half the download
+export const light = u => { if (!mobile) return u; const [p, v] = u.replace('assets/../', '').split('?'); return LIGHT.has(p) ? 'm/' + p.replace(/\.\w+$/, '.webp') + (v ? '?' + v : '') : u; };
 // Did the last visit die while the game was on screen? Phones close pages that ask for too much memory, so ask for less next time.
 const LIVE = 'nordwand1live', get = () => { try { return localStorage.getItem(LIVE); } catch { return null; } }, put = v => { try { v ? localStorage.setItem(LIVE, v) : localStorage.removeItem(LIVE); } catch { /* private mode */ } };
 export const died = mobile && !!get();

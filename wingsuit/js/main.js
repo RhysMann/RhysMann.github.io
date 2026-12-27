@@ -1,21 +1,21 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=44';
-import { W, loadWorld, height } from './world.js?v=44';
-import { carve } from './canyon.js?v=44';
-import { Renderer, QUALITY, MOODS } from './render.js?v=44';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=44';
-import { Audio } from './audio.js?v=44';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=44';
-import { Intro } from './intro.js?v=44';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=44';
-import { Gorge } from './gorge.js?v=44';
-import { HD, TIMES, STAGES } from './hd.js?v=44';
-import { Props } from './props.js?v=44';
-import { Strew } from './strew.js?v=44';
-import { PLACES as TOUR, here, travel } from './places.js?v=44';
-import { Open } from './open.js?v=44';
-import * as board from './board.js?v=44';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=44';
+import * as S from './shaders.js?v=45';
+import { W, loadWorld, height } from './world.js?v=45';
+import { carve } from './canyon.js?v=45';
+import { Renderer, QUALITY, MOODS } from './render.js?v=45';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=45';
+import { Audio } from './audio.js?v=45';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=45';
+import { Intro } from './intro.js?v=45';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=45';
+import { Gorge } from './gorge.js?v=45';
+import { HD, TIMES, STAGES } from './hd.js?v=45';
+import { Props } from './props.js?v=45';
+import { Strew } from './strew.js?v=45';
+import { PLACES as TOUR, here, travel } from './places.js?v=45';
+import { Open } from './open.js?v=45';
+import * as board from './board.js?v=45';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=45';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -311,11 +311,11 @@ function lost() {
 
 (async () => {
   try {
-    if (here) $('loadtxt').textContent = 'Flying to ' + here.name; watch(); if (died && save.q === 'auto') { save.tier = 'low'; persist(); } $('gl').addEventListener('webglcontextlost', lost); let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; setLean(mobile && q === 'low'); snd.load(); const scans = Intro.load(), things = Props.load(); scans.catch(() => {}); things.catch(() => {}); await loadWorld(p => bar(p * 38), async () => { $('loadtxt').textContent = 'Carving the canyons'; await shown(); carve(COURSES); bar(44); await shown(); }); bar(48);
+    if (here) $('loadtxt').textContent = 'Flying to ' + here.name; watch(); if (died && save.q === 'auto') { save.tier = 'low'; persist(); } $('gl').addEventListener('webglcontextlost', lost); let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; setLean(mobile && q === 'low'); const scans = Intro.load(), things = Props.load(), suits = loadFlyer(q === 'low'); for (const p of [scans, things, suits]) p.catch(() => {}); if (!here && (qs.has('hd') || window.NW_HD)) HD.early(q, qs.get('t') || save.tod); await loadWorld(p => bar(p * 38), async () => { $('loadtxt').textContent = 'Carving the canyons'; await shown(); carve(COURSES); bar(44); await shown(); }); bar(48);
     quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); if (save.q === 'auto' && save.sc && !qs.has('q')) R.scale = clamp(save.sc * 1.06, .6, 1); R.resize(innerWidth, innerHeight); bar(54); await shown();
-    await loadFlyer(R.quality === 'low'); me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Placing every rock and tree'; bar(60); await shown(); fetched.on = n => bar(60 + 36 * (1 - Math.exp(-n / 9))); hd = await new (here ? Open : HD)(R, gorge, props).load(qs.get('t') || save.tod || 'sunset'); hd.relit = () => props.light(hd); if (save.stage && !here && !qs.has('test')) await hd.go(save.stage).catch(() => {}); fetched.on = null; bar(97); await shown(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { const t = $('riv' + i); t.style.setProperty('--c', d.css); t.innerHTML = `<span>${d.name}</span>`; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); bar(100);
+    await suits; me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Placing every rock and tree'; bar(60); await shown(); fetched.on = n => bar(60 + 36 * (1 - Math.exp(-n / 9))); hd = await new (here ? Open : HD)(R, gorge, props).load(qs.get('t') || save.tod || 'sunset'); hd.relit = () => props.light(hd); if (save.stage && !here && !qs.has('test')) await hd.go(save.stage).catch(() => {}); fetched.on = null; bar(97); await shown(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { const t = $('riv' + i); t.style.setProperty('--c', d.css); t.innerHTML = `<span>${d.name}</span>`; }); setSuit(SUITS[save.suit].need <= stars() ? save.suit : 0); bind(); menu(); frame(performance.now(), .001); bar(100);
     if (qs.has('test')) window.__t = { laneAt, snd, height, me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
-    document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900);
+    document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900); snd.load(); if (!qs.has('test')) hd?.ahead(); // the music and the next canyon come in while you look round
   } catch (e) { console.error(e); $('loadtxt').textContent = 'The mountain would not load: ' + e.message + '. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.'; $('loadbar').parentNode.hidden = true; }
 })();

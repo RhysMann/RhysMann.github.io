@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=44';
-import { lean } from './canyon.js?v=44';
-import { here } from './places.js?v=44';
-import { reach } from './props.js?v=44';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=45';
+import { lean } from './canyon.js?v=45';
+import { here } from './places.js?v=45';
+import { reach } from './props.js?v=45';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -56,9 +56,9 @@ export class Sim {
     if (this.agl < 14) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const q of this.houses?.get((Math.floor(x / 32) + i) + ',' + (Math.floor(z / 32) + j)) || []) { const r = Math.hypot(q[0] - x, q[2] - z), top = q[1] + 8 * q[3]; if (r < 5.2 && y < top) this.tree = 1; else if (y < top + 10) d = Math.min(d, Math.max(1, Math.hypot(Math.max(0, r - 5), Math.max(0, y - top)))); }
     // the cliffs themselves, stone viaducts and standing rocks
     const G = W.gorge[this.C.def.id], P = this.C.pts, i = Math.min(this.idx, G.n - 2), p = P[i], q = P[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = clamp(((x - p[0]) * (q[0] - p[0]) + (z - p[2]) * (q[2] - p[2])) / l / l, 0, 1), off = ((x - p[0]) * -(q[2] - p[2]) + (z - p[2]) * (q[0] - p[0])) / l, w = lerp(p[4], q[4], f), F = lerp(G.F[i], G.F[i + 1], f), s = lerp(p[3], q[3], f), hf = y - F; this.off = off; this.along = s;
-    if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); if (y > top + 3) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < 0) this.tree = 1; } if (w > .5 && hf < 1) this.tree = 1;
+    this.wall = [0, 8]; if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); if (y > top + 3) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < 0) this.tree = 1; if (a < 8 && a < this.wall[1]) this.wall = [sd ? -1 : 1, a]; } if (w > .5 && hf < 1) this.tree = 1;
     const T = W.things[this.C.def.id]; for (const a of T.arches) { const e = Math.abs(s - a.s); if (e > 14) continue; const T2 = a.span * 2 + 5, o = Math.abs(off - Math.round(off / T2) * T2), k = Math.max(0, Math.min(1, o / a.span)), crown = a.top - 2 - a.span * (1 - Math.sqrt(1 - k * k)); const gap = y > a.top + 9 ? 99 : Math.min(a.span - o, Math.max(0, crown - y) + (o < a.span ? 1 : 0)); if (e < 3.6 && y < a.top + 7 && (o > a.span || y > crown) && Math.abs(off) < 115) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e - 3.6), Math.max(0, gap))); }
-    for (const r of T.rocks) { if (Math.abs(r.x - x) > 60 || Math.abs(r.z - z) > 60) continue; const dy = y - r.y; if (dy > r.h + 12) continue; const k = reach(r, dy, x, z) * (r.big ? .9 : 1), e = Math.hypot(x - r.x, z - r.z) - k; if (dy < r.h && e < 0) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e), Math.max(0, dy - r.h))); }
+    for (const r of T.rocks) { if (Math.abs(r.x - x) > 60 || Math.abs(r.z - z) > 60) continue; const dy = y - r.y; if (dy > r.h + 12) continue; const k = reach(r, dy, x, z) * (r.big ? .84 : 1), e = Math.hypot(x - r.x, z - r.z) - k; if (dy < r.h && e < 0) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e), Math.max(0, dy - r.h))); }
     this.d = d;
   }
   // Inside canyons, neutral controls follow the slope and most of the bend; any input takes over.
@@ -97,6 +97,8 @@ export class Sim {
     this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + (this.auto ? Math.max(17 * clamp(-this.gam / .4, 0, 1), 24.8 * this.hurry() + 9.81 * 1.12 * Math.sin(this.gam)) : 10.5 * clamp(-this.gam / .4, 0, 1)) + 44 * this.boosting) * dt; this.v = clamp(this.v, 26, 240); if (this.v > this.top) this.top = this.v;
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
+    // air squeezed against a cliff pushes back: a drift towards it is slowed, holding on into it is still the end
+    if (this.wall?.[0]) { const [sd, a] = this.wall, k = (1 - clamp(a / 8, 0, 1)) * (ix * sd < -.75 ? .3 : 1), n = this.C.pts[Math.min(this.idx + 1, this.C.pts.length - 1)], m = this.C.pts[Math.max(0, this.idx - 1)], l = Math.hypot(n[0] - m[0], n[2] - m[2]) || 1, u = sd * k * 11 * dt; this.x -= (n[2] - m[2]) / l * u; this.z += (n[0] - m[0]) / l * u; this.yaw += sd * k * .5 * dt; }
     this.clearance(); const safe = this.t < 1.2;
     if (safe && this.agl < 2) this.y = height(this.x, this.z) + 2;
     else if (this.agl < 1.0 || (this.tree && !safe)) { this.state = 'crash'; this.ev.push(['crash']); return; }

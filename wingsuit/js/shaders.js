@@ -1,5 +1,5 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=44';
-import { TREELINE, GROUND } from './places.js?v=44';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=45';
+import { TREELINE, GROUND } from './places.js?v=45';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------
