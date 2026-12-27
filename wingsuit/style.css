@@ -54,8 +54,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media(max-width:760px){.go{flex:1;padding:0 20px}.bc{width:30vw}#ostats dd{font-size:20px}.credit{font-size:13px}}
 @media(max-height:520px){.go,.alt{min-height:48px}#oscore{font-size:54px}#over .card{gap:8px;width:min(720px,100%)}#over h2{font-size:28px}#over .key{display:none}#ostats{gap:8px 16px}#ostats dd{font-size:18px}#ostats dt{font-size:13px}#tboost{bottom:calc(76px + var(--safe-b));width:88px;height:88px}}
 #gog{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}#gog[hidden]{display:none}
-#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=34) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
-@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=34)}}
+#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=36) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
+@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=36)}}
 [hidden]{display:none!important}
 #viewbtn{pointer-events:auto;position:absolute;right:calc(clamp(16px,3vw,40px) - 6px);top:calc(66px + var(--safe-t));width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;background:none}#viewbtn svg{width:28px;fill:none;stroke:#fff;stroke-width:2.6;filter:drop-shadow(0 1px 4px rgba(0,10,30,.5))}#viewbtn[aria-pressed=true] svg{fill:#fff}
 @media(prefers-reduced-motion:reduce){#arrow i{animation:none}#call.a,#pop.a,#multi.bump #mult{animation-timing-function:step-end}}
@@ -118,3 +118,15 @@ h1{font-size:clamp(46px,9vw,132px);font-weight:900;font-stretch:100%;letter-spac
 #turn{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center;background:linear-gradient(rgba(8,9,11,.72),rgba(8,9,11,.86)),#0c0d0f url(assets/load.webp) 50% 62%/cover}#turn[hidden]{display:none}#turn svg{width:132px;height:132px;fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round;animation:turn 2.6s cubic-bezier(.7,0,.2,1) infinite}#turn h2{margin:0;font-size:34px;line-height:1.05;font-weight:900;font-style:italic;text-transform:uppercase}#turn p{margin:0;max-width:30ch;font-size:17px}#turn .alt{margin-top:14px;background:rgba(255,255,255,.18)}
 @keyframes turn{0%,18%{transform:rotate(0)}55%,88%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media(prefers-reduced-motion:reduce){#turn svg{animation:none;transform:rotate(-90deg)}}
+
+/* in flight: place, speed, the way to go, boost. Everything else waits for the finish, or for the switch in Settings */
+body:not(.full) :is(.tl,.tr,#multi,.br,#viewbtn,#boosttxt,#markd,#arrowd,#place small){display:none!important}
+body:not(.full) #place{left:clamp(16px,3vw,40px);top:calc(16px + var(--safe-t));margin:0;transform:none;text-align:left}body:not(.full) #place b{font-size:clamp(30px,3.6vw,48px)}#place.bump b{animation:bump .4s}
+body:not(.full) .bl{display:flex;align-items:baseline;gap:6px;opacity:.9}body:not(.full) .bl strong{font-size:clamp(26px,3.2vw,42px)}
+body:not(.full) .bc{width:min(24vw,240px);bottom:calc(22px + var(--safe-b))}body:not(.full) #boostbar{height:6px;margin:0}body.touch:not(.full) .bc{display:none}
+body:not(.full) .riv{font-size:13px;opacity:.9}body:not(.full) #prog{height:3px}body:not(.full) #mark i{width:26px;height:15px}body:not(.full) #arrow i{width:46px;height:48px}body:not(.full) #pausebtn{opacity:.75}
+#tboost{background:conic-gradient(rgba(255,255,255,.95) var(--b,0deg),rgba(12,13,15,.35) 0)}#tboost.full{background:conic-gradient(var(--red) var(--b,0deg),rgba(12,13,15,.35) 0)}#tboost span{position:absolute;inset:7px;border-radius:50%;display:grid;place-items:center;background:rgba(12,13,15,.62);color:#fff}#tboost.full span{background:var(--red);color:#0c0d0f}#tboost.dry{opacity:.5}
+#hint.turn{left:auto;right:auto;bottom:auto;top:44%;padding:0;font-size:64px;line-height:1;font-weight:900;color:#ffd23e}#hint.turn.r{right:15%}#hint.turn.l{left:15%}
+#pausebtn::before{filter:drop-shadow(0 0 2px rgba(0,10,30,.75)) drop-shadow(0 1px 5px rgba(0,10,30,.5))}#pausebtn,body:not(.full) #pausebtn{opacity:1}
+#tboost:not(.full){background:conic-gradient(var(--red) var(--b,0deg),rgba(12,13,15,.5) 0)}#tboost:not(.full) span{background:#22252a}
+#hud{text-shadow:0 0 2px rgba(0,10,30,.55),0 1px 10px rgba(0,10,30,.55)}

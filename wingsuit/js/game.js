@@ -1,7 +1,7 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=34';
-import { lean } from './canyon.js?v=34';
-import { reach } from './props.js?v=34';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=36';
+import { lean } from './canyon.js?v=36';
+import { reach } from './props.js?v=36';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -36,7 +36,7 @@ const roomAt = (r, s, h, sd) => { const i = clamp(Math.round(s - r.s0), 0, r.n -
 export class Sim {
   constructor(course) {
     this.C = course; const p = course.pts[course.i0], q = course.pts[course.i0 + 6]; this.x = p[0]; this.y = p[1]; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = course.def.plan ? Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) : -.8; this.bank = 0; this.v = 112; this.t = 0;
-    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.burn = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false; this.spare = 1; this.grace = 0; this.run = 0;
+    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.burn = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false;
   }
   clearance() {
     const { x, y, z } = this, h = height(x, z); this.agl = y - h; const e = 5, nx = height(x + e, z) - height(x - e, z), nz = height(x, z + e) - height(x, z - e), ny = 2 * e / Math.hypot(nx, nz, 2 * e); let d = this.agl * Math.max(.35, ny);
@@ -79,9 +79,7 @@ export class Sim {
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
     this.clearance(); const safe = this.t < 1.2;
-    if (safe && this.agl < 2) this.y = height(this.x, this.z) + 2; else if (this.grace > 0) { // knocked off the rock: a moment to get back to the line
-      this.grace -= dt; const P = this.C.pts, p = P[this.idx], q = P[Math.min(P.length - 1, this.idx + 1)], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, off = this.off || 0, e = (off - clamp(off, -2.5, 2.5)) * (1 - Math.exp(-dt * 5)); this.x += (q[2] - p[2]) / l * e; this.z -= (q[0] - p[0]) / l * e; const k = P[Math.min(P.length - 1, this.idx + 5)]; let a = Math.atan2(k[0] - this.x, this.z - k[2]) - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); this.yaw += a * (1 - Math.exp(-dt * 5)); this.y = Math.max(this.y, height(this.x, this.z) + 3); this.d = Math.max(this.d, 9);
-    } else if ((this.agl < 1.0 || this.tree) && !safe && this.spare > 0 && Math.abs(this.off) < 70) { this.spare--; this.run = 0; this.grace = 1.0; this.v *= .80; this.heat *= .4; this.chain = 0; this.ev.push(['scrape', Math.sign(this.off || 1)]); }
+    if (safe && this.agl < 2) this.y = height(this.x, this.z) + 2;
     else if (this.agl < 1.0 || (this.tree && !safe)) { this.state = 'crash'; this.ev.push(['crash']); return; }
     const o = this.C.pts[this.idx], away = Math.hypot(this.x - o[0], this.z - o[2]);
     if (away > 105) { if (!this.lost) this.ev.push(['stray']); this.lost += dt; if (this.lost > 3.5 || away > 300) { this.state = 'crash'; this.stray = true; this.ev.push(['crash']); return; } } else this.lost = 0;
@@ -95,7 +93,7 @@ export class Sim {
     const g = this.C.gates[this.gate]; if (g) {
       const s0 = (px - g.p[0]) * g.d[0] + (py - g.p[1]) * g.d[1] + (pz - g.p[2]) * g.d[2], s1 = (this.x - g.p[0]) * g.d[0] + (this.y - g.p[1]) * g.d[1] + (this.z - g.p[2]) * g.d[2];
       if (s1 >= 0) { const r = Math.hypot(this.x - g.p[0], this.y - g.p[1], this.z - g.p[2]); if (g.last) { if (r < 260) { const hit = r < g.r + 3; if (hit) { this.hits++; this.chain++; } this.finish(hit); } }
-        else if (r < g.r + 5 && s0 < 0.01) { this.hits++; this.chain++; const pts = 500 * m + 100 * Math.min(10, this.chain); this.score += pts; this.boost = Math.min(1, this.boost + .42); this.heat = Math.min(11.99, this.heat + .5); this.ev.push(['gate', this.gate, pts, this.chain]); this.gate++; if (!this.spare && ++this.run >= 5) { this.spare = 1; this.ev.push(['spare']); } }
+        else if (r < g.r + 5 && s0 < 0.01) { this.hits++; this.chain++; const pts = 500 * m + 100 * Math.min(10, this.chain); this.score += pts; this.boost = Math.min(1, this.boost + .42); this.heat = Math.min(11.99, this.heat + .5); this.ev.push(['gate', this.gate, pts, this.chain]); this.gate++; }
         else { this.ev.push(['miss', this.gate]); this.chain = 0; this.heat *= .5; this.gate++; } } }
   }
   finish(hit) { this.state = 'done'; this.finishBonus = 1500 + (hit ? 1500 : 0); this.timeBonus = Math.round(Math.max(0, this.C.def.par - this.t) * 120); this.score += this.finishBonus + this.timeBonus; this.ev.push(['done']); }
