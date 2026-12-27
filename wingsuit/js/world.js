@@ -1,8 +1,8 @@
 // World data: real elevation + satellite imagery of the Jungfrau region.
 // x = east, z = south, y = metres above sea level. Origin: UTM32N 420200 / 5158700.
 import * as THREE from '../vendor/three.module.min.js';
-import { mobile, png, slim, lean } from './web.js?v=43';
-import { here, TREELINE } from './places.js?v=43';
+import { mobile, png, slim, lean } from './web.js?v=44';
+import { here, TREELINE } from './places.js?v=44';
 
 export const HALF = 7000, N = 2048, PX = 2 * HALF / N;       // inner map
 export const FHALF = 32000, FN = 1024, FPX = 2 * FHALF / FN; // far map
