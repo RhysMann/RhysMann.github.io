@@ -316,10 +316,27 @@ float drape(inout vec3 N,vec3 V,float k){ vec3 t=texture2D(uCloth,vec2(vL.x,vL.z
 vec3 airL(vec3 n){ vec3 F=vec3(uLR.z,0.,-uLR.x); vec3 d=vec3(dot(n,uLR),n.y,dot(n,F)),q=d*d; return (d.x>0.?uLP[0]:uLP[1])*q.x+(d.y>0.?uLP[2]:uLP[3])*q.y+(d.z>0.?uLP[4]:uLP[5])*q.z; }
 #endif
  uniform vec3 uC1,uC2,uC3; uniform float uRel,uGhost,uSheen;
-void main(){ float mM=vM;
+// helmet and goggles (tools/scans/helmet.py). h: across, towards the face, towards the crown, in metres
+vec3 gTint; float gMir=0.;
+float hbox(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+vec3 weave(vec2 p,float k,inout vec3 N,vec3 V){ vec2 g=p*420.,i=floor(g); float a=mod(i.x+i.y,4.)<2.?1.:0.; vec2 f=fract(g)-.5; float fade=smoothstep(.55,.15,fwidth(g.x)+fwidth(g.y)); float s=pow(max(1.-abs((a>.5?f.x:f.y))*1.5,0.),1.5); return mix(vec3(.022),mix(vec3(.010),vec3(.050,.052,.058),s*(a>.5?1.:.62)),fade*k); }
+void gear(float m,vec3 h,vec3 V,inout vec3 N,out vec3 alb,out float ro,out float f0){ float ax=abs(h.x),aa=fwidth(h.y)+fwidth(h.z)+fwidth(h.x)+.0003; vec2 sd=vec2(h.y,h.z); vec3 nz=texture2D(uNoise,h.xy*9.+h.z*5.).rgb-.5;
+  if(m<1.5){ float q=h.z-.42*h.y-.10*ax; vec3 w=vec3(.56,.565,.57); alb=w;
+    alb=mix(alb,uC1,smoothstep(-aa,aa,q-.016)); alb=mix(alb,uC2,smoothstep(-aa,aa,q-.0215)*smoothstep(-aa,aa,.0315-q)); alb=mix(alb,uC3,smoothstep(-aa,aa,q-.036)*smoothstep(-aa,aa,.0395-q)); // the flash that sweeps up from the jaw
+    alb=mix(alb,w,smoothstep(-aa,aa,q-.098+.25*max(ax-.034,0.))*smoothstep(-aa,aa,.118-q-.25*max(ax-.034,0.))); // a band over the back of the crown
+    vec3 cf=weave(vec2(h.x,h.y),1.,N,V); float cw=.0345-.05*max(-h.y-.05,0.); alb=mix(cf,alb,smoothstep(-aa,aa,max(ax-cw,.035-h.z))); alb=mix(alb,uC2,smoothstep(-aa,aa,ax-cw)*smoothstep(-aa,aa,cw+.0028-ax)*step(.035,h.z));
+    float j=h.z+.0565; if(h.y>0.) alb=mix(weave(vec2(h.x+h.y,h.z),1.,N,V),alb,smoothstep(-aa,aa,j)); // carbon jaw
+    float ep=hbox(vec2(h.y+.018+.25*(h.z+.02),h.z+.030),vec2(.046,.040),.017); if(ax>.06){ alb=mix(weave(sd,1.,N,V),alb,smoothstep(-aa,aa,ep)); vec2 cp=vec2(h.y+.020,h.z+.030); float bd=hbox(cp,vec2(.0175),.004),cr=min(hbox(cp,vec2(.0110,.0036),.0002),hbox(cp,vec2(.0036,.0110),.0002)); alb=mix(vec3(.42,.006,.010),alb,smoothstep(-aa,aa,bd)); alb=mix(vec3(.62),alb,smoothstep(-aa,aa,cr)); vec2 sc=vec2(abs(h.y+.026)-.034,abs(h.z+.030)-.028); float bo=length(sc)-.0030; alb=mix(vec3(.16),alb,smoothstep(-aa,aa,bo)); }
+    float sc=texture2D(uNoise,vec2(h.y*3.+h.x*17.,h.z*21.)).b; alb*=1.+nz.x*.10; alb=mix(alb,alb*.75+.05,smoothstep(.72,.80,sc)*.35); ro=.17+.10*max(nz.y,0.)+.12*smoothstep(.70,.80,sc); f0=.055; }
+  else if(m<2.5){ alb=vec3(.010,.008,.012); ro=.05; f0=.06; float nv=max(dot(N,V),0.),k=clamp((h.z-.02)/.09+.5,0.,1.); vec3 hot=mix(vec3(1.0,.20,.05),vec3(1.0,.62,.12),k); gTint=mix(mix(vec3(.30,.16,1.0),hot,smoothstep(.10,.62,nv)),vec3(1.),pow(1.-nv,5.)); gMir=.80; if(ax>.115&&h.z>.06){ gTint=vec3(.35,.30,.6); gMir=.25; } }
+  else if(m<8.5){ alb=weave(sd+h.x,.55,N,V)*.8; ro=.30+nz.x*.12; f0=.05; }
+  else { vec2 r=abs(fract(vec2(h.z*560.,(h.y+h.x)*560.))-.5); float fd=smoothstep(3.,.9,distance(uCam,vP)),y=h.z-(.018-.16*max(-h.y-.02,0.)); alb=mix(vec3(.014),uC2,smoothstep(aa,-aa,abs(y)-.0085)); alb=mix(alb,uC3,smoothstep(aa,-aa,abs(abs(y)-.0125)-.0012)); float a=atan(h.x,-h.y)*.13; vec2 p=vec2(mod(a,.030)-.015,y); float ch=abs(p.x-abs(p.y)*.8+.002)-.0024; alb=mix(alb,vec3(.014),smoothstep(aa,-aa,max(ch,abs(y)-.0062))); alb*=1.-.35*fd*smoothstep(.25,.5,max(r.x,r.y)); ro=.78; f0=.03; } }
+// what a mirror lens sees: sky, a jagged skyline, the ground
+vec3 mirror(vec3 N,vec3 V,vec3 sky,vec3 gnd){ vec3 R=reflect(-V,N); float az=atan(R.x,R.z),r=.03+.20*texture2D(uNoise,vec2(az*.32,.37)).r+.05*texture2D(uNoise,vec2(az*1.7,.11)).g; vec3 far=mix(gnd*.75,sky,.45); float cl=smoothstep(.50,.72,texture2D(uNoise,R.xz/(abs(R.y)+.25)*.13).r); vec3 e=mix(sky*(1.+.7*cl),far*(.55+.6*texture2D(uNoise,vec2(az*2.,R.y*3.)).g),smoothstep(.012,-.012,R.y-r)); return mix(e,gnd*.8,smoothstep(.0,-.10,R.y)); }
+void main(){ float mM=vM; bool gr=mM>7.5||(mM>.5&&mM<2.5); vec3 gh;
 #ifdef STAND
   if(vH>.01) discard; float ox=abs(vO.x);
-  if(vM>.5&&vM<2.5){ float rv=max(abs(vO.y-1.700)-.052+.21*max(ox-.07,0.),vO.z+.03); mM=rv<0.?2.:1.; }
+  gh=vL;
   float web=min(max(abs(ox-(.095+(1.46-vO.y)*.0227))-.0215,vO.z-.02),min(max(max(abs(vO.y-1.30)-.013,ox-.10),vO.z),max(abs(vO.y-.90+.25*vO.z)-.018,ox-.235))); if(vO.y>1.47||vO.y<.84) web=1.; bool bk=vO.z<-.10&&(abs(ox-.100)<.026&&abs(vO.y-1.30)<.019||abs(ox-.102)<.022&&abs(vO.y-1.12)<.026);
   if(vM<.5&&web<0.) mM=4.; else if(vM>3.5&&vM<4.5&&ox<.26&&vO.y>.84&&vO.y<1.5&&vO.z<.14&&web>0.&&!bk) mM=0.;
 #endif
@@ -335,7 +352,8 @@ void main(){ float mM=vM;
   else if(mM<4.5){ alb=vec3(.022,.021,.020)*(1.+grain); N=normalize(N+tN*.3); ro=.65; } else { alb=mix(uC1,uC2,step(.5,fract(vL.x*.9+.25))); alb*=.92+w1.r*.3; ro=.7; }
 #ifdef FLY
   { float dc=distance(uCam,vP),fw=max(fwidth(vS)*.03,.0004),sd=vS*.03; N=normalize(vN); if(!gl_FrontFacing) N=-N; f0=.018; vec3 q=vL; float sx=sign(vL.x);
-    if(mM<.5){ // cut in panels: a bright chevron over the back and wings, accents on the shoulders, tips and tail
+    if(gr){ float dy=vL.y-.118,C=vL.z,F=(C*.40776-dy)/.91309; gh=vec3(vL.x,F,C); gear(mM,gh,V,N,alb,ro,f0); }
+    else if(mM<.5){ // cut in panels: a bright chevron over the back and wings, accents on the shoulders, tips and tail
       float ch=z+x*.62,e=.0022; vec3 c=uC1; float p1=smoothstep(-e,e,ch-.02)*smoothstep(-e,e,.27-ch),p2=smoothstep(-e,e,ch-.285)*smoothstep(-e,e,.335-ch),p3=smoothstep(-e,e,x-.70-.25*(z+.35)),p4=smoothstep(-e,e,z-.62),p5=smoothstep(-e,e,-.40-z-.55*x); c=mix(c,uC2,p1); c=mix(c,vec3(.40,.40,.39),p2); c=mix(c,uC3,p3); c=mix(c,uC2,p4); c=mix(c,uC3,p5*step(.19,x));
       float cut=min(min(abs(ch-.02),abs(ch-.27)),min(min(abs(ch-.285),abs(ch-.335)),min(abs(x-.70-.25*(z+.35)),abs(z-.62)))); sd=min(sd,cut);
       float wn=texture2D(uNoise,cu*1.7+.31).r-.5,wm=texture2D(uNoise,cu*5.3).g-.5; alb=c*(.93+.22*wn+.10*wm); alb=mix(alb,alb*.55+vec3(.030,.026,.020),smoothstep(.10,.30,w2.r+z*.10)*.30); // sun-faded, a little dusty towards the feet
@@ -350,14 +368,18 @@ void main(){ float mM=vM;
 #endif
 #ifdef STAND
   if(mM<.5){ float d=ox*.92+(1.46-vO.y)*.30; alb=uC1; alb=mix(alb,uC2,smoothstep(.485,.488,d)); alb=mix(alb,uC3,smoothstep(.640,.643,d)); alb=mix(alb,uC3,smoothstep(.004,.003,abs(d-.486))); if(vO.y<.80){ alb=mix(uC1,uC3,smoothstep(.40,.397,vO.y)); } alb=mix(alb,uC3,smoothstep(.006,.004,ox)*step(0.,vO.z)); vec2 rp=abs(fract(vO.xy*160.)-.5); alb*=1.-.10*smoothstep(.42,.5,max(rp.x,rp.y))*smoothstep(4.,1.2,distance(uCam,vP)); }
-  if(mM<.5||mM>2.5){ float k=mM<.5?1.:.3; vec3 oN=normalize(vN); if(!gl_FrontFacing) oN=-oN; N=creaseN(oN,vO,.0075*k); alb*=mix(1.,.80+.32*crease(vO),.5*k); if(mM<.5) ro=.52; }
+  if(gr){ N=normalize(vN); if(!gl_FrontFacing) N=-N; gear(mM,gh,V,N,alb,ro,f0); }
+  else if(mM<.5||mM>2.5){ float k=mM<.5?1.:.3; vec3 oN=normalize(vN); if(!gl_FrontFacing) oN=-oN; N=creaseN(oN,vO,.0075*k); alb*=mix(1.,.80+.32*crease(vO),.5*k); if(mM<.5) ro=.52; }
 #endif
   float sh=bigShadow(vP.xz,uRel)*cloudShade(vP)*nearShadow(vP+N*.06); 
 #ifdef FLY
   float fo=1.; if(mM<.5||(mM>2.5&&mM<3.5)){ fo=drape(N,V,mM<.5?1.75:.8); if(mM<.5){ ro-=.06; f0=.03; } }
-  float cv=vA*vA*mix(1.,fo,.45); alb*=mix(1.,.80+.20*fo,mM<.5?1.:.4); if(mM<.5){ float mx=max(alb.r,max(alb.g,alb.b)); alb=max(mx-(mx-alb)*1.06,0.)*1.12; } if(mM<.5||mM>2.5){ vec3 k=normalize(uSun+vec3(0.,.25,0.)); float nk=dot(N,k); N=normalize(N+(N-k*nk)*.45); } /* deepen the folds */
+  float cv=vA*vA*mix(1.,fo,.45); alb*=mix(1.,.80+.20*fo,mM<.5?1.:.4); if(mM<.5){ float mx=max(alb.r,max(alb.g,alb.b)); alb=max(mx-(mx-alb)*1.06,0.)*1.12; } if(mM<.5||(mM>2.5&&!gr)){ vec3 k=normalize(uSun+vec3(0.,.25,0.)); float nk=dot(N,k); N=normalize(N+(N-k*nk)*.45); } /* deepen the folds */
 #else
   float cv=vA*(.55+.45*smoothstep(-.02,.10,vL.y));
+#ifdef STAND
+  if(gr) cv=vA;
+#endif
 #endif
   vec3 c=lit(alb,N,V,ro,f0,sh,cv);
 #ifdef FLY
@@ -366,6 +388,11 @@ void main(){ float mM=vM;
     float fuzz=mM<.5?pow(1.-nv,4.)*.03:0.; float thin=mM<.5?max(-dot(N,uSun),0.)*.22:0.; // light grazes the weave and glows through the cloth from behind
     vec3 h=alb*(L*cv+uSunCol*s2*(nl+thin))+env*(mM<.5?F*.65+fuzz:F)*mix(1.,cv,.7)+uSunCol*s2*nl*min(d*.8,6.)*f0; c=mix(c,h,uLK); }
 #endif
+  if(gMir>0.){ vec3 R=reflect(-V,N),sk=skyL(normalize(vec3(R.x,max(R.y,.03),R.z))),gd=uBounce*.75+uAmb*.10;
+#ifdef FLY
+    if(uLK>0.){ sk=mix(sk,uLP[2]*2.4,uLK); gd=mix(gd,airL(vec3(R.x,min(R.y,.1),R.z)),uLK); }
+#endif
+    vec3 m=mirror(N,V,sk,gd)*gTint; float sp=max(dot(R,uSun),0.); m+=uSunCol*sh*(pow(sp,900.)*9.+pow(sp,60.)*.22)*mix(gTint,vec3(1.),.5); c=mix(c,m,gMir)*mix(1.,vA,.5); }
   c+=uC2*uSheen*pow(1.-max(dot(N,V),0.),3.)*uAmb; if(mM>4.5&&mM<5.5) c+=alb*uSunCol*sh*.35*max(-dot(N,uSun),0.);
   if(uGhost>0.){ float f=pow(1.-abs(dot(N,V)),1.6); gl_FragColor=vec4(uC2*(f*2.6+.12)*(uAmb.b+.4),(f*.75+.10)*uGhost); return; }
 #ifdef FLY
