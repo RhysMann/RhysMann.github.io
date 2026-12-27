@@ -1,9 +1,9 @@
 // The cliff edge: a photo-scanned rock ledge, a standing pilot, and the cameras that watch them decide.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=40';
-import { W, height } from './world.js?v=40';
-import { here } from './places.js?v=40';
-import { picture } from './web.js?v=40';
+import * as S from './shaders.js?v=41';
+import { W, height } from './world.js?v=41';
+import { here } from './places.js?v=41';
+import { picture } from './web.js?v=41';
 
 const V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const bin = async u => (await fetch(u)).arrayBuffer();
@@ -14,7 +14,7 @@ const c105 = (c, v) => { c.fov = Math.min(112, v); c.updateProjectionMatrix(); }
 
 export class Intro {
   static async load() {
-    const [lb, pb, d, n] = await Promise.all([bin('assets/ledge.bin'), bin('assets/pilot.bin?v=40'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
+    const [lb, pb, d, n] = await Promise.all([bin('assets/ledge.bin'), bin('assets/pilot.bin?v=41'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
     const ledge = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(lb, 0, 2), P = new Int16Array(lb, 8, nv * 3), o = 8 + nv * 6, N = new Int8Array(lb, o, nv * 3), u = o + nv * 3, a = u + (-(nv * 9 + 8) & 3); ledge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 2000), 3)); ledge.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); ledge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(lb, a, nv * 2), 2, true)); ledge.setIndex(new THREE.BufferAttribute(new Uint32Array(lb.slice(a + nv * 4, a + nv * 4 + ni * 4)), 1)); }
     const pilot = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(pb, 0, 2); let o = 8; const f = k => Float32Array.from(new Int16Array(pb, o, nv * 3), v => v / 16000), at = (k, a, c) => pilot.setAttribute(k, new THREE.BufferAttribute(a, c)); at('position', f(), 3); o += nv * 6; at('aL', f(), 3); o += nv * 6; pilot.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(pb, o, nv * 3), 3, true)); o += nv * 3; at('mat', Float32Array.from(new Uint8Array(pb, o, nv)), 1); o += nv; at('aAo', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; at('aW', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; o += -o & 3; pilot.setIndex(new THREE.BufferAttribute(new Uint32Array(pb.slice(o, o + ni * 4)), 1)); }
     return { ledge, pilot, d, n };
@@ -108,7 +108,7 @@ export class Intro {
       const e = 1 - ss(0, 1.15, t); want.addScaledVector(this.C0, e); T.addScaledVector(this.T0, e); cam.position.copy(want); cam.up.copy(up); cam.lookAt(T); if (!calm) cam.rotateZ(-.10 * s); fv = lerp(lerp(this.name === 'shoulder' ? this.v0 : 62, lerp(60, 52, s), 1 - e), narrow > 1 ? 84 + sp * 20 : 72 + sp * 9, ss(.62, 1, k));
     }
     const sh = calm ? 0 : .035 * ss(.35, .95, k); cam.position.x += Math.sin(t * 41) * sh; cam.position.y += Math.sin(t * 53) * sh; this.lens(fv, 0, 5); c105(cam, fv);
-    if (t < end) return false; for (const p of this.pilots) p.way = null; this.C0 = null; cam.near = 1; cam.updateProjectionMatrix(); R.post.dof = 0; this.hide(); return true;
+    if (t < end) return false; this.over = (t - end) / this.rate(end); for (const p of this.pilots) p.way = null; this.C0 = null; cam.near = 1; cam.updateProjectionMatrix(); R.post.dof = 0; this.hide(); return true;
   }
   // blocks breaking off the rim ahead; they stay hard against the walls, never on the line
   rockfall(sim, dust) {
