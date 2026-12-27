@@ -1,22 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=34';
-import { W, loadWorld, height } from './world.js?v=34';
-import { carve } from './canyon.js?v=34';
-import { Renderer, QUALITY, MOODS } from './render.js?v=34';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=34';
-import { Audio } from './audio.js?v=34';
-import { mobile, died, watch, setLean } from './web.js?v=34';
-import { Intro } from './intro.js?v=34';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=34';
-import { Gorge } from './gorge.js?v=34';
-import { HD, TIMES, STAGES } from './hd.js?v=34';
-import { Props } from './props.js?v=34';
-import { Strew } from './strew.js?v=34';
-import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=34';
+import * as S from './shaders.js?v=35';
+import { W, loadWorld, height } from './world.js?v=35';
+import { carve } from './canyon.js?v=35';
+import { Renderer, QUALITY, MOODS } from './render.js?v=35';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=35';
+import { Audio } from './audio.js?v=35';
+import { mobile, died, watch, setLean } from './web.js?v=35';
+import { Intro } from './intro.js?v=35';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=35';
+import { Gorge } from './gorge.js?v=35';
+import { HD, TIMES, STAGES } from './hd.js?v=35';
+import { Props } from './props.js?v=35';
+import { Strew } from './strew.js?v=35';
+import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=35';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
-let save = { best: {}, medals: {}, suit: 0, q: 'auto', inv: false, mus: true, snd: true, line: true, ghost: false, fp: false, manual: false, plays: 0, daily: {} };
+let save = { best: {}, medals: {}, suit: 0, q: 'auto', inv: false, mus: true, snd: true, line: true, ghost: false, fp: false, manual: false, full: false, plays: 0, daily: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* private mode */ }
 // bump the ghost key whenever the flight lines change, or old ghosts fly through walls
 let ghosts = {}; try { ghosts = JSON.parse(localStorage.getItem(KEY + 'g5') || '{}'); } catch { /* private mode */ }
@@ -141,6 +141,7 @@ function bind() {
   document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
   $('fly').onclick = () => start(sel); $('daily').onclick = () => { const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { sel = COURSES[(COURSES.findIndex(c => c.id === course.def.id) + 1) % 4].id; start(sel); };
   $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); show('pause'); };
+  const full = () => document.body.classList.toggle('full', !!save.full); full(); $('sfull').checked = save.full; $('sfull').onchange = e => { save.full = e.target.checked; full(); persist(); };
   $('sq').value = save.q; $('sinv').checked = save.inv; $('smus').checked = save.mus; $('ssnd').checked = save.snd; $('sline').checked = save.line; $('sghost').checked = save.ghost; $('sghost').onchange = e => { save.ghost = e.target.checked; persist(); }; $('sman').checked = save.manual; const inv = () => { $('sinv').hidden = $('linv').hidden = !save.manual; }; inv(); $('sman').onchange = e => { save.manual = e.target.checked; sim.auto = !save.manual; inv(); persist(); }; $('sview').onchange = e => setView(e.target.value === '1'); $('viewbtn').onclick = e => { setView(!save.fp); e.currentTarget.blur(); $('gl').focus({ preventScroll: true }); }; setView(save.fp);
   $('sq').onchange = e => { delete save.tier; delete save.sc; save.q = e.target.value; persist(); location.reload(); }; $('sinv').onchange = e => { save.inv = e.target.checked; persist(); }; $('smus').onchange = e => { snd.music = save.mus = e.target.checked; persist(); }; $('ssnd').onchange = e => { save.snd = e.target.checked; snd.setOn(save.snd); persist(); }; $('sline').onchange = e => { save.line = e.target.checked; persist(); };
   addEventListener('keydown', e => { if (e.target.closest?.('select,input')) return; const k = e.code; if (/^(Arrow|Space)/.test(k) && (mode === 'play' || mode === 'ready')) e.preventDefault(); if (e.repeat) return; if (/^(Space|Shift)/.test(k)) burst(); inp.keys[k] = 1; if (k === 'KeyV' && mode !== 'menu') setView(!save.fp); if (/Arrow|Key[WASD]$/.test(k)) inp.useMouse = false;
@@ -169,10 +170,10 @@ function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.cl
 function call(t, p) { $('call').textContent = t; $('pop').textContent = p; restart($('call'), 'a'); restart($('pop'), 'a'); }
 function events() {
   const live = mode === 'play'; for (const [k, a, b, c] of sim.ev) {
-    if (k === 'gate') { fx.gates[a].burst = 1; if (live) { snd.gate(c - 1); $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); R.post.kick = 1; } }
-    else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss') { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
-    if (k === 'scrape' && live) { snd.c && snd.hit(snd.c.currentTime, .5, .9, 'lowpass', 500); snd.rumble(); call('Too close', 'One more and you are down'); shake = Math.max(shake, calm ? .2 : 1.1); R.post.hurt = .5; const p = V3(sim.x, sim.y, sim.z), sn = p.y > 2700; fx.puff(p, 60, 12, .9, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(R.U.uAmb.value).addScaledVector(R.U.uSunCol.value, .3)), 1, V3(Math.sin(sim.yaw), .1, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .8)); }
-    if (k === 'spare' && live) { $('pop').textContent = 'Back in control'; restart($('pop'), 'a'); }
+    if (k === 'gate') { fx.gates[a].burst = 1; if (live) { snd.gate(c - 1); if (save.full) { $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); } R.post.kick = 1; } }
+    else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); if (save.full) call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss' && save.full) { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
+    if (k === 'scrape' && live) { snd.c && snd.hit(snd.c.currentTime, .5, .9, 'lowpass', 500); snd.rumble(); call('Too close', save.full ? 'One more and you are down' : ''); shake = Math.max(shake, calm ? .2 : 1.1); R.post.hurt = .5; const p = V3(sim.x, sim.y, sim.z), sn = p.y > 2700; fx.puff(p, 60, 12, .9, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(R.U.uAmb.value).addScaledVector(R.U.uSunCol.value, .3)), 1, V3(Math.sin(sim.yaw), .1, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .8)); }
+    if (k === 'spare' && live && save.full) { $('pop').textContent = 'Back in control'; restart($('pop'), 'a'); }
     if (k === 'crash') { const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
     if (k === 'done') { if (live) { meS = riv.sAt(sim); rank = 1 + riv.all.filter(r => r.done || r.s >= course.len - 14).length; sim.placeBonus = [0, 20000, 8000, 0][rank]; sim.score += sim.placeBonus; } stateT = 0; slow = .45; me.canopy.visible = true; me.canopy.scale.setScalar(.05); if (live) { snd.canopy(); fx.gates[sim.C.gates.length - 1].burst = 1; } }
   } sim.ev.length = 0;
@@ -222,9 +223,9 @@ function gorgeCam(dt) {
 function endCam(dt) { const o = me.obj.position, a = stateT * .32 + sim.yaw + 2.4, crash = sim.state === 'crash', d = crash ? 11 + stateT * 1.4 : 15; const w = V3(o.x + Math.sin(a) * d, o.y + (crash ? 5 : 3.5), o.z - Math.cos(a) * d); w.y = Math.max(w.y, height(w.x, w.z) + 2.5); camP.lerp(w, 1 - Math.exp(-dt * (crash ? 2.2 : 2.6))); const g = height(camP.x, camP.z) + 1.6; if (camP.y < g) camP.y = g; const t = V3().copy(o).add(V3(0, crash ? 0 : 2.6, 0)); q1.setFromRotationMatrix(new THREE.Matrix4().lookAt(camP, t, V3(0, 1, 0))); if (R.cam.aspect > 1.2) q1.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, .27, 0))); camQ.slerp(q1, 1 - Math.exp(-dt * 5)); const s = calm ? 0 : shake; R.cam.position.copy(camP).add(V3(Math.sin(time * 61) * s * .2, Math.sin(time * 53) * s * .2, 0)); R.cam.quaternion.copy(camQ); setFov(fov += (58 - fov) * (1 - Math.exp(-dt * 3))); }
 function hud(dt) {
   $('place').firstElementChild.textContent = PLACES[rank]; $('place').lastElementChild.textContent = draft > 0 ? 'slipstream' : 'of 3'; $('place').classList.toggle('one', rank === 1);
-  riv.all.forEach((r, i) => { const t = $('riv' + i), c = r.f.obj.position.clone().add(V3(0, 1.5, 0)), cs = c.clone().applyMatrix4(R.cam.matrixWorldInverse), d = r.s - meS; c.project(R.cam); const v = cs.z < -3 && cs.z > -520 && Math.abs(c.x) < .95 && Math.abs(c.y) < .9 && !r.done; const bk = !v && !r.done && d < 4 && d > -60; t.style.display = v || bk ? 'block' : 'none'; if (bk) { t.style.left = (r.x > 0 ? 66 : 34) + '%'; t.style.top = '90%'; t.textContent = `▼ ${r.d.name} ${Math.max(1, Math.round(-d))} m behind`; } if (v) { t.style.left = 50 + c.x * 50 + '%'; t.style.top = 50 - c.y * 50 + '%'; t.textContent = `${r.d.name} ${Math.abs(Math.round(d))} m`; } $('rd' + i).style.left = clamp(r.s / course.len, 0, 1) * 100 + '%'; });
+  riv.all.forEach((r, i) => { const t = $('riv' + i), c = r.f.obj.position.clone().add(V3(0, 1.5, 0)), cs = c.clone().applyMatrix4(R.cam.matrixWorldInverse), d = r.s - meS; c.project(R.cam); const v = cs.z < -3 && cs.z > -520 && Math.abs(c.x) < .95 && Math.abs(c.y) < .9 && !r.done; const bk = save.full && !v && !r.done && d < 4 && d > -60; t.style.display = v || bk ? 'block' : 'none'; if (bk) { t.style.left = (r.x > 0 ? 66 : 34) + '%'; t.style.top = '90%'; t.textContent = `▼ ${r.d.name} ${Math.max(1, Math.round(-d))} m behind`; } if (v) { t.style.left = 50 + c.x * 50 + '%'; t.style.top = 50 - c.y * 50 + '%'; t.textContent = save.full ? `${r.d.name} ${Math.abs(Math.round(d))} m` : '▼'; } $('rd' + i).style.left = clamp(r.s / course.len, 0, 1) * 100 + '%'; });
   const s = sim; shownScore += (s.score - shownScore) * (1 - Math.exp(-dt * 10)); $('score').textContent = fmt(shownScore); $('time').textContent = (s.t / PACE).toFixed(1); $('gates').textContent = `Gate ${Math.min(s.gate + 1, course.gates.length)} of ${course.gates.length}`; $('spd').textContent = Math.round(s.v * 3.6 * PACE); const d = Math.max(0, s.d); $('agl').textContent = d > 60 ? Math.round(s.agl) : d.toFixed(d < 10 ? 1 : 0); $('agl').parentNode.classList.toggle('hot', s.d < 9);
-  $('prog').firstElementChild.style.width = s.progress() * 100 + '%'; $('mult').textContent = '×' + s.mult; $('multi').classList.toggle('on', s.heat > .05); $('ring').style.strokeDasharray = (s.heat % 1) * 100 + ' 100'; const b = $('boostbar'); b.firstElementChild.style.width = s.boost * 100 + '%'; b.classList.toggle('full', s.boost >= .5); $('tboost').classList.toggle('dry', s.boost < .05);
+  $('prog').firstElementChild.style.width = s.progress() * 100 + '%'; $('mult').textContent = '×' + s.mult; $('multi').classList.toggle('on', s.heat > .05); $('ring').style.strokeDasharray = (s.heat % 1) * 100 + ' 100'; const b = $('boostbar'); b.firstElementChild.style.width = s.boost * 100 + '%'; b.classList.toggle('full', s.boost >= .5); $('tboost').style.setProperty('--b', s.boost * 360 + 'deg'); $('tboost').classList.toggle('full', s.boost >= .5); $('tboost').classList.toggle('dry', s.boost < .05);
   // next-ring marker: floats above the ring through terrain, becomes an edge arrow when the ring leaves the view
   const g = course.gates[s.gate], a = $('arrow'), mk = $('mark');
   if (g) {
@@ -233,7 +234,7 @@ function hud(dt) {
     if (off) { let x = cs.x, y = cs.y; const l = Math.hypot(x, y) || 1; x /= l; y /= l; a.style.left = 50 + x * 37 + '%'; a.style.top = 50 - y * 30 + '%'; a.firstElementChild.style.transform = `rotate(${Math.atan2(x, y)}rad)`; }
     else { mk.style.left = clamp(50 + top.x * 50, 5, 95) + '%'; mk.style.top = clamp(50 - top.y * 50, 20, 88) + '%'; }
   } else a.style.display = mk.style.display = 'none';
-  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; } else if (save.plays <= 4) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], [5.4, 9.5, 'Skim the rock to build your multiplier'], [10.3, 14.5, T ? 'Tap Boost when the bar turns yellow' : 'Press Space to boost'], [15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
+  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; if (!save.full && save.plays > 3) { $('hint').textContent = d > 0 ? '››' : '‹‹'; $('hint').className = 'on turn ' + (d > 0 ? 'r' : 'l'); } } else if (save.plays <= (save.full ? 4 : 2)) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], ...(save.full ? [[5.4, 9.5, 'Skim the rock to build your multiplier']] : []), [10.3, 14.5, T ? 'Tap Boost when the bar turns yellow' : 'Press Space to boost'], ...(!save.full && !save.manual ? [] : [[15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']])], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
 }
 
 // ------------------------------------------------------------------ main loop
@@ -259,7 +260,7 @@ export function frame(ms, forced) {
     acc -= h; for (const k in pv) pv[k] = sim[k]; if (sim.state === 'fly') { const b = demo ? sim.bot() : I; sim.step(h, b[0], b[1], b[2]); if (live && rec.length < sim.t * 10) rec.push([sim.x, sim.y, sim.z, sim.yaw * 100, sim.gam * 100, sim.bank * 100].map(v => Math.round(v * 10) / 10)); }
     else if (sim.state === 'done') { sim.v += (11 - sim.v) * h * 1.6; sim.gam += (-.28 - sim.gam) * h * 2; sim.bank *= 1 - h * 2; sim.x += Math.sin(sim.yaw) * sim.v * h; sim.z -= Math.cos(sim.yaw) * sim.v * h; sim.y = Math.max(height(sim.x, sim.z) + 1.2, sim.y + Math.sin(sim.gam) * sim.v * h); }
   }
-  if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
+  if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); restart($('place'), 'bump'); if (save.full) call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
     riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; sim.boost = Math.min(1, sim.boost + dt * .16); } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
   if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > show0() + 2600) drop(true); if (hd?.on && (mode === 'ready' || mode === 'play' && (hd.all || sim.along > hd.end - 260))) hd.ahead(); if (hd?.on && mode === 'play') { const cl = hd.relay(sim.along); if (cl) R.post.flash = Math.max(R.post.flash, cl * .92); if (!whole() && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
