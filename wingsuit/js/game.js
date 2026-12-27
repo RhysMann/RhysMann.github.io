@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=48';
-import { lean } from './canyon.js?v=48';
-import { here } from './places.js?v=48';
-import { reach } from './props.js?v=48';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=49';
+import { lean } from './canyon.js?v=49';
+import { here } from './places.js?v=49';
+import { reach } from './props.js?v=49';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -89,7 +89,7 @@ export class Sim {
   fire() { if (this.state !== 'fly' || this.charge < RINGS || this.burn > 0) return false; this.charge = 0; this.burn = BURN; this.v += 14; return true; }
   step(dt, ix, iy, bst) {
     if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base, q = Math.max(1, v / 129); /* faster means quicker help, so a bend asks the same of you at any speed */ this.align *= q; this.track *= q;
-    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2 * q)); const hold = clamp(ix * Math.sign(this.cs) / .5, 0, 1) * Math.abs(this.cs); /* held corners: keep pressing the right way and the wing carves the arc */
+    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2 * q)); const hold = clamp(ix * Math.sign(this.cs) / .3, 0, 1) * Math.abs(this.cs); /* held corners: keep pressing the right way and the wing carves the arc */
     this.yaw += (clamp(Math.max(34, v * v * .0068) * Math.sin(this.bank) / v, -1.2, 1.2) * (1 - .92 * hold) + lerp(this.turn, this.arc, hold) * v * Math.cos(this.gam) + lerp(this.align * (1 - Math.min(1, Math.abs(ix) * .8)), this.track, hold)) * dt; // same turning circle at any speed
     const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = this.auto ? this.autoPitch() : lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * (this.auto ? 9 : 3.1)));
     if (bst) this.fire(); const b = this.burn > 0 ? 1 : 0; this.burn = Math.max(0, this.burn - dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
