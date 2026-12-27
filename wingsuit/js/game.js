@@ -1,7 +1,7 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=36';
-import { lean } from './canyon.js?v=36';
-import { reach } from './props.js?v=36';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=37';
+import { lean } from './canyon.js?v=37';
+import { reach } from './props.js?v=37';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -33,10 +33,11 @@ export function pointAt(C, s) { const i = Math.min(idxAt(C, s), C.pts.length - 2
 
 // the scanned cliffs are measured: how far the rock stands back from the floor edge, per metre of course and 4 m of height
 const roomAt = (r, s, h, sd) => { const i = clamp(Math.round(s - r.s0), 0, r.n - 1), k = clamp(h / 4 - .5, 0, 28.99), j = Math.floor(k), a = r.d[(i * 2 + sd) * 30 + j], b = r.d[(i * 2 + sd) * 30 + j + 1]; return Math.min(16, lerp(a, b, k - j)); };
+export const RINGS = 3, BURN = 2 * PACE; // rings to a boost; its length, two seconds on the clock
 export class Sim {
   constructor(course) {
     this.C = course; const p = course.pts[course.i0], q = course.pts[course.i0 + 6]; this.x = p[0]; this.y = p[1]; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = course.def.plan ? Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) : -.8; this.bank = 0; this.v = 112; this.t = 0;
-    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.boost = .35; this.boosting = 0; this.burn = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false;
+    this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.charge = RINGS; this.boosting = 0; this.burn = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false;
   }
   clearance() {
     const { x, y, z } = this, h = height(x, z); this.agl = y - h; const e = 5, nx = height(x + e, z) - height(x - e, z), nz = height(x, z + e) - height(x, z - e), ny = 2 * e / Math.hypot(nx, nz, 2 * e); let d = this.agl * Math.max(.35, ny);
@@ -66,14 +67,14 @@ export class Sim {
     if (far > 0) { let need = -9; for (const t of [.12, .3, .55, .85]) { const k = 8 + this.v * t, x = this.x + Math.sin(this.yaw) * k, z = this.z - Math.cos(this.yaw) * k; need = Math.max(need, Math.atan2(height(x, z) + (forestAt(x, z) > .12 ? 32 : 11) - this.y, k)); } g = cany ? lerp(g, Math.max(need, -1), far) : Math.max(lerp(g, need, far), need); }
     return clamp(g, -1.2, .6);
   }
-  // one tap, one burst: half a bar, or what is left of it. Tapping again adds another
-  fire() { if (this.state !== 'fly' || this.boost < .05) return false; this.burn = Math.min(this.boost, this.burn + .5); return true; }
+  // one press, one boost. Three rings charge the next; nothing else does
+  fire() { if (this.state !== 'fly' || this.charge < RINGS || this.burn > 0) return false; this.charge = 0; this.burn = BURN; this.v += 6; return true; }
   step(dt, ix, iy, bst) {
     if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base;
     this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2)); const hold = clamp(ix * Math.sign(this.cs) / .5, 0, 1) * Math.abs(this.cs); /* held corners: keep pressing the right way and the wing carves the arc */
     this.yaw += (clamp(Math.max(34, v * v * .0058) * Math.sin(this.bank) / v, -.95, .95) * (1 - .92 * hold) + lerp(this.turn, this.arc, hold) * v * Math.cos(this.gam) + lerp(this.align * (1 - Math.min(1, Math.abs(ix) * .8)), this.track, hold)) * dt; // same turning circle at any speed
     const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = this.auto ? this.autoPitch() : lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * (this.auto ? 9 : 3.1)));
-    const b = (bst || this.burn > 0) && this.boost > 0 ? 1 : 0; this.burn = b ? Math.max(0, this.burn - .36 * dt) : 0; if (b) this.boost = Math.max(0, this.boost - .36 * dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
+    if (bst) this.fire(); const b = this.burn > 0 ? 1 : 0; this.burn = Math.max(0, this.burn - dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
     // steady push while descending: normal flight sits where boost used to
     this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + (this.auto ? Math.max(10.5 * clamp(-this.gam / .4, 0, 1), 15.2 + 9.81 * 1.12 * Math.sin(this.gam)) : 10.5 * clamp(-this.gam / .4, 0, 1)) + 25 * this.boosting) * dt; this.v = clamp(this.v, 26, 175); if (this.v > this.top) this.top = this.v;
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;
@@ -87,13 +88,13 @@ export class Sim {
     const c = this.t < 2 ? 0 : clamp(1 - (this.d - 3) / 30, 0, 1); this.prox += (c - this.prox) * (1 - Math.exp(-dt * 9)); if (this.t > 2) this.close = Math.min(this.close, this.d);
     if (c > .25) { this.heat = Math.min(11.99, this.heat + (.18 + c * .75) * dt); this.cool = 1.8; } else if ((this.cool -= dt) < 0) this.heat = Math.max(0, this.heat - 1.5 * dt);
     const m = 1 + Math.floor(this.heat); if (m > this.mult) this.ev.push(['mult', m]); this.mult = m; if (m > this.maxMult) this.maxMult = m;
-    this.score += 130 * c * c * m * (this.v / 55) * dt; this.boost = Math.min(1, this.boost + c * .17 * dt); this.lead += dt;
+    this.score += 130 * c * c * m * (this.v / 55) * dt; this.lead += dt;
     const T = this.t < 2 ? 0 : this.d < 5 ? 3 : this.d < 9 ? 2 : this.d < 15 ? 1 : 0; this.tierT -= dt; if (T > this.tier || (T && T === this.tier && this.tierT < -2.2)) { const pts = [0, 50, 150, 400][T] * m; this.score += pts; this.ev.push(['tier', T, pts]); this.tierT = .8; this.tier = T; } else if (T < this.tier && this.tierT < 0) { this.tier = T; this.tierT = 0; }
     const P = this.C.pts; while (this.idx < P.length - 2) { const n = P[Math.min(P.length - 1, this.idx + 1)], o = P[this.idx]; if ((this.x - n[0]) * (n[0] - o[0]) + (this.z - n[2]) * (n[2] - o[2]) > 0) this.idx++; else break; }
     const g = this.C.gates[this.gate]; if (g) {
       const s0 = (px - g.p[0]) * g.d[0] + (py - g.p[1]) * g.d[1] + (pz - g.p[2]) * g.d[2], s1 = (this.x - g.p[0]) * g.d[0] + (this.y - g.p[1]) * g.d[1] + (this.z - g.p[2]) * g.d[2];
       if (s1 >= 0) { const r = Math.hypot(this.x - g.p[0], this.y - g.p[1], this.z - g.p[2]); if (g.last) { if (r < 260) { const hit = r < g.r + 3; if (hit) { this.hits++; this.chain++; } this.finish(hit); } }
-        else if (r < g.r + 5 && s0 < 0.01) { this.hits++; this.chain++; const pts = 500 * m + 100 * Math.min(10, this.chain); this.score += pts; this.boost = Math.min(1, this.boost + .42); this.heat = Math.min(11.99, this.heat + .5); this.ev.push(['gate', this.gate, pts, this.chain]); this.gate++; }
+        else if (r < g.r + 5 && s0 < 0.01) { this.hits++; this.chain++; const pts = 500 * m + 100 * Math.min(10, this.chain); this.score += pts; if (this.burn <= 0 && this.charge < RINGS && ++this.charge === RINGS) this.ev.push(['ready']); this.heat = Math.min(11.99, this.heat + .5); this.ev.push(['gate', this.gate, pts, this.chain]); this.gate++; }
         else { this.ev.push(['miss', this.gate]); this.chain = 0; this.heat *= .5; this.gate++; } } }
   }
   finish(hit) { this.state = 'done'; this.finishBonus = 1500 + (hit ? 1500 : 0); this.timeBonus = Math.round(Math.max(0, this.C.def.par - this.t) * 120); this.score += this.finishBonus + this.timeBonus; this.ev.push(['done']); }
@@ -102,6 +103,6 @@ export class Sim {
   bot(aggr = 0) {
     const s = this.C.pts[this.idx][3], g = this.C.gates[this.gate], q = pointAt(this.C, Math.min(this.C.len, s + 14 + this.v * (this.C.pts[this.idx][4] > .25 ? .42 : .95))); let ty = q[1] - aggr * (this.C.pts[this.idx][4] > .1 ? .3 : 1); const dx = q[0] - this.x, dz = q[2] - this.z, dh = Math.hypot(dx, dz); let e = Math.atan2(dx, -dz) - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); let want = Math.atan2(ty - this.y, dh);
     const cw = this.C.pts[Math.min(this.idx + 8, this.C.pts.length - 1)][4] > .25; let look = 0; if (!cw) for (const t of [.5, 1, 1.6]) { const k = this.v * t; const h = height(this.x + Math.sin(this.yaw) * k, this.z - Math.cos(this.yaw) * k) + (forestAt(this.x + Math.sin(this.yaw) * k, this.z - Math.cos(this.yaw) * k) > .15 ? 32 : 7); look = Math.max(look, Math.atan2(h - this.y, k) + 1.6); } want = Math.max(want, look - 1.6 + .03);
-    this.assist(); const B = this.base, iy = want < B ? (want - B) / (-1.12 - B) : (want - B) / (B - .2); return [clamp(e * 2.6, -1, 1), clamp(iy, -1, 1), this.boost > .55 || (this.boosting > .3 && this.boost > .1)];
+    this.assist(); const B = this.base, iy = want < B ? (want - B) / (-1.12 - B) : (want - B) / (B - .2); return [clamp(e * 2.6, -1, 1), clamp(iy, -1, 1), this.charge >= RINGS];
   }
 }

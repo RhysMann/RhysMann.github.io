@@ -43,7 +43,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 #hint{left:0;right:0;bottom:24%;text-align:center;font-size:clamp(18px,2.2vw,26px);font-weight:750;opacity:0;transition:opacity .4s;padding:0 20px}#hint.on{opacity:1}
 #pausebtn{position:absolute;pointer-events:auto;right:clamp(10px,2.4vw,32px);top:calc(14px + var(--safe-t));width:48px;padding:0;background:none}#pausebtn::before{content:"";display:block;width:16px;height:20px;margin:auto;border:solid #fff;border-width:0 5px}
 #tboost{display:none;position:absolute;pointer-events:auto;right:22px;bottom:calc(112px + var(--safe-b));width:104px;height:104px;border-radius:50%;background:var(--red);color:#0c0d0f;opacity:.9;text-shadow:none;font-weight:900;font-style:italic;touch-action:none;padding:0;font-size:18px}
-#tboost.dry{opacity:.35}#tboost.hit{animation:tb .28s ease-out}@keyframes tb{0%{transform:scale(.86)}60%{transform:scale(1.08)}}#boostbar{position:relative}#boostbar:after{content:'';position:absolute;left:50%;top:0;width:2px;height:100%;background:rgba(12,13,15,.7)}.touch #tboost{display:block}.touch .key{display:none}
+#tboost.hit{animation:tb .28s ease-out}@keyframes tb{0%{transform:scale(.86)}60%{transform:scale(1.08)}}#boostbar{position:relative}#boostbar:after{content:'';position:absolute;left:33.33%;width:33.33%;top:0;height:100%;box-sizing:border-box;border:solid rgba(12,13,15,.75);border-width:0 3px}.touch #tboost{display:block}.touch .key{display:none}
 #over,#pause{align-items:flex-end;justify-content:flex-start;background:linear-gradient(90deg,rgba(6,12,22,.62),transparent 75%);overflow-y:auto}
 .card{width:min(560px,100%);display:grid;gap:16px;margin-top:auto}
 #oscore{font-size:clamp(68px,12vw,136px);font-weight:900;line-height:.85;font-stretch:76%;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
@@ -54,8 +54,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media(max-width:760px){.go{flex:1;padding:0 20px}.bc{width:30vw}#ostats dd{font-size:20px}.credit{font-size:13px}}
 @media(max-height:520px){.go,.alt{min-height:48px}#oscore{font-size:54px}#over .card{gap:8px;width:min(720px,100%)}#over h2{font-size:28px}#over .key{display:none}#ostats{gap:8px 16px}#ostats dd{font-size:18px}#ostats dt{font-size:13px}#tboost{bottom:calc(76px + var(--safe-b));width:88px;height:88px}}
 #gog{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}#gog[hidden]{display:none}
-#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=36) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
-@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=36)}}
+#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=37) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
+@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=37)}}
 [hidden]{display:none!important}
 #viewbtn{pointer-events:auto;position:absolute;right:calc(clamp(16px,3vw,40px) - 6px);top:calc(66px + var(--safe-t));width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;background:none}#viewbtn svg{width:28px;fill:none;stroke:#fff;stroke-width:2.6;filter:drop-shadow(0 1px 4px rgba(0,10,30,.5))}#viewbtn[aria-pressed=true] svg{fill:#fff}
 @media(prefers-reduced-motion:reduce){#arrow i{animation:none}#call.a,#pop.a,#multi.bump #mult{animation-timing-function:step-end}}
@@ -125,8 +125,11 @@ body:not(.full) #place{left:clamp(16px,3vw,40px);top:calc(16px + var(--safe-t));
 body:not(.full) .bl{display:flex;align-items:baseline;gap:6px;opacity:.9}body:not(.full) .bl strong{font-size:clamp(26px,3.2vw,42px)}
 body:not(.full) .bc{width:min(24vw,240px);bottom:calc(22px + var(--safe-b))}body:not(.full) #boostbar{height:6px;margin:0}body.touch:not(.full) .bc{display:none}
 body:not(.full) .riv{font-size:13px;opacity:.9}body:not(.full) #prog{height:3px}body:not(.full) #mark i{width:26px;height:15px}body:not(.full) #arrow i{width:46px;height:48px}body:not(.full) #pausebtn{opacity:.75}
-#tboost{background:conic-gradient(rgba(255,255,255,.95) var(--b,0deg),rgba(12,13,15,.35) 0)}#tboost.full{background:conic-gradient(var(--red) var(--b,0deg),rgba(12,13,15,.35) 0)}#tboost span{position:absolute;inset:7px;border-radius:50%;display:grid;place-items:center;background:rgba(12,13,15,.62);color:#fff}#tboost.full span{background:var(--red);color:#0c0d0f}#tboost.dry{opacity:.5}
+#tboost{background:conic-gradient(rgba(255,255,255,.95) var(--b,0deg),rgba(12,13,15,.35) 0)}#tboost.full{background:conic-gradient(var(--red) var(--b,0deg),rgba(12,13,15,.35) 0)}#tboost span{position:absolute;inset:7px;border-radius:50%;display:grid;place-items:center;background:rgba(12,13,15,.62);color:#fff}#tboost.full span{background:var(--red);color:#0c0d0f}
 #hint.turn{left:auto;right:auto;bottom:auto;top:44%;padding:0;font-size:64px;line-height:1;font-weight:900;color:#ffd23e}#hint.turn.r{right:15%}#hint.turn.l{left:15%}
 #pausebtn::before{filter:drop-shadow(0 0 2px rgba(0,10,30,.75)) drop-shadow(0 1px 5px rgba(0,10,30,.5))}#pausebtn,body:not(.full) #pausebtn{opacity:1}
 #tboost:not(.full){background:conic-gradient(var(--red) var(--b,0deg),rgba(12,13,15,.5) 0)}#tboost:not(.full) span{background:#22252a}
 #hud{text-shadow:0 0 2px rgba(0,10,30,.55),0 1px 10px rgba(0,10,30,.55)}
+/* the ring round the button: three parts, one for each ring flown; it drains while the boost burns */
+#tboost,#tboost.full,#tboost:not(.full){background:conic-gradient(var(--red) var(--b,0deg),rgba(12,13,15,.5) 0)}#tboost::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#22252a 5deg,transparent 0 115deg,#22252a 0 125deg,transparent 0 235deg,#22252a 0 245deg,transparent 0 355deg,#22252a 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px));mask:radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px))}#tboost.lit::after,#tboost.full::after{display:none}
+#tboost span{inset:9px}#tboost.lit span{background:#fff;color:#0c0d0f}#tboost:not(.full):not(.lit) span{color:rgba(255,255,255,.6)}#boostbar.lit i{background:var(--red)}#tboost.no{animation:no .25s}@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
