@@ -9,7 +9,7 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo_i.woff2" crossorigin>
 <link rel="preload" as="image" href="assets/load.webp">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=34">
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
@@ -61,6 +61,8 @@
   <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
 </section>
 
+<section id="turn" role="dialog" aria-labelledby="turnt" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="40" y="18" width="40" height="76" rx="7"/><path d="M54 27h12"/></svg><h2 id="turnt">Turn your phone sideways</h2><p>The game is made for a wide screen. If nothing happens, switch off rotation lock.</p><button id="upright" class="alt">Play upright anyway</button></section>
+
 <section id="pause" class="screen" hidden><div class="card"><div class="top"><h2 id="ptitle">Paused</h2><div class="row"><button id="resume" class="go">Resume</button><button id="quit" class="alt">Menu</button></div></div>
   <div class="set"><label><span>Graphics<small id="snote"></small></span><select id="sq"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
   <label><span>View</span><select id="sview"><option value="0">Behind pilot</option><option value="1">Inside goggles</option></select></label>
@@ -72,6 +74,6 @@
   </div></section>
 <script nomodule>document.getElementById('loadtxt').textContent='This browser is too old for the game. Please update it, or open the game in a recent Chrome, Edge, Firefox or Safari.'</script>
 <script>window.NW_HD=1</script>
-<script type="module" src="js/main.js?v=32"></script>
+<script type="module" src="js/main.js?v=34"></script>
 </body>
 </html>

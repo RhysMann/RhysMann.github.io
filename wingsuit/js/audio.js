@@ -1,4 +1,5 @@
 // Wind, whooshes and chimes are synthesised live; the score is our own, rendered beforehand and mixed here to follow the flight.
+const MUSIC = 1.8, WIND = .17; // the balance: music leads, wind sits well underneath
 const PAD = .2, LOOP = 32 * 4 * 60 / 172, RISE = 4.5; // seconds
 export class Audio {
   constructor() { this.on = true; this.music = true; }
@@ -6,7 +7,7 @@ export class Audio {
     if (this.c) { this.c.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not this one */ } // an iPhone's silent switch would mute the game otherwise
     const c = this.c = new AC(), g = (v, to) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; };
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.connect(c.destination); this.master = g(this.on ? .8 : 0, comp);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12; const trim = g(1.08, c.destination); comp.connect(lim); lim.connect(trim); this.tap = trim; this.master = g(this.on ? .8 : 0, comp);
     const n = c.sampleRate * 3, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, c.sampleRate * 2.6, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); } this.rev = c.createConvolver(); this.rev.buffer = ir; this.rev.connect(g(.45, this.master));
     const src = (type, f, q, out) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = .8 + Math.random() * .4; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); fl.connect(out); s.start(0, Math.random() * 2); return fl; };
@@ -19,7 +20,7 @@ export class Audio {
     if (!this.dG) { const g = (v, to) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; }; this.dG = g(0, this.master); const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 170; f.connect(this.dG); this.dO = [36.7, 37.1, 55, 73.4].map((h, i) => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = h; const q = g([.5, .5, .22, .10][i], f); o.connect(q); o.start(); return [o, h]; }); this.brG = g(0, this.master); this.brF = c.createBiquadFilter(); this.brF.type = 'bandpass'; this.brF.Q.value = 1.1; this.brF.connect(this.brG); const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; s.connect(this.brF); s.start(); this.guG = g(0, this.master); this.guF = c.createBiquadFilter(); this.guF.type = 'bandpass'; this.guF.Q.value = 2.2; this.guF.connect(this.guG); s.connect(this.guF); }
     this.dG.gain.setTargetAtTime(play * level * .30, t, .4); for (const [o, h] of this.dO) o.frequency.setTargetAtTime(h * (1 + level * .10), t, .8);
     const ph = this.br * (.30 + level * .32) % 1, inh = ph < .38, e = inh ? Math.sin(ph / .38 * Math.PI) : Math.sin((ph - .38) / .62 * Math.PI) ** 1.5 * (ph < .9 ? 1 : .3); this.brG.gain.setTargetAtTime(play * (breath * .11 + level * .035) * Math.max(0, e), t, .05); this.brF.frequency.setTargetAtTime(inh ? 1500 : 820, t, .08);
-    const gu = .5 + .5 * Math.sin(this.br * .7) * Math.sin(this.br * .31 + 1); this.guG.gain.setTargetAtTime(play * breath * (.10 + gu * .34), t, .3); this.guF.frequency.setTargetAtTime(320 + gu * 420, t, .4);
+    const gu = .5 + .5 * Math.sin(this.br * .7) * Math.sin(this.br * .31 + 1); this.guG.gain.setTargetAtTime(WIND * play * breath * (.10 + gu * .34), t, .3); this.guF.frequency.setTargetAtTime(320 + gu * 420, t, .4);
     if (beat) { this.env('sine', 62, t + .01, .20, .75 * level, this.master, 38); this.env('sine', 54, t + .01 + .30 / (1.05 + level * 1.35), .22, .5 * level, this.master, 34); } return pulse;
   }
   burst() { if (!this.c) return; const t = this.c.currentTime; this.hit(t, .45, .55, 'bandpass', 900); this.env('sine', 80, t, .4, .5, this.master, 40); }
@@ -32,7 +33,7 @@ export class Audio {
   setOn(v) { this.on = v; if (this.c) this.master.gain.setTargetAtTime(v ? .8 : 0, this.c.currentTime, .05); }
   flight(v, prox, boost, play) {
     if (!this.c) return; const t = this.c.currentTime, k = Math.min(1.4, v / 75), s = (p, x, q = .08) => p.setTargetAtTime(x, t, q);
-    s(this.wG.gain, play * k * k * .55); s(this.wF.frequency, 250 + k * k * 1100); s(this.hG.gain, play * k * k * (.05 + prox * .28)); s(this.hF.frequency, 1100 + k * 900 + prox * 900); s(this.rG.gain, play * (k * .5 + prox * .7)); s(this.bG.gain, boost * .35); s(this.bF.frequency, 500 + v * 12);
+    s(this.wG.gain, WIND * play * k * k * .55); s(this.wF.frequency, 250 + k * k * 1100); s(this.hG.gain, WIND * play * k * k * (.05 + prox * .28)); s(this.hF.frequency, 1100 + k * 900 + prox * 900); s(this.rG.gain, WIND * play * (k * .5 + prox * .7)); s(this.bG.gain, boost * .35); s(this.bF.frequency, 500 + v * 12);
   }
   env(type, f, t, d, v, out, f2) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02); }
   hit(t, d, v, type, f, out = this.master) { const c = this.c, s = c.createBufferSource(), g = c.createGain(), q = c.createBiquadFilter(); s.buffer = this.noise; q.type = type; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0004, t + d); s.connect(q); q.connect(g); g.connect(out); s.start(t, Math.random() * 2); s.stop(t + d); }
@@ -44,7 +45,7 @@ export class Audio {
   medal(n) { if (!this.c) return; const t = this.c.currentTime;[0, 4, 7, 12, 16].slice(0, 2 + n).forEach((k, i) => { this.env('triangle', 392 * 2 ** (k / 12), t + i * .11, .9, .2, this.master); this.env('sine', 784 * 2 ** (k / 12), t + i * .11, 1.1, .08, this.rev); }); }
   click() { if (this.c) this.env('sine', 900, this.c.currentTime, .05, .1, this.master, 500); }
   // ---- the score (tools/music.py): three layers that loop together, and a rise that carries the leap into the first bar
-  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=32').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
+  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=34').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
   decode() { if (!this.c || !this.raw) return; const r = this.raw; this.raw = null; Promise.all(r.map(b => new Promise((y, n) => this.c.decodeAudioData(b, y, n)))).then(b => { this.buf = b; }, () => {}); }
   roll(at) { // all layers from bar one, on one clock
     const c = this.c; this.halt(at); this.src = this.buf.slice(0, 3).map((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + LOOP; s.connect(this.lay[i]); s.start(at, PAD); return s; }); this.from = at;
@@ -60,6 +61,6 @@ export class Audio {
     if (cue !== this.cue) { if (cue === 'crash' && this.src) for (const s of this.src) { s.playbackRate.cancelScheduledValues(t); s.playbackRate.setTargetAtTime(.25, t, .35); } else if (this.cue === 'crash' || this.cue === 'rise' || !this.src) { if (this.rs && this.cue === 'rise') try { this.rs.stop(t); } catch { /* over */ } this.roll(t + .03); } this.cue = cue; }
     this.soar = (this.soar ?? .5) + ((cue === 'race' ? .22 + .60 * air + .35 * push : cue === 'done' ? 1 : 0) - (this.soar ?? .5)) * (1 - Math.exp(-dt * (air > .5 ? 2.6 : 1.4)));
     const M = { menu: [.75, .0, .32, .30, 2600], ledge: [.9, 0, 0, .34, 420], rise: [.9, .95, .9, .62, 0], race: [.55 + .45 * (1 - air), .95, Math.min(1, this.soar), .62, 19000], crash: [1, .8, .2, .30, 240], over: [.8, 0, 0, .26, 900], done: [.7, .8, 1, .55, 19000], pause: [.7, 0, 0, .16, 500] }[cue]; if (!M) return;
-    for (let i = 0; i < 3; i++) set(this.lay[i].gain, M[i], cue === 'race' ? .12 : .3); set(this.mus.gain, this.music ? M[3] : 0, .12); set(this.rg.gain, this.music ? .62 : 0, .02); if (M[4]) set(this.lp.frequency, M[4], cue === 'race' ? .15 : .35);
+    for (let i = 0; i < 3; i++) set(this.lay[i].gain, M[i], cue === 'race' ? .12 : .3); set(this.mus.gain, this.music ? M[3] * MUSIC : 0, .12); set(this.rg.gain, this.music ? .62 * MUSIC : 0, .02); if (M[4]) set(this.lp.frequency, M[4], cue === 'race' ? .15 : .35);
   }
 }
