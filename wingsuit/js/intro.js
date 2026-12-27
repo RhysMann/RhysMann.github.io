@@ -1,9 +1,9 @@
 // The cliff edge: a photo-scanned rock ledge, a standing pilot, and the cameras that watch them decide.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=41';
-import { W, height } from './world.js?v=41';
-import { here } from './places.js?v=41';
-import { picture } from './web.js?v=41';
+import * as S from './shaders.js?v=42';
+import { W, height } from './world.js?v=42';
+import { here } from './places.js?v=42';
+import { picture } from './web.js?v=42';
 
 const V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const bin = async u => (await fetch(u)).arrayBuffer();
@@ -14,7 +14,7 @@ const c105 = (c, v) => { c.fov = Math.min(112, v); c.updateProjectionMatrix(); }
 
 export class Intro {
   static async load() {
-    const [lb, pb, d, n] = await Promise.all([bin('assets/ledge.bin'), bin('assets/pilot.bin?v=41'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
+    const [lb, pb, d, n] = await Promise.all([bin('assets/ledge.bin'), bin('assets/pilot.bin?v=42'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
     const ledge = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(lb, 0, 2), P = new Int16Array(lb, 8, nv * 3), o = 8 + nv * 6, N = new Int8Array(lb, o, nv * 3), u = o + nv * 3, a = u + (-(nv * 9 + 8) & 3); ledge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 2000), 3)); ledge.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); ledge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(lb, a, nv * 2), 2, true)); ledge.setIndex(new THREE.BufferAttribute(new Uint32Array(lb.slice(a + nv * 4, a + nv * 4 + ni * 4)), 1)); }
     const pilot = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(pb, 0, 2); let o = 8; const f = k => Float32Array.from(new Int16Array(pb, o, nv * 3), v => v / 16000), at = (k, a, c) => pilot.setAttribute(k, new THREE.BufferAttribute(a, c)); at('position', f(), 3); o += nv * 6; at('aL', f(), 3); o += nv * 6; pilot.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(pb, o, nv * 3), 3, true)); o += nv * 3; at('mat', Float32Array.from(new Uint8Array(pb, o, nv)), 1); o += nv; at('aAo', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; at('aW', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; o += -o & 3; pilot.setIndex(new THREE.BufferAttribute(new Uint32Array(pb.slice(o, o + ni * 4)), 1)); }
     return { ledge, pilot, d, n };

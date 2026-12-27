@@ -20,7 +20,7 @@ const L = [
 const lerp = (a, b, t) => a + (b - a) * t;
 export const PLACES = L.map(([id, name, land, o], i) => { const t = i / (L.length - 1); return { id, name, sub: land, land, level: i + 1, tree: -1e4, snow: 9e3, ice: 9e4, ...o,
   // harder as you go: narrower, taller, more winding, quicker rivals, smaller rings
-  plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(11.6, 8.4, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1080, 820, t) }, ring: lerp(27, 18, t), rival: lerp(124, 141, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
+  plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(14, 10.2, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1340, 1020, t) }, ring: lerp(29, 21, t), rival: lerp(156, 176, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
 const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('w'); if (id === null) try { id = localStorage.getItem(KEY); } catch { /* private mode */ } if (!id && typeof window !== 'undefined' && window.name.startsWith('nw:')) id = window.name.slice(3);
 export const here = PLACES.find(p => p.id === id) || null; // null: the Bernese Alps
 export function travel(to) { window.name = to ? 'nw:' + to : ''; try { to ? localStorage.setItem(KEY, to) : localStorage.removeItem(KEY); } catch { /* private mode */ } const u = new URL(location.href); if (u.searchParams.has('w')) { u.searchParams.set('w', to || ''); location.replace(u); } else location.reload(); }
