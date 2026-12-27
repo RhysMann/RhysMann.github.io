@@ -1,9 +1,9 @@
 // Two other pilots race the same line. They fly the course itself, so they never cheat through rock;
 // they pace themselves against you, so there is always somebody to chase or hold off.
 import * as THREE from '../vendor/three.module.min.js';
-import { pointAt, laneAt, PACE } from './game.js?v=44';
-import { Flyer } from './flyer.js?v=44';
-import { TRAIL_V, TRAIL_F } from './shaders.js?v=44';
+import { pointAt, laneAt, PACE } from './game.js?v=46';
+import { Flyer } from './flyer.js?v=46';
+import { TRAIL_V, TRAIL_F } from './shaders.js?v=46';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V3 = (...a) => new THREE.Vector3(...a);
 export const PLACES = ['', '1st', '2nd', '3rd'];

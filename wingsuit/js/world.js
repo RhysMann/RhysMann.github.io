@@ -1,8 +1,8 @@
 // World data: real elevation + satellite imagery of the Jungfrau region.
 // x = east, z = south, y = metres above sea level. Origin: UTM32N 420200 / 5158700.
 import * as THREE from '../vendor/three.module.min.js';
-import { mobile, png, slim, lean } from './web.js?v=44';
-import { here, TREELINE } from './places.js?v=44';
+import { mobile, bytes, planes, light, slim, lean } from './web.js?v=46';
+import { here, TREELINE } from './places.js?v=46';
 
 export const HALF = 7000, N = 2048, PX = 2 * HALF / N;       // inner map
 export const FHALF = 32000, FN = 1024, FPX = 2 * FHALF / FN; // far map
@@ -13,7 +13,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
 const loadImg = src => new Promise((res, rej) => {
-  const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src;
+  const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = light(src);
 });
 function pixels(img) {
   if (img.data) return img.data;
@@ -23,9 +23,9 @@ function pixels(img) {
 }
 // 16-bit heights stored as zig-zagged 2D gradient residuals (see tools/bake_h.py)
 function decodeHeight(img, n, q, base = 0) {
-  const d = pixels(img), v = new Int32Array(n * n), out = new Float32Array(n * n);
+  const { lo, hi } = img, v = new Int32Array(n * n), out = new Float32Array(n * n);
   for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
-    const z = d[i * 4] | d[i * 4 + 1] << 8, r = z & 1 ? -(z + 1) / 2 : z / 2;
+    const z = lo[i] | hi[i] << 8, r = z & 1 ? -(z + 1) / 2 : z / 2;
     const p = y && x ? v[i - 1] + v[i - n] - v[i - n - 1] : x ? v[i - 1] : y ? v[i - n] : 0;
     v[i] = p + r; out[i] = v[i] * q + base;
   }
@@ -52,17 +52,17 @@ function floatTex(a, n) {
 }
 
 export async function loadWorld(progress, carve) {
-  const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'grain.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
+  let firs = null; const names = ['height.bin', 'height_far.bin', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'grain.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
-  if (typeof location !== 'undefined' && (window.NW_HD || /[?&]hd\b/.test(location.search))) { const X = { 'fir.webp': 'fir_f', 'fir_n.webp': 'fir_fn', 'spruce.webp': 'fir_d', 'spruce_n.webp': 'fir_n', 'bark.webp': 'fir_b', 'm1_d.webp': 'm1_d', 'm1_n.webp': 'm1_n', ...Object.fromEntries([0, 2, 3].flatMap(i => ['d', 'n'].map(k => [`m${i}_${k}.webp`, `m${i}_${k}`]))) }; names.forEach((n, i) => { if (X[n]) names[i] = '../hd/' + X[n] + '.webp'; }); W.firs = await fetch('hd/firs.bin').then(r => { if (!r.ok) throw new Error('Could not load the trees'); return r.arrayBuffer(); }); } // the scanned firs
+  if (typeof location !== 'undefined' && (window.NW_HD || /[?&]hd\b/.test(location.search))) { const X = { 'fir.webp': 'fir_f', 'fir_n.webp': 'fir_fn', 'spruce.webp': 'fir_d', 'spruce_n.webp': 'fir_n', 'bark.webp': 'fir_b', 'm1_d.webp': 'm1_d', 'm1_n.webp': 'm1_n', ...Object.fromEntries([0, 2, 3].flatMap(i => ['d', 'n'].map(k => [`m${i}_${k}.webp`, `m${i}_${k}`]))) }; names.forEach((n, i) => { if (X[n]) names[i] = '../hd/' + X[n] + '.webp'; }); firs = bytes('hd/firs.bin?v=46'); } // the scanned firs
   const MAPS = new Set(names.slice(0, 5)); let base = 0; // the five maps that make a place
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
   const json = f => fetch('assets/' + f).then(r => { if (!r.ok) throw new Error('Could not load ' + f); return r.json(); }).then(tick);
   const [imgs, chalets, courses] = await Promise.all([
-    Promise.all(names.map(n => (/^height/.test(n) ? png : loadImg)((here && MAPS.has(n) ? `worlds/${here.id}/` : 'assets/') + n).then(tick))), here ? tick([]) : json('chalets.json'), here ? Promise.all(['course', 'place'].map(f => fetch(`worlds/${here.id}/${f}.json`).then(r => { if (!r.ok) throw new Error('Could not load ' + here.name); return r.json(); }))).then(([c, p]) => { base = p.base; return tick({ [here.id]: c }); }) : json('courses.json')]);
+    Promise.all(names.map(n => (/^height/.test(n) ? planes : loadImg)((here && MAPS.has(n) ? `worlds/${here.id}/` : 'assets/') + n).then(tick))), here ? tick([]) : json('chalets.json'), here ? Promise.all(['course', 'place'].map(f => fetch(`worlds/${here.id}/${f}.json`).then(r => { if (!r.ok) throw new Error('Could not load ' + here.name); return r.json(); }))).then(([c, p]) => { base = p.base; return tick({ [here.id]: c }); }) : json('courses.json')]);
   const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, sp, spN, bark, grain, k0, k1, k0n, k1n, road, s0, s1, s2, s3, ...scans] = imgs;
-  W.h = decodeHeight(hi, N, .2, base); W.hf = decodeHeight(hf, FN, 1, base);
+  W.firs = await firs; W.h = decodeHeight(hi, N, .2, base); W.hf = decodeHeight(hf, FN, 1, base);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
   // CPU copy of detail mip 2 (what the finest terrain level displaces with)
   W.chalets = chalets; W.courses = courses; W.lines = {};

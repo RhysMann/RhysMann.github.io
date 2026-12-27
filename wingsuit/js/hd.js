@@ -1,15 +1,16 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=44';
-import { W, height } from './world.js?v=44';
-import { mobile, picture, slim, strip as cut, free, gunzip, fetched } from './web.js?v=44';
+import * as S from './shaders.js?v=46';
+import { W, height } from './world.js?v=46';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=46';
 
-const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=7'); if (!r.ok) throw new Error('Could not load ' + n); return fetched.tick(new T(await gunzip(r))); };
+const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
 let line = Promise.resolve(); const turn = f => line = line.catch(() => {}).then(() => new Promise(q => setTimeout(q, 45))).then(f);
 const phone = () => mobile;
-const small = R => R.quality === 'low' || phone() ? '2' : ''; // phones: the same photographs, a quarter of the memory
+const part = q => q === 'high' ? '.bin' : '_s.bin'; // only the high setting draws the finest level
+const small = q => q === 'low' || phone() ? '2' : ''; // phones: the same photographs, a quarter of the memory
 const img = (R, n, srgb) => picture('hd/' + n + '?v=7').then(slim).then(b => turn(() => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); free(b); return fetched.tick(t); }));
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
@@ -186,23 +187,30 @@ export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
   async load(time) {
     const R = this.R, M = this.models = (await fetch('hd/hd.json?v=9').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
-    const z = small(R);
-    const [a, b, ad, an, bd, bn, det] = await Promise.all([get('a.bin', Uint8Array), get('b.bin', Uint8Array), img(R, 'a_d' + z + '.webp', 1), img(R, 'a_n' + z + '.webp'), img(R, 'b_d' + z + '.webp', 1), img(R, 'b_n' + z + '.webp'), img(R, 'det' + z + '.webp')]);
+    const det = await img(R, 'det' + small(R.quality) + '.webp');
     this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0), uFrost: v(new THREE.Vector3(0, 1, 0)) }, most = 400;
     this.cliff = async (m, buf, d, nr, sat, val, ice) => {
       const df = ice ? { ICE: 1 } : {}, mat = R.mat(ROCK_V, ROCK_F, { ...c, uLo: v(new THREE.Vector3(...m.lo)), uHi: v(new THREE.Vector3(...m.hi)), uFC: v(new THREE.Vector2(m.f, m.c)), uD: v(d), uN: v(nr), uDet2: v(det), uSat: v(sat), uVal: v(val) }, { side: THREE.DoubleSide, defines: df }), md = R.mat(ROCK_V, S.DEPTH_F, { ...c, uLo: mat.uniforms.uLo, uHi: mat.uniforms.uHi, uFC: mat.uniforms.uFC }, { side: THREE.DoubleSide, defines: { DEPTH: 1 } });
-      const sets = []; for (const [q, [off, nv, ni]] of m.lods.entries()) sets.push(!q && R.quality !== 'high' ? null : await turn(() => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
-        at(Uint16Array, 0, 3, 'position', true); at(Uint8Array, 6, 2, 'wt', true); at(Uint16Array, 8, 2, 'tc', true); at(Int8Array, 12, 2, 'nr', true); at(Uint16Array, 14, 3, 'ix', false); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(off + nv * 22, off + nv * 22 + ni * 4)), 1));
+      const cut0 = R.quality === 'high' ? 0 : m.lods[1][0], sets = []; for (const [q, [off, nv, ni]] of m.lods.entries()) sets.push(!q && R.quality !== 'high' ? null : await turn(() => { const g = new THREE.InstancedBufferGeometry(), at = (T, o, n, nm, norm) => { const A = new T(nv * n), S0 = new DataView(buf, off - cut0), sz = A.BYTES_PER_ELEMENT; for (let q = 0; q < nv; q++) for (let e = 0; e < n; e++) A[q * n + e] = sz === 2 ? S0.getUint16(q * 22 + o + e * 2, true) : T === Int8Array ? S0.getInt8(q * 22 + o + e) : S0.getUint8(q * 22 + o + e); g.setAttribute(nm, new THREE.BufferAttribute(A, n, norm)); };
+        at(Uint16Array, 0, 3, 'position', true); at(Uint8Array, 6, 2, 'wt', true); at(Uint16Array, 8, 2, 'tc', true); at(Int8Array, 12, 2, 'nr', true); at(Uint16Array, 14, 3, 'ix', false); g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf.slice(off - cut0 + nv * 22, off - cut0 + nv * 22 + ni * 4)), 1));
         for (const n of ['iA', 'iB']) { const A = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4); A.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, A); } g.instanceCount = 0; const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.renderOrder = -2; this.group.add(o); const sh = () => { const k = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'wt', 'tc', 'nr', 'ix']) k.setAttribute(q, g.attributes[q]); k.setIndex(g.index); for (const q of ['iA', 'iB']) k.setAttribute(q, new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; const d = new THREE.Mesh(k, md); d.frustumCulled = false; this.shade.add(d); return { g: k, o: d, n: 0 }; }; return { g, o, n: 0, sh: sh() }; })); return sets; };
-    this.sets = [await this.cliff(M[0], a.buffer, ad, an, .75, 1.05), await this.cliff(M[1], b.buffer, bd, bn, .38, 1)];
+    this.sets = [[], [], [], []]; // river and dry cliffs, then icy ones
     const rg = new THREE.PlaneGeometry(1, 2, 220, 8); rg.translate(.5, 0, 0); this.river = new THREE.Mesh(rg, R.mat(RIVER_V, RIVER_F, c, { side: THREE.DoubleSide })); this.river.frustumCulled = false; this.group.add(this.river);
     this.fr = new THREE.Frustum(); this.mx = new THREE.Matrix4(); this.all = true; this.stage = 'all'; const first = await this.section(ORDER[0]); await this.lighten(first); this.use(first); return this;
   }
+  // the scanned cliffs of one sort, fetched with the first canyon that has them
+  cliffs(ice) {
+    return (this.scans ||= {})[+ice] ||= (async () => {
+      const R = this.R, M = this.models, z = small(R.quality), [p, q] = ice ? ['i0', 'i1'] : ['a', 'b'], [a, b, ad, an, bd, bn] = await Promise.all([get(p + part(R.quality), Uint8Array), get(q + part(R.quality), Uint8Array), img(R, p + '_d' + z + '.webp', 1), img(R, p + '_n' + z + '.webp'), img(R, q + '_d' + z + '.webp', 1), img(R, q + '_n' + z + '.webp')]), i = ice ? 2 : 0;
+      const A = await this.cliff(M[i], a.buffer, ad, an, ice ? 1 : .75, ice ? 1 : 1.05, ice), B = await this.cliff(M[i + 1], b.buffer, bd, bn, ice ? 1 : .38, 1, ice); this.sets[i] = A; this.sets[i + 1] = B;
+    })().catch(e => { delete this.scans[+ice]; throw e; });
+  }
+  // the downloads the first canyon needs, before there is anything to draw them with
+  static early(quality, time) { const z = small(quality), k = ORDER[0], ice = kind(k) === 'ice'; warm([...(ice ? ['i0', 'i1'] : ['a', 'b']).flatMap(n => [n + part(quality), n + '_d' + z + '.webp', n + '_n' + z + '.webp']), 'det' + z + '.webp', ...(ice ? ['s0', 's1'] : []).flatMap(n => [n + '_d' + z + '.webp', n + '_n' + z + '.webp']), ...['path.bin', 'room.bin', 'water.bin', 'air.bin', 'sky.webp', (TIMES[time] || TIMES.sunset).bake + '.webp'].map(f => k + '/' + f)].map(f => 'hd/' + f + '?v=7')); }
   // what only dry canyons or only ice need, fetched with the first of them
   ground(kd) {
     return (this.grounds ||= {})[kd] ||= (async () => {
-      const R = this.R, z = small(R), ice = kd === 'ice', walls = ice && Promise.all([get('i0.bin', Uint8Array), get('i1.bin', Uint8Array), ...['i0_d', 'i0_n', 'i1_d', 'i1_n'].map((n, i) => img(R, n + z + '.webp', !(i & 1)))]), [gd, gn, hd, hn] = await Promise.all((ice ? ['s0_d', 's0_n', 's1_d', 's1_n'] : ['g0_d', 'g0_n', 'g1_d', 'g1_n']).map((n, i) => img(R, n + z + '.webp', !(i & 1)))), U = { ...this.c, uGD: v(gd), uGN: v(gn), uHD2: v(hd), uHN2: v(hn) }, g = new THREE.PlaneGeometry(1, 2, R.quality === 'low' ? 420 : 640, 24); g.translate(.5, 0, 0);
-      if (ice) { const [a, b, ad, an, bd, bn] = await walls, M = this.models; const A = await this.cliff(M[2], a.buffer, ad, an, 1, 1, 1), B = await this.cliff(M[3], b.buffer, bd, bn, 1, 1, 1); this.sets.push(A, B); }
+      const R = this.R, z = small(R.quality), ice = kd === 'ice', [gd, gn, hd, hn] = await Promise.all((ice ? ['s0_d', 's0_n', 's1_d', 's1_n'] : ['g0_d', 'g0_n', 'g1_d', 'g1_n']).map((n, i) => img(R, n + z + '.webp', !(i & 1)))), U = { ...this.c, uGD: v(gd), uGN: v(gn), uHD2: v(hd), uHN2: v(hn) }, g = new THREE.PlaneGeometry(1, 2, R.quality === 'low' ? 420 : 640, 24); g.translate(.5, 0, 0);
       const F = { g: new THREE.Group(), s: new THREE.Group() }; this.floor.add(F.g); this.floorS.add(F.s); const df = ice ? { ICE: 1 } : {};
       const add = (geo, m, d) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; F.g.add(o); if (d) { const s = new THREE.Mesh(geo, d); s.frustumCulled = false; F.s.add(s); } return o; }, two = { side: THREE.DoubleSide, defines: df }, dp = { side: THREE.DoubleSide, defines: { DEPTH: 1 } };
       add(g, R.mat(FLOOR_V, FLOOR_F, U, two), R.mat(FLOOR_V, S.DEPTH_F, U, dp)); const P = this.props, B = { ...this.c, uBD: P.u.uRD, uBN: P.u.uRN, uDet2: v(this.det) }, bm = R.mat(BOULDER_V, BOULDER_F, B, { defines: df }), bd = R.mat(BOULDER_V, S.DEPTH_F, B, dp), inst = (g0, n) => { const k = new THREE.InstancedBufferGeometry(); for (const a in g0.attributes) k.setAttribute(a, g0.attributes[a]); k.setIndex(g0.index); k.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); k.setAttribute('iK', new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage)); k.instanceCount = 0; return k; };
@@ -218,7 +226,7 @@ export class HD {
   // one gorge: where its pieces stand, the river, the room to fly in
   section(id) {
     return (this.fetching ||= {})[id] ||= (async () => {
-      const [M, path, room, water, air, F] = await Promise.all([fetch('hd/' + id + '/sec.json?v=7').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), kind(id) !== 'river' && this.ground(kind(id))]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      const [M, path, room, water, air, F] = await Promise.all([fetch('hd/' + id + '/sec.json?v=7').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), kind(id) !== 'river' && this.ground(kind(id)), this.cliffs(kind(id) === 'ice')]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
       const o = { id, F, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
       const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
       for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; 

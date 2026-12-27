@@ -23,6 +23,9 @@ export const PLACES = L.map(([id, name, land, o], i) => { const t = i / (L.lengt
   plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(14, 10.2, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1340, 1020, t) }, ring: lerp(29, 21, t), rival: lerp(156, 176, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
 const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('w'); if (id === null) try { id = localStorage.getItem(KEY); } catch { /* private mode */ } if (!id && typeof window !== 'undefined' && window.name.startsWith('nw:')) id = window.name.slice(3);
 export const here = PLACES.find(p => p.id === id) || null; // null: the Bernese Alps
+// one place and one hour of the day for everyone, new at midnight
+export const DAY = (d = new Date()) => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate();
+export function daily(d = new Date()) { const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), i = n * 7 % (PLACES.length + 1), p = PLACES[i - 1]; return { key: DAY(d), id: p ? p.id : '', name: p ? p.name : 'Jungfrau', when: ['sunset', 'noon', 'sunrise', 'dusk', 'moon'][n % 5] }; }
 export function travel(to) { window.name = to ? 'nw:' + to : ''; try { to ? localStorage.setItem(KEY, to) : localStorage.removeItem(KEY); } catch { /* private mode */ } const u = new URL(location.href); if (u.searchParams.has('w')) { u.searchParams.set('w', to || ''); location.replace(u); } else location.reload(); }
 // the colour of the stone and the bare ground there, for the shaders: the scans give the shape, the place gives the hue
 const v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`;
