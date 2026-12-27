@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=36';
-import { W, loadWorld, height } from './world.js?v=36';
-import { carve } from './canyon.js?v=36';
-import { Renderer, QUALITY, MOODS } from './render.js?v=36';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=36';
-import { Audio } from './audio.js?v=36';
-import { mobile, died, watch, setLean } from './web.js?v=36';
-import { Intro } from './intro.js?v=36';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=36';
-import { Gorge } from './gorge.js?v=36';
-import { HD, TIMES, STAGES } from './hd.js?v=36';
-import { Props } from './props.js?v=36';
-import { Strew } from './strew.js?v=36';
-import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=36';
+import * as S from './shaders.js?v=37';
+import { W, loadWorld, height } from './world.js?v=37';
+import { carve } from './canyon.js?v=37';
+import { Renderer, QUALITY, MOODS } from './render.js?v=37';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=37';
+import { Audio } from './audio.js?v=37';
+import { mobile, died, watch, setLean } from './web.js?v=37';
+import { Intro } from './intro.js?v=37';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=37';
+import { Gorge } from './gorge.js?v=37';
+import { HD, TIMES, STAGES } from './hd.js?v=37';
+import { Props } from './props.js?v=37';
+import { Strew } from './strew.js?v=37';
+import { COURSES, buildCourse, pointAt, Sim, PACE, RINGS, BURN } from './game.js?v=37';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -149,15 +149,15 @@ function bind() {
     if (mode === 'ready' && (k === 'Space' || k === 'Enter') && !(e.target.closest?.('button') && e.target.id !== 'jump')) { e.preventDefault(); jump(); } else if (mode === 'ready' && k === 'Escape') menu(); else if (k === 'KeyR' && (mode === 'play' || mode === 'over')) retry(); else if (mode === 'over' && (k === 'Space' || k === 'Enter') && !(k === 'Enter' && e.target.closest?.('button')) && stateT > .35) { e.preventDefault(); retry(); } else if (k === 'Escape' || k === 'KeyP') mode === 'play' ? pause() : mode === 'pause' ? unpause() : mode === 'over' ? menu() : 0; else if (mode === 'menu' && (k === 'Space' || k === 'Enter') && !e.target.closest?.('button')) { e.preventDefault(); start(sel); } });
   addEventListener('keyup', e => { delete inp.keys[e.code]; if (e.code === 'Space' && mode === 'over') e.preventDefault(); }); addEventListener('blur', () => { inp.keys = {}; pause(); }); document.addEventListener('visibilitychange', () => document.hidden && pause());
   const c = $('gl'); addEventListener('pointermove', e => { if (e.pointerType === 'touch') { if (inp.touch && e.pointerId === inp.touch.id) { const r = Math.min(innerWidth, innerHeight) * .17; inp.tx = clamp((e.clientX - inp.touch.x) / r, -1, 1); inp.ty = clamp((e.clientY - inp.touch.y) / r, -1, 1); } return; } if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) inp.useMouse = true; const m = Math.min(innerWidth, innerHeight) * .42; inp.mx = clamp((e.clientX - innerWidth / 2) / m, -1, 1); inp.my = clamp((e.clientY - innerHeight * .5) / m, -1, 1); });
-  c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); if (mode === 'ready') { if (e.pointerType === 'touch') document.body.classList.add('touch'); jump(); return; } if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (!inp.touch) inp.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; taps[e.pointerId] = [e.clientX, e.clientY, performance.now()]; } else burst(); });
-  const taps = {}, up = e => { const q = taps[e.pointerId]; delete taps[e.pointerId]; if (q && e.type === 'pointerup' && performance.now() - q[2] < 230 && Math.hypot(e.clientX - q[0], e.clientY - q[1]) < 12) burst(); /* a quick tap anywhere, also with the other thumb */ if (inp.touch && e.pointerId === inp.touch.id) { inp.touch = null; inp.tx = inp.ty = 0; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); if (mode === 'ready') { if (e.pointerType === 'touch') document.body.classList.add('touch'); jump(); return; } if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (!inp.touch) inp.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; } else burst(); });
+  const up = e => { if (inp.touch && e.pointerId === inp.touch.id) { inp.touch = null; inp.tx = inp.ty = 0; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
   const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); burst(); }); addEventListener('contextmenu', e => e.preventDefault()); const fit = () => { R.resize(innerWidth, innerHeight); turned(); }; $('upright').onclick = () => { upright = true; turned(); }; turned(); addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 600); }); // iPhones report the new size late
   for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.slabs,.card')) e.preventDefault(); }, { passive: false });
 }
 // phones held upright are asked to turn; anyone with rotation locked can carry on
 let upright = false; function turned() { const ask = mobile && !upright && innerHeight > innerWidth && innerWidth < 600; if (ask && mode === 'play') pause(); $('turn').hidden = !ask; }
 let padWas = false;
-function burst() { if (mode !== 'play' || !sim.fire()) return; snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
+function burst() { if (mode !== 'play') return; if (!sim.fire()) { if (sim.burn <= 0) restart($('tboost'), 'no'); return; } $('tboost').classList.remove('no'); snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
 function read(dt) {
   const K = inp.keys; let x = (K.ArrowRight || K.KeyD || 0) - (K.ArrowLeft || K.KeyA || 0), y = (K.ArrowDown || K.KeyS || 0) - (K.ArrowUp || K.KeyW || 0);
   if (inp.touch) { x = inp.tx; y = inp.ty; } else if (inp.useMouse && !x && !y) { const cv = v => Math.sign(v) * Math.max(0, Math.abs(v) - .05) ** 1.25; x = cv(inp.mx); y = cv(inp.my); }
@@ -172,6 +172,7 @@ function events() {
   const live = mode === 'play'; for (const [k, a, b, c] of sim.ev) {
     if (k === 'gate') { fx.gates[a].burst = 1; if (live) { snd.gate(c - 1); if (save.full) { $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); } R.post.kick = 1; } }
     else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); if (save.full) call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss' && save.full) { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
+    if (k === 'ready' && live) { snd.ready(); restart($('tboost'), 'hit'); }
     if (k === 'crash') { const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
     if (k === 'done') { if (live) { meS = riv.sAt(sim); rank = 1 + riv.all.filter(r => r.done || r.s >= course.len - 14).length; sim.placeBonus = [0, 20000, 8000, 0][rank]; sim.score += sim.placeBonus; } stateT = 0; slow = .45; me.canopy.visible = true; me.canopy.scale.setScalar(.05); if (live) { snd.canopy(); fx.gates[sim.C.gates.length - 1].burst = 1; } }
   } sim.ev.length = 0;
@@ -223,7 +224,7 @@ function hud(dt) {
   $('place').firstElementChild.textContent = PLACES[rank]; $('place').lastElementChild.textContent = draft > 0 ? 'slipstream' : 'of 3'; $('place').classList.toggle('one', rank === 1);
   riv.all.forEach((r, i) => { const t = $('riv' + i), c = r.f.obj.position.clone().add(V3(0, 1.5, 0)), cs = c.clone().applyMatrix4(R.cam.matrixWorldInverse), d = r.s - meS; c.project(R.cam); const v = cs.z < -3 && cs.z > -520 && Math.abs(c.x) < .95 && Math.abs(c.y) < .9 && !r.done; const bk = save.full && !v && !r.done && d < 4 && d > -60; t.style.display = v || bk ? 'block' : 'none'; if (bk) { t.style.left = (r.x > 0 ? 66 : 34) + '%'; t.style.top = '90%'; t.textContent = `▼ ${r.d.name} ${Math.max(1, Math.round(-d))} m behind`; } if (v) { t.style.left = 50 + c.x * 50 + '%'; t.style.top = 50 - c.y * 50 + '%'; t.textContent = save.full ? `${r.d.name} ${Math.abs(Math.round(d))} m` : '▼'; } $('rd' + i).style.left = clamp(r.s / course.len, 0, 1) * 100 + '%'; });
   const s = sim; shownScore += (s.score - shownScore) * (1 - Math.exp(-dt * 10)); $('score').textContent = fmt(shownScore); $('time').textContent = (s.t / PACE).toFixed(1); $('gates').textContent = `Gate ${Math.min(s.gate + 1, course.gates.length)} of ${course.gates.length}`; $('spd').textContent = Math.round(s.v * 3.6 * PACE); const d = Math.max(0, s.d); $('agl').textContent = d > 60 ? Math.round(s.agl) : d.toFixed(d < 10 ? 1 : 0); $('agl').parentNode.classList.toggle('hot', s.d < 9);
-  $('prog').firstElementChild.style.width = s.progress() * 100 + '%'; $('mult').textContent = '×' + s.mult; $('multi').classList.toggle('on', s.heat > .05); $('ring').style.strokeDasharray = (s.heat % 1) * 100 + ' 100'; const b = $('boostbar'); b.firstElementChild.style.width = s.boost * 100 + '%'; b.classList.toggle('full', s.boost >= .5); $('tboost').style.setProperty('--b', s.boost * 360 + 'deg'); $('tboost').classList.toggle('full', s.boost >= .5); $('tboost').classList.toggle('dry', s.boost < .05);
+  $('prog').firstElementChild.style.width = s.progress() * 100 + '%'; $('mult').textContent = '×' + s.mult; $('multi').classList.toggle('on', s.heat > .05); $('ring').style.strokeDasharray = (s.heat % 1) * 100 + ' 100'; const b = $('boostbar'), fill = s.burn > 0 ? s.burn / BURN : s.charge / RINGS, T = $('tboost'); b.firstElementChild.style.width = fill * 100 + '%'; T.style.setProperty('--b', fill * 360 + 'deg'); for (const e of [b, T]) { e.classList.toggle('full', s.burn <= 0 && s.charge >= RINGS); e.classList.toggle('lit', s.burn > 0); }
   // next-ring marker: floats above the ring through terrain, becomes an edge arrow when the ring leaves the view
   const g = course.gates[s.gate], a = $('arrow'), mk = $('mark');
   if (g) {
@@ -232,7 +233,7 @@ function hud(dt) {
     if (off) { let x = cs.x, y = cs.y; const l = Math.hypot(x, y) || 1; x /= l; y /= l; a.style.left = 50 + x * 37 + '%'; a.style.top = 50 - y * 30 + '%'; a.firstElementChild.style.transform = `rotate(${Math.atan2(x, y)}rad)`; }
     else { mk.style.left = clamp(50 + top.x * 50, 5, 95) + '%'; mk.style.top = clamp(50 - top.y * 50, 20, 88) + '%'; }
   } else a.style.display = mk.style.display = 'none';
-  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; if (!save.full && save.plays > 3) { $('hint').textContent = d > 0 ? '››' : '‹‹'; $('hint').className = 'on turn ' + (d > 0 ? 'r' : 'l'); } } else if (save.plays <= (save.full ? 4 : 2)) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], ...(save.full ? [[5.4, 9.5, 'Skim the rock to build your multiplier']] : []), [10.3, 14.5, T ? 'Tap Boost when the bar turns yellow' : 'Press Space to boost'], ...(!save.full && !save.manual ? [] : [[15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']])], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
+  const cn = course.pts[Math.min(course.pts.length - 1, s.idx + 16)][5], cz = course.pts[s.idx][5]; if (cn || cz) { const d = cn || cz, T = isTouch || document.body.classList.contains('touch'); $('hint').textContent = d > 0 ? (T ? 'Hold right ›' : 'Hold right →') : (T ? '‹ Hold left' : '← Hold left'); $('hint').className = 'on hold'; if (!save.full && save.plays > 3) { $('hint').textContent = d > 0 ? '››' : '‹‹'; $('hint').className = 'on turn ' + (d > 0 ? 'r' : 'l'); } } else if (save.plays <= (save.full ? 4 : 2)) { hintT += dt; const T = isTouch || document.body.classList.contains('touch'), H = [[.8, 4.6, T ? 'Drag anywhere to steer' : 'Steer with the mouse or arrow keys'], ...(save.full ? [[5.4, 9.5, 'Skim the rock to build your multiplier']] : []), [10.3, 14.5, T ? 'Tap Boost. Three rings charge the next one' : 'Space to boost. Three rings charge the next one'], ...(!save.full && !save.manual ? [] : [[15.3, 19, !save.manual ? 'Height is automatic' : T ? 'Drag up to dive, down to climb' : 'Up dives for speed, down climbs']])], h = H.find(q => hintT > q[0] && hintT < q[1]); $('hint').className = h ? 'on' : ''; if (h) $('hint').textContent = h[2]; } else $('hint').className = '';
 }
 
 // ------------------------------------------------------------------ main loop
@@ -259,7 +260,7 @@ export function frame(ms, forced) {
     else if (sim.state === 'done') { sim.v += (11 - sim.v) * h * 1.6; sim.gam += (-.28 - sim.gam) * h * 2; sim.bank *= 1 - h * 2; sim.x += Math.sin(sim.yaw) * sim.v * h; sim.z -= Math.cos(sim.yaw) * sim.v * h; sim.y = Math.max(height(sim.x, sim.z) + 1.2, sim.y + Math.sin(sim.gam) * sim.v * h); }
   }
   if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); restart($('place'), 'bump'); if (save.full) call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
-    riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; sim.boost = Math.min(1, sim.boost + dt * .16); } } } }
+    riv.pose(dt, time); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
   if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > show0() + 2600) drop(true); if (hd?.on && (mode === 'ready' || mode === 'play' && (hd.all || sim.along > hd.end - 260))) hd.ahead(); if (hd?.on && mode === 'play') { const cl = hd.relay(sim.along); if (cl) R.post.flash = Math.max(R.post.flash, cl * .92); if (!whole() && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
   if (sim.state === 'done') { const k = Math.min(1, stateT * 1.5); me.canopy.scale.set(.15 + .85 * k, .3 + .7 * k, .3 + .7 * k); me.body.rotation.x = 1.15 * k; me.body.position.y = -.4 * k; slow += (1 - slow) * dt; if (live && stateT > 1.5) finish(false); if (demo && stateT > 5) newSim(); } else me.body.position.y = 0;
