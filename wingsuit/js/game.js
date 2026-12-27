@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=42';
-import { lean } from './canyon.js?v=42';
-import { here } from './places.js?v=42';
-import { reach } from './props.js?v=42';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=43';
+import { lean } from './canyon.js?v=43';
+import { here } from './places.js?v=43';
+import { reach } from './props.js?v=43';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -121,7 +121,7 @@ export class Sim {
   // holds the lane through the gaps: aim across at it, follow the course's own bend, and lean by as much as that takes
   weaver() {
     const P = this.C.pts, i = Math.min(this.idx, P.length - 14), v = this.v, s = P[i][3], dir = k => { const a = P[clamp(k - 2, 0, P.length - 5)], b = P[clamp(k + 2, 4, P.length - 1)]; return Math.atan2(b[0] - a[0], a[2] - b[2]); }, w = a => Math.atan2(Math.sin(a), Math.cos(a)), lead = idxAt(this.C, s + v * .2), k = w(dir(lead + 3) - dir(lead - 3)) / Math.max(8, P[Math.min(P.length - 1, lead + 3)][3] - P[Math.max(0, lead - 3)][3]);
-    const across = Math.atan((laneAt(this.C, s + v * .3) - this.off) / (v * .42)), e = w(dir(lead) + across - this.yaw), rate = e * 3.4 + (k - this.turn) * v * Math.cos(this.gam); return clamp(Math.asin(clamp(rate * v / Math.max(34, v * v * .0068), -.94, .94)) / 1.22, -1, 1);
+    const across = Math.atan((laneAt(this.C, s + v * .3) - this.off) / (v * .42)), e = w(dir(lead) + across - this.yaw), rate = e * 3.4 + (k - this.turn) * v * Math.cos(this.gam) - this.align * .6; return clamp(Math.asin(clamp(rate * v / Math.max(34, v * v * .0068), -.94, .94)) / 1.22, -1, 1);
   }
   bot(aggr = 0) {
     const s = this.C.pts[this.idx][3], g = this.C.gates[this.gate], q = pointAt(this.C, Math.min(this.C.len, s + 14 + this.v * (this.C.pts[this.idx][4] > .25 ? .42 : .95))); let ty = q[1] - aggr * (this.C.pts[this.idx][4] > .1 ? .3 : 1); const dx = q[0] - this.x, dz = q[2] - this.z, dh = Math.hypot(dx, dz); let e = Math.atan2(dx, -dz) - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); let want = Math.atan2(ty - this.y, dh);

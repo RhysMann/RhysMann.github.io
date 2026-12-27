@@ -1,9 +1,9 @@
 // Grass, bushes and broken rock along the flight line. The GPU places everything from the path texture; nothing here moves per frame
 // but one number, the path point you are at.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=42';
-import { W } from './world.js?v=42';
-import { here } from './places.js?v=42';
+import * as S from './shaders.js?v=43';
+import { W } from './world.js?v=43';
+import { here } from './places.js?v=43';
 
 export class Strew {
   constructor(R, G, a) {
