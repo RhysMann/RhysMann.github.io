@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=38';
-import { spruce, fir } from './spruce.js?v=38';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=38';
+import * as S from './shaders.js?v=39';
+import { spruce, fir } from './spruce.js?v=39';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=39';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
@@ -205,7 +205,7 @@ export class Renderer {
     this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
     this.adaptMat = fsm(S.ADAPT_F, { uT: v(null), uPrev: v(null), uK: v(1) }); this.adapt = [0, 1].map(() => this.rt(1, 1)); this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
-    this.finalMat = fsm(S.FINAL_F, { uFilm: v(new THREE.Vector2()), uNightG: v(0), uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
+    this.finalMat = fsm(S.FINAL_F, { uFilm: v(new THREE.Vector2()), uNightG: v(0), uGog: v(0), uGS: v(new THREE.Vector2()), uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
   }
   resize(w, h) {
     this.w = w; this.h = h; const dpr = devicePixelRatio || 1, fit = mp => Math.sqrt(mp * 1e6 / (w * h)), po = Math.min(dpr, fit(this.q.out)), pr = Math.min(po * 1.25, fit(this.q.mp) * this.scale, dpr * (dpr < 1.5 ? 1.25 : 1)); this.pr = pr; this.r.setPixelRatio(po); this.r.setSize(w, h, false);
@@ -242,6 +242,9 @@ export class Renderer {
     const s = U.uSun.value, q = V3().copy(cam.position).addScaledVector(s, 5e4).project(cam), f = V3(); cam.getWorldDirection(f); const facing = f.dot(s); this.sp.set(q.x * .5 + .5, q.y * .5 + .5);
     const edge = Math.max(Math.abs(q.x), Math.abs(q.y)); let vis = facing > .1 ? Math.max(0, 1 - Math.max(0, edge - .7) / .9) : 0;
     if (vis > 0) { const t = this.sunHit(s); this.sunV = (this.sunV ?? t) + (t - (this.sunV ?? t)) * .2; c = this.raysMat.uniforms; c.uDepth.value = D; c.uCloud.value = this.cloud.texture; c.uOn.value = 0; this.pass(this.raysMat, this.rays); }
+    { // glare on the goggle lens: also from a sun just outside the view
+      const a = q.set(s.x, s.y, s.z).transformDirection(cam.matrixWorldInverse), on = P.gog ? Math.min(1, Math.max(0, (-a.z + .15) / .75)) : 0, t = on && this.finalMat.uniforms.uNightG.value < .1 ? this.sunHit(s) : 0; this.gogV = (this.gogV ?? 0) + (t * on - (this.gogV ?? 0)) * .16;
+      if (-a.z > .1 && facing > .1) this.finalMat.uniforms.uGS.value.copy(this.sp).sub({ x: .5, y: .5 }).clampLength(0, 1.5).add({ x: .5, y: .5 }); else { const l = Math.hypot(a.x, a.y) || 1; this.finalMat.uniforms.uGS.value.set(.5 + a.x / l * 1.5, .5 + a.y / l * 1.5); } this.finalMat.uniforms.uGog.value = P.gog ? this.gogV : 0; }
     c = this.finalMat.uniforms; c.uScene.value = this.sharp.texture; c.uBloom.value = this.mips[0].texture; c.uRays.value = this.rays.texture; c.uDepth.value = D; c.uExp.value = m.exp * P.exp; c.uMB.value = P.mb; c.uTime.value = time % 10; c.uFlash.value = P.flash; c.uDof.value = P.dof || 0; c.uFoc.value = P.foc || 3; c.uFear.value = P.fear || 0; c.uHurt.value = P.hurt; c.uSat.value = m.sat * (1 - P.desat); c.uCon.value = m.con; c.uCA.value = P.ca; c.uAsp.value = this.w / this.h; c.uSunVis.value = vis * (this.sunV ?? 1); c.uTintS.value.set(...m.ts); c.uTintH.value.set(...m.th);
     this.pass(this.finalMat, this.ldr); c = this.lensMat.uniforms; c.uT.value = this.ldr.texture; c.uPx.value.set(1 / this.ow, 1 / this.oh); c.uTime.value = time % 10; this.pass(this.lensMat, null);
   }

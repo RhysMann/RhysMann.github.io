@@ -1,4 +1,4 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=38';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=39';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------
@@ -577,11 +577,20 @@ void main(){ vec3 m=texture2D(uT,vUv).rgb; vec3 cn=texture2D(uT,vUv+vec2(0.,uPx.
   if(rg>max(.045,hi*.12)){ vec2 d=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se)); float rd=max((nw+ne+sw+se)*.03125,.0078); d=clamp(d/(min(abs(d.x),abs(d.y))+rd),-8.,8.)*uPx; vec3 a=.5*(texture2D(uT,vUv+d*(1./3.-.5)).rgb+texture2D(uT,vUv+d*(2./3.-.5)).rgb),b=a*.5+.25*(texture2D(uT,vUv-d*.5).rgb+texture2D(uT,vUv+d*.5).rgb); float lb=L(b); c=lb<lo||lb>hi?a:b; }
   else c=m+clamp((m*4.-cn-cs-ce-cw)*.09,-.03,.03);
   float g=L(c); vec2 p=floor(gl_FragCoord.xy/1.35); float k=hs(p+floor(uTime*24.)*17.)+hs(p*1.7+floor(uTime*24.)*31.+5.)-1.; c+=k*.007*(.25+smoothstep(0.,.35,g)*smoothstep(1.,.5,g)); gl_FragColor=vec4(c,1.); }`;
-export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc; uniform vec2 uFilm; uniform float uNightG; /* x: how much of the reference film's look (detailed gorge), y: its exposure */
+export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc; uniform vec2 uFilm; uniform float uNightG,uGog; uniform vec2 uGS; /* x: how much of the reference film's look (detailed gorge), y: its exposure */
 bool pil(vec2 u,float z){ float d=90000./(90000.-z*89999.); return abs(d-uPil.z)<2.6&&length((u-uPil.xy)*vec2(uAsp,1.))<uPil.w; }
  uniform vec3 uSunCol,uTintS,uTintH;
 vec3 film(vec3 v){ v=mat3(.842479062,.0423282423,.0423756549,.0784336,.878468636,.0784336,.0792237451,.0791661275,.879142974)*v; v=clamp((log2(max(v,1e-10))+12.47393)/16.5,0.,1.); vec3 a=v*v,b=a*a; v=15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
   v=pow(max(v,0.),vec3(mix(1.36,1.16,uFilm.x))); float g=dot(v,vec3(.2126,.7152,.0722)); v=g+(v-g)*uSat; v=mat3(1.196879,-.0528968518,-.0529716355,-.0980208811,1.15190313,-.0980434501,-.0990297441,-.0989611768,1.15107367)*v; return pow(clamp(v,0.,1.),vec3(2.2)); }
+/* sunlight on a worn goggle lens. d: from the sun, u: on the lens (short side = 1) */
+float h1(vec2 p){ p=fract(p*vec2(.1031,.1130)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+vec3 lens(vec2 d,vec2 u,float on){ float r=length(d); vec2 n=d/max(r,1e-4); float a=atan(d.y,d.x);
+  vec3 g=vec3(1.,.70,.40)*(.030+.20*exp(-r*1.7))+vec3(1.,.86,.66)*.34*exp(-r*6.5)*on; /* the veil, and the bright core */
+  float st=.5+.5*sin(a*7.+2.*sin(a*3.+1.)); st*=.5+.5*sin(a*19.+3.*sin(a*5.)); g+=vec3(1.,.80,.56)*st*st*.26*exp(-r*2.6)*(.35+.65*on); /* wipe marks smear it into rays */
+  float sc=0.; for(int k=0;k<3;k++){ float s=k==0?3.2:k==1?6.5:12.; vec2 p=u*s+float(k)*7.3,i=floor(p),f=fract(p)-.5; float w=h1(i+3.1)*3.1416; vec2 t=vec2(cos(w),sin(w)); f-=(vec2(h1(i+9.),h1(i+17.))-.5)*.3; float al=dot(f,t),ac=dot(f,vec2(-t.y,t.x))+al*al*(h1(i+5.)-.5)*.9;
+    sc+=smoothstep(.0022*s,.0006*s,abs(ac))*smoothstep(.36,.12,abs(al))*pow(abs(dot(vec2(-t.y,t.x),n)),9.)*h1(i+23.); } g+=vec3(1.,.88,.70)*sc*.62*exp(-r*2.); /* hairline scratches light up in rings round the sun */
+  vec2 q=u*21.,qi=floor(q),qf=fract(q)-.5-(vec2(h1(qi),h1(qi+4.))-.5)*.6; float sz=.03+.12*pow(h1(qi+8.),4.); g+=vec3(1.,.85,.62)*smoothstep(sz,sz*.3,length(qf))*step(.55,h1(qi+2.))*.40*exp(-r*2.4); /* dust and dried drops */
+  return g; }
 float ghost(vec2 c,float r,float s){ vec2 q=(vUv-c)*vec2(uAsp,1.); return smoothstep(r,r-s,length(q)); }
 void main(){ vec2 q=vUv-.5; float r2=dot(q,q); float z=textureLod(uDepth,vUv,0.).r; vec4 a=uInvVP*vec4(vUv*2.-1.,z*2.-1.,1.); vec4 p=uPrevVP*vec4(a.xyz/a.w,1.); vec2 vel=(vUv-(p.xy/p.w*.5+.5))*uMB; float l=length(vel); vel*=min(1.,.045/max(l,1e-5));
   bool me=pil(vUv,z); if(me) vel*=0.; vec3 c=vec3(0.); float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); vec2 ca=q*r2*uCA;
@@ -598,6 +607,9 @@ void main(){ vec2 q=vUv-.5; float r2=dot(q,q); float z=textureLod(uDepth,vUv,0.)
   if(uNightG>0.){ float l=dot(c,vec3(.25,.6,.15)),hot=smoothstep(.25,1.2,(c.r-c.b)-l*.45); vec3 n=mix(vec3(l),c,me?.62:.30)*vec3(.135,.22,.43)*(me?2.1:1.); n=z>=.9999999?n*.42:n*(1.+2.2*exp(-dot(n,vec3(.25,.6,.15))*uFilm.y*9.)); /* eyes used to the dark: shade keeps its shapes */ if(z>=.9999999){ vec3 d=normalize(a.xyz/a.w-uCamP); vec2 sp=vec2(atan(d.x,-d.z)*150.,asin(d.y)*150.),ce=floor(sp),fr=fract(sp)-.5; float h=fract(sin(dot(ce,vec2(12.98,78.23)))*43758.5); n+=vec3(.8,.9,1.)*smoothstep(.16,.0,length(fr))*step(.965,h)*(.25+2.*fract(h*97.))*smoothstep(.02,.25,d.y); } if(me){ hot=0.; n*=1.35/(1.+9.*dot(n,vec3(.25,.6,.15))*uFilm.y); } c=mix(n,c,hot); }
   c*=1.-r2*.30; c=film(c); c=mix(c,c*c*(3.-2.*c),.24*(1.-uFilm.x));
   if(uFilm.x<.99){ vec3 c0=c; float gn=max(c.g-max(c.r*.97,c.b),0.); c.g-=gn*.42; c.r+=gn*.16; c*=1.-.55*smoothstep(0.,.22,gn); float yl=max(min(c.r,c.g)-c.b*1.9,0.); c.b+=yl*.16; c*=1.-.30*smoothstep(.02,.30,yl); c=mix(c,c0,uFilm.x); } /* film greens: olive and deep, never lime */ float g=dot(c,vec3(.2126,.7152,.0722)); c=mix(c,vec3(g),uCon*(1.-.6*uFilm.x)); c=max(mix(vec3(g),c,1.+.24*uFilm.x),0.); c+=uTintS*(1.-g)*(1.-g)*.012+uTintH*g*.02;
+  if(uGog>.004){ float o=1.,in_=step(0.,uGS.x)*step(uGS.x,1.)*step(0.,uGS.y)*step(uGS.y,1.); if(in_>.5){ o=0.; for(int i=0;i<9;i++) o+=step(.9999999,textureLod(uDepth,uGS+(vec2(float(i%3),float(i/3))-1.)*vec2(.012/uAsp,.012),0.).r); o/=9.; } else o=mix(1.,.45,uFilm.x);
+    vec2 as=vec2(uAsp,1.),d=(vUv-uGS)*as,s=.5-uGS; vec3 v=lens(d,vUv*as,o)*mix(.22,1.,o); float gr=length((vUv-uGS-s*.34)*as),g2=length((vUv-uGS-s*1.62)*as); v+=(vec3(1.,.52,.20)*smoothstep(.060,.045,gr)*.13+vec3(.35,.75,1.)*smoothstep(.17,.155,g2)*(.25+.75*smoothstep(.10,.165,g2))*.060)*o; /* the sun again, bounced between the two panes */
+    c=1.-(1.-min(c,1.))*(1.-min(v*uGog,.85)); }
   c=mix(c,vec3(g)*vec3(.94,.98,1.05),uFear*.16); c*=1.-uFear*smoothstep(.10,.50,dot(q*vec2(1.,.9),q*vec2(1.,.9)))*.62; c=mix(c,vec3(1.),uFlash); c=mix(c,vec3(g*.9,g*.12,g*.1),uHurt*(.35+r2*1.6));
   c=pow(max(c,0.),vec3(1./2.2)); gl_FragColor=vec4(c,1.); }`;
 

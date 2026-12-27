@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=38';
-import { W, loadWorld, height } from './world.js?v=38';
-import { carve } from './canyon.js?v=38';
-import { Renderer, QUALITY, MOODS } from './render.js?v=38';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=38';
-import { Audio } from './audio.js?v=38';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=38';
-import { Intro } from './intro.js?v=38';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=38';
-import { Gorge } from './gorge.js?v=38';
-import { HD, TIMES, STAGES } from './hd.js?v=38';
-import { Props } from './props.js?v=38';
-import { Strew } from './strew.js?v=38';
-import { COURSES, buildCourse, pointAt, Sim, PACE, RINGS, BURN } from './game.js?v=38';
+import * as S from './shaders.js?v=39';
+import { W, loadWorld, height } from './world.js?v=39';
+import { carve } from './canyon.js?v=39';
+import { Renderer, QUALITY, MOODS } from './render.js?v=39';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=39';
+import { Audio } from './audio.js?v=39';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=39';
+import { Intro } from './intro.js?v=39';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=39';
+import { Gorge } from './gorge.js?v=39';
+import { HD, TIMES, STAGES } from './hd.js?v=39';
+import { Props } from './props.js?v=39';
+import { Strew } from './strew.js?v=39';
+import { COURSES, buildCourse, pointAt, Sim, PACE, RINGS, BURN } from './game.js?v=39';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -194,6 +194,7 @@ function goggles(dt) {
   const F = R.cam.aspect < 1 ? Math.min(108, 76 + sp * 18 + s.boosting * 12) : 70 + sp * 9 + s.boosting * 12; fov += (F - fov) * (1 - Math.exp(-dt * 5)); const sh = calm ? 0 : shake * .5 + clamp((s.v - 60) / 50, 0, 1) * .10 + s.prox * .06 + s.boosting * .08, t = time * 43;
   R.cam.position.copy(camP); R.cam.quaternion.copy(camQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.1) * sh * .016, Math.sin(t * .9 + 4) * sh * .012, Math.sin(t * 1.3 + 2) * sh * .02))); setFov(fov);
   const l = calm ? 0 : sh * 5; $('gog').firstElementChild.style.transform = `translate(${(-s.bank * 5 + Math.sin(t * .9) * l).toFixed(1)}px,${(Math.sin(t * 1.1) * l).toFixed(1)}px) scale(1.05)`;
+  const g = R.finalMat.uniforms, gs = g.uGS.value, b = $('gog').lastElementChild, k = g.uGog.value; b.style.opacity = (k * .8).toFixed(2); if (k > .01) b.style.transform = `translate(${((clamp(gs.x, -.05, 1.05) - .5) * innerWidth).toFixed(0)}px,${((.5 - clamp(gs.y, -.05, 1.05)) * innerHeight).toFixed(0)}px)`; // and it falls on the foam
 }
 function chase(dt) {
   const s = sim, o = me.obj, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), sp = clamp((s.v - 35) / 60, 0, 1.3), narrow = R.cam.aspect < 1 ? 1.15 : 1; let dist = (2.35 + sp * .14 - s.boosting * .10) * narrow;
@@ -271,7 +272,7 @@ export function frame(ms, forced) {
   if (sim.state === 'crash') { me.body.rotation.x += dt * slow * 9; me.body.rotation.z += dt * slow * 6; R.post.hurt = Math.min(1, stateT * 3) * (live || mode === 'over' ? .55 : 0); R.post.desat = Math.min(.6, stateT); slow = Math.max(.02, slow - dt * .15); if (live && stateT > .75) finish(true); if (demo && stateT > 1.5) newSim(); }
   if (sim.state === 'fly') R.post.hurt *= Math.exp(-dt * 3);
   if (sim.state === 'fly' && dt && !rdy) fx.emit(me.obj, .8 + sim.boosting * .6);
-  shake *= Math.exp(-dt * 4.5); R.post.flash *= Math.exp(-dt * 5); R.post.kick = (R.post.kick || 0) * Math.exp(-dt * 6); R.post.ca = calm ? .004 : sim.boosting * .0012 + R.post.kick * .006; R.post.mb = calm ? .010 : .018; R.post.pilot = demo || !fpOn() ? me.obj.position : null; eye(dt);
+  shake *= Math.exp(-dt * 4.5); R.post.flash *= Math.exp(-dt * 5); R.post.kick = (R.post.kick || 0) * Math.exp(-dt * 6); R.post.ca = calm ? .004 : sim.boosting * .0012 + R.post.kick * .006; R.post.mb = calm ? .010 : .018; R.post.gog = !rdy && !demo && fpOn(); R.post.pilot = demo || !fpOn() ? me.obj.position : null; eye(dt);
   const fp = rdy ? save.fp : fpOn(); if (!rdy) me.obj.visible = !fp; if (!rdy && $('gog').hidden === fp) { $('gog').hidden = !fp; if (sim.state === 'fly') { R.cut = true; if (!fp) { const c = Math.cos(sim.gam); camP.copy(me.obj.position).add(V3(-Math.sin(sim.yaw) * 5 * c, 1.3 - Math.sin(sim.gam) * 5, Math.cos(sim.yaw) * 5 * c)); } } }
   if (dt || forced) { if (rdy) { R.post.mb = 0; ready(dt); } else if (demo) cinema(dt); else if (sim.state === 'fly') fpOn() ? goggles(dt) : chase(dt); else endCam(dt); } if (paused) R.post.mb = 0;
   if (gRun && ghost.obj.visible) { const u = sim.t * 10, i = Math.floor(u), a = gRun[i], b = gRun[i + 1]; if (a && b && !demo) { const t = u - i, l = k => lerp(a[k], b[k], t); ghost.obj.position.set(l(0), l(1), l(2)); E.set(l(4) / 100 + .1, -l(3) / 100, -l(5) / 100); ghost.obj.quaternion.setFromEuler(E); const near = ghost.obj.position.distanceTo(R.cam.position); ghost.u.uGhost.value = clamp((near - 3) / 7, 0, .9); } else ghost.obj.position.y = -1e4; }
