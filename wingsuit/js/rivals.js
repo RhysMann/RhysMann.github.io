@@ -1,7 +1,7 @@
 // Two other pilots race the same line. They fly the course itself, so they never cheat through rock;
 // they pace themselves against you, so there is always somebody to chase or hold off.
 import * as THREE from '../vendor/three.module.min.js';
-import { pointAt, PACE } from './game.js?v=42';
+import { pointAt, laneAt, PACE } from './game.js?v=42';
 import { Flyer } from './flyer.js?v=42';
 import { TRAIL_V, TRAIL_F } from './shaders.js?v=42';
 
@@ -30,7 +30,7 @@ export class Rivals {
   set(course) { this.C = course; this.pace = course.def.rival; this.t = 0; this.adv = 0; for (const r of this.all) { r.s = course.pts[course.i0][3] + (r.d.k === 1 ? 5 : -7); r.v = 160; r.x = r.d.lane * 4.2; r.y = 0; r.bank = 0; r.done = false; r.f.obj.visible = false; r.f.canopy.visible = false; r.ahead = null; r.smoke.clear(); } }
   hide() { for (const r of this.all) { r.f.obj.visible = false; r.smoke.clear(); } this.on = false; }
   sAt(sim) { const P = this.C.pts, i = Math.min(sim.idx, P.length - 2), a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return a[3] + clamp(((sim.x - a[0]) * (b[0] - a[0]) + (sim.z - a[2]) * (b[2] - a[2])) / l, -8, 12); }
-  frame(s) { const a = pointAt(this.C, clamp(s, 0, this.C.len)), b = pointAt(this.C, clamp(s + 6, 0, this.C.len + 6)), dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; return { a, dx: dx / l, dz: dz / l, slope: (b[1] - a[1]) / l }; }
+  frame(s) { const a = pointAt(this.C, clamp(s, 0, this.C.len)), b = pointAt(this.C, clamp(s + 6, 0, this.C.len + 6)), dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, o = laneAt(this.C, s); a[0] -= dz / l * o; a[2] += dx / l * o; return { a, dx: dx / l, dz: dz / l, slope: (b[1] - a[1]) / l }; }
   // h: simulated seconds
   step(h, sim, me) {
     this.t += h; const L = this.C.len, ev = []; this.adv = clamp(this.adv + (sim.v - this.pace) * h * .035 - this.adv * h * .02, -14, 26);

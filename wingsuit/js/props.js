@@ -59,7 +59,7 @@ export class Props {
   }
   update(x, z) {
     if (!this.T) return; const far = this.R.q.shadow ? 1100 : 600, c = Math.round(x / 40) * 4099 + Math.round(z / 40); if (c === this.last) return; this.last = c; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = this.kinds.map(() => 0);
-    const L = this.T.rocks.filter(r => Math.hypot(r.x - x, r.z - z) < far * Math.min(1, .25 + r.r / 12)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    const L = this.T.rocks.filter(r => Math.hypot(r.x - x, r.z - z) < (r.big ? 1150 : far * Math.min(1, .25 + r.r / 12))).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     for (const r of L) { const k = r.m % this.kinds.length; if (n[k] >= 48) continue; M.compose(new THREE.Vector3(r.x, r.y - .08 * r.h, r.z), Q.setFromAxisAngle(up, -r.a), new THREE.Vector3(r.r, r.h * 1.08, r.r)); this.kinds[k].m.setMatrixAt(n[k]++, M); } this.kinds.forEach((k, i) => { k.m.count = k.d.count = n[i]; k.m.instanceMatrix.needsUpdate = true; });
   }
 }
