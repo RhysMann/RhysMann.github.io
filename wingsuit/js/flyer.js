@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=35';
-import { picture } from './web.js?v=35';
+import * as S from './shaders.js?v=36';
+import { picture } from './web.js?v=36';
 
 const lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 export const SUITS = [ // base, main panel, accent: strong dyes, as linear light
@@ -15,7 +15,7 @@ export const SUITS = [ // base, main panel, accent: strong dyes, as linear light
 // The pilot is sculpted and draped beforehand (tools/scans/flyer.py): real folds, sewn ribs, pack, helmet, gloves, boots
 let GEO = null, LITE = null, CLOTH = null;
 const read = b => { const [nv, ni] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8; const at = (T, n, k, nm, f) => { const a = new T(b, o, nv * n); o += a.byteLength; g.setAttribute(k, new THREE.BufferAttribute(f ? Float32Array.from(a, f) : a, n, !!nm)); }; at(Int16Array, 3, 'position', 0, v => v / 25000); at(Int16Array, 2, 'aL', 0, v => v / 25000); at(Int8Array, 3, 'normal', 1); at(Uint8Array, 1, 'mat'); at(Uint8Array, 1, 'aAo', 1); at(Uint8Array, 1, 'aS', 1); o = Math.ceil(o / 4) * 4; g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, o, ni), 1)); return g; };
-export async function loadFlyer(lite) { const f = async n => { const r = await fetch('assets/' + n + '?v=35'); if (!r.ok) throw new Error('Could not load ' + n); return read(await r.arrayBuffer()); }; const cl = picture('assets/cloth.webp?v=16').then(b => { CLOTH = new THREE.Texture(b); CLOTH.flipY = false; CLOTH.generateMipmaps = true; CLOTH.minFilter = THREE.LinearMipmapLinearFilter; CLOTH.anisotropy = 8; CLOTH.needsUpdate = true; }); [GEO, LITE] = await Promise.all([lite ? null : f('flyer.bin'), f('flyer_s.bin')]); GEO ||= LITE; await cl; }
+export async function loadFlyer(lite) { const f = async n => { const r = await fetch('assets/' + n + '?v=36'); if (!r.ok) throw new Error('Could not load ' + n); return read(await r.arrayBuffer()); }; const cl = picture('assets/cloth.webp?v=16').then(b => { CLOTH = new THREE.Texture(b); CLOTH.flipY = false; CLOTH.generateMipmaps = true; CLOTH.minFilter = THREE.LinearMipmapLinearFilter; CLOTH.anisotropy = 8; CLOTH.needsUpdate = true; }); [GEO, LITE] = await Promise.all([lite ? null : f('flyer.bin'), f('flyer_s.bin')]); GEO ||= LITE; await cl; }
 function canopyGeometry() {
   const P = [], M = [], A = [], I = [], nx = 63, nz = 14; let k = 0;
   for (const s of [1, -1]) { const o = k; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, a = u * 1.02, R = 4.3, t = j / nz, cell = Math.abs(Math.sin(i / 7 * Math.PI)); const th = .34 * Math.pow(t, .45) * (1 - t) * 1.9 * (s > 0 ? .75 + .4 * cell : .35), r = R + th * s; P.push(Math.sin(a) * r, Math.cos(a) * r - R + 5.6, (t - .4) * 2.5 * (1 - .12 * u * u)); M.push(5); A.push(1); k++; } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = o + j * (nx + 1) + i; s > 0 ? I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2) : I.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); } }

@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=35';
-import { W, loadWorld, height } from './world.js?v=35';
-import { carve } from './canyon.js?v=35';
-import { Renderer, QUALITY, MOODS } from './render.js?v=35';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=35';
-import { Audio } from './audio.js?v=35';
-import { mobile, died, watch, setLean } from './web.js?v=35';
-import { Intro } from './intro.js?v=35';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=35';
-import { Gorge } from './gorge.js?v=35';
-import { HD, TIMES, STAGES } from './hd.js?v=35';
-import { Props } from './props.js?v=35';
-import { Strew } from './strew.js?v=35';
-import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=35';
+import * as S from './shaders.js?v=36';
+import { W, loadWorld, height } from './world.js?v=36';
+import { carve } from './canyon.js?v=36';
+import { Renderer, QUALITY, MOODS } from './render.js?v=36';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=36';
+import { Audio } from './audio.js?v=36';
+import { mobile, died, watch, setLean } from './web.js?v=36';
+import { Intro } from './intro.js?v=36';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=36';
+import { Gorge } from './gorge.js?v=36';
+import { HD, TIMES, STAGES } from './hd.js?v=36';
+import { Props } from './props.js?v=36';
+import { Strew } from './strew.js?v=36';
+import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=36';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -172,8 +172,6 @@ function events() {
   const live = mode === 'play'; for (const [k, a, b, c] of sim.ev) {
     if (k === 'gate') { fx.gates[a].burst = 1; if (live) { snd.gate(c - 1); if (save.full) { $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); } R.post.kick = 1; } }
     else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); if (save.full) call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss' && save.full) { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
-    if (k === 'scrape' && live) { snd.c && snd.hit(snd.c.currentTime, .5, .9, 'lowpass', 500); snd.rumble(); call('Too close', save.full ? 'One more and you are down' : ''); shake = Math.max(shake, calm ? .2 : 1.1); R.post.hurt = .5; const p = V3(sim.x, sim.y, sim.z), sn = p.y > 2700; fx.puff(p, 60, 12, .9, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(R.U.uAmb.value).addScaledVector(R.U.uSunCol.value, .3)), 1, V3(Math.sin(sim.yaw), .1, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .8)); }
-    if (k === 'spare' && live && save.full) { $('pop').textContent = 'Back in control'; restart($('pop'), 'a'); }
     if (k === 'crash') { const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
     if (k === 'done') { if (live) { meS = riv.sAt(sim); rank = 1 + riv.all.filter(r => r.done || r.s >= course.len - 14).length; sim.placeBonus = [0, 20000, 8000, 0][rank]; sim.score += sim.placeBonus; } stateT = 0; slow = .45; me.canopy.visible = true; me.canopy.scale.setScalar(.05); if (live) { snd.canopy(); fx.gates[sim.C.gates.length - 1].burst = 1; } }
   } sim.ev.length = 0;
