@@ -7,7 +7,7 @@ const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
 export const QUALITY = {
   low: { mp: .5, out: 1, msaa: 0, shade: 1024, near: 0, far: 900, cloud: 0, shadow: false, grid: 1.9, hi: 0, fir3: 38 },
-  medium: { mp: 1, out: 2.3, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1, fir3: 62 },
+  medium: { mp: .85, out: 1.7, msaa: 2, shade: 1024, near: 150, far: 1300, cloud: 20, shadow: true, grid: 1.6, hi: 1, fir3: 62 },
   high: { mp: 2.1, out: 4.2, msaa: 4, shade: 2048, near: 190, far: 1800, cloud: 34, shadow: true, grid: 1.35, hi: 1, fir3: 95 },
 };
 const HAL = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -55,7 +55,7 @@ export class Renderer {
 
   bakeBase() {
     const u = { uT: { value: null }, uPx: { value: 0 }, uN: { value: 0 }, uAO: { value: 2.5 } }, m = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.BAKE_BASE, uniforms: u, depthTest: false });
-    const o = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 };
+    const o = { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: this.quality === 'high' ? 8 : 4 };
     const a = this.rt(N, N, o), b = this.rt(FN, FN, o);
     u.uT.value = W.tex.h; u.uPx.value = PX; u.uN.value = N; this.pass(m, a);
     u.uT.value = W.tex.hf; u.uPx.value = FPX; u.uN.value = FN; u.uAO.value = 1.5; this.pass(m, b);
@@ -98,21 +98,36 @@ export class Renderer {
     const shared = { uSat: { value: t.sat }, uSatF: { value: t.satf }, uMD: { value: t.md }, uMN: { value: t.mn }, uKD: { value: t.kd }, uKN: { value: t.kn }, uKG: { value: t.grain }, uCan: { value: this.q.far }, uSnow: { value: t.snow }, uSnowLine: { value: 3000 }, uHi: { value: this.q.hi } };
     this.terrU = shared;
     for (let l = 0; l < 10; l++) {
-      const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } }, W.firs ? { defines: { FIRS: 1 } } : {});
-      const o = new THREE.Mesh(l ? g1 : g0, m); o.frustumCulled = false; o.renderOrder = l; this.scene.add(o); this.levels.push(o);
+      const m = this.mat(S.TERR_V, S.TERR_F, { ...shared, uS: { value: 0 }, uLv: { value: l }, uC: { value: new THREE.Vector2() } }, { defines: { ...(W.firs && { FIRS: 1 }), ...(this.quality !== 'high' && { LITE: 1 }) } });
+      const o = new THREE.Mesh(l ? g1 : g0, m); o.frustumCulled = false; o.renderOrder = 4.5 + l * .01; /* after everything that stands on it: hidden ground costs nothing */ this.scene.add(o); this.levels.push(o);
     }
   }
   // only the trees in view, nearest shapes in full; places come from the same lattice the GPU uses
   updateFirs() {
     const c = this.cam.position, R = this.q.fir3 + 12, e = this.cam.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, full = this.q.fir3 < 50 ? W.firs ? 20 : 14 : 26, half = Math.min(1.45, Math.atan(Math.tan(this.cam.fov * .00873) * this.cam.aspect) + .12), cs = Math.cos(half);
-    if (this.firAt.size > 6000) this.firAt.clear(); for (const f of this.firs) f.c = 0;
+    if (this.firAt.size > 6000) this.firAt.clear(); for (const f of this.firs) f.c = 0; const see = [];
     const steep = Math.abs(e[9]) > .6, i0 = Math.floor((c.x - R) / TREE_CELL), i1 = Math.floor((c.x + R) / TREE_CELL), j0 = Math.floor((c.z - R) / TREE_CELL), j1 = Math.floor((c.z + R) / TREE_CELL);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i * 65536 + j; let t = this.firAt.get(k); if (t === undefined) { t = treeAt(i, j); if (t) { const a = hash3(i, j), b = hash3(i + 7919, j); t.a = b[1] * 6.2832; t.t = b[2]; t.p = t.x * .05 + t.z * .07 + a[0] * 3; } this.firAt.set(k, t); } if (!t) continue;
       const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz); if (d >= R || (!steep && d > 9 && ((dx + fx / fl * 6) * fx + (dz + fz / fl * 6) * fz) / fl < (d + 6) * cs - 6)) continue;
+      see.push([d, t]);
+    }
+    see.sort((a, b) => a[0] - b[0]); for (const [d, t] of see) { // nearest first, so what they hide is never painted
       const f = this.firs[(t.t >= (W.firs ? .6 : .8) ? 1 : 0) + (d > full ? 2 : 0)], o = f.c * 4; if (f.c >= f.n) continue; f.b[0].array.set([t.x, t.y, t.z, t.h], o); f.b[1].array.set([t.a, t.t, t.p, d], o); f.c++;
     }
     for (const f of this.firs) { f.g.instanceCount = f.c; f.m.visible = f.c > 0; for (const b of f.b) { b.clearUpdateRanges(); b.addUpdateRange(0, f.c * 4); b.needsUpdate = true; } }
+  }
+  // far trees: only the places the camera can see, nearest first, from lists made once per direction
+  aimTrees() {
+    const e = this.cam.matrixWorld.elements, fy = -e[9], g = this.flat.geometry, n = this.flatN, put = (a, c) => { if (g.attributes.cell !== a) { g.setAttribute('cell', a); g.instanceCount = c; this.flat.material.uniforms.uAim.value = a === this.flatAll ? 0 : 1; g._maxInstanceCount = n * n; } };
+    if (Math.abs(fy) > .55) return put(this.flatAll, n * n);
+    const S = 24, t = Math.tan(this.cam.fov * .00873), half = Math.atan(t * Math.hypot(this.cam.aspect, 1)) + .09 + Math.PI / S + Math.abs(fy) * .45, hb = Math.ceil(half / .12), sec = ((Math.round(Math.atan2(-e[8], e[10]) / (2 * Math.PI) * S) % S) + S) % S, key = sec * 100 + hb; let q = this.flatSec.get(key);
+    if (!q) {
+      if (!this.flatRing) { const a = [], R = this.q.far / TREE_CELL + 1.5; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i - (n >> 1), z = j - (n >> 1), d = x * x + z * z; if (d < R * R) a.push([d, x, z]); } a.sort((p, q) => p[0] - q[0]); this.flatRing = a; }
+      const an = sec / S * 2 * Math.PI, dx = Math.sin(an), dz = -Math.cos(an), c = Math.cos(Math.min(Math.PI, hb * .12)), out = []; for (const [d, x, z] of this.flatRing) if (d < 36 || x * dx + z * dz > Math.sqrt(d) * c - 2) out.push(x, z);
+      q = new THREE.InstancedBufferAttribute(new Int16Array(out), 2); if (this.flatSec.size > 40) this.flatSec.clear(); this.flatSec.set(key, q);
+    }
+    put(q, q.count);
   }
   updateTerrain() {
     const c = this.cam.position;
@@ -121,9 +136,9 @@ export class Renderer {
   }
   buildTrees() {
     const q = this.q, geo = grid => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const c = new Float32Array(grid * grid * 2); for (let i = 0; i < grid * grid; i++) { c[i * 2] = i % grid; c[i * 2 + 1] = i / grid | 0; } g.setAttribute('cell', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = grid * grid; return g; };
-    const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
+    const mk = (r1, depth) => { const grid = Math.ceil(r1 * 2 / TREE_CELL) + 2, u = { uGrid: { value: grid }, uR0: { value: 0 }, uAim: { value: 0 }, uR1: { value: r1 }, uFir: { value: W.tex.fir }, uFirN: { value: W.tex.firN } }, a2c = !depth && q.msaa > 0;
       const m = new THREE.Mesh(geo(grid), this.mat(S.TREE_V, depth ? S.TREE_DEPTH_F : S.TREE_F, u, { side: THREE.DoubleSide, defines: { ...(depth ? { DEPTH: 1 } : a2c && { A2C: 1 }), ...(W.firs && { FIRS: 1 }) }, alphaToCoverage: a2c })); m.frustumCulled = false; m.renderOrder = 4; return m; };
-    const flat = mk(q.far, false); flat.material.uniforms.uR0.value = q.fir3; this.scene.add(flat);
+    const flat = mk(q.far, false); flat.material.uniforms.uR0.value = q.fir3; this.scene.add(flat); this.flat = flat; this.flatAll = flat.geometry.attributes.cell; this.flatN = Math.ceil(q.far * 2 / TREE_CELL) + 2; this.flatSec = new Map();
     // whole 3D spruces around the camera; the flat ones take over past fir3 metres
     this.firs = [0, 1, 2, 3].map(i => {
       const s = W.firs ? fir(W.firs, i) : spruce(i & 1, i > 1), g = new THREE.InstancedBufferGeometry(), n = 420, b = [0, 1].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage));
@@ -202,7 +217,7 @@ export class Renderer {
   setScale(s) { this.scale = s; this.resize(this.w, this.h); }
   render(time, focus) {
     const r = this.r, U = this.U, cam = this.cam, P = this.post, m = this.mood; r.info.reset(); this.frame++; cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uTime.value = time;
-    const snap = this.cut; this.updateTerrain(); this.updateFirs(); this.renderShadow(focus || cam.position);
+    const snap = this.cut; this.updateTerrain(); this.updateFirs(); this.aimTrees(); this.renderShadow(focus || cam.position);
     // draw a fraction of a pixel off centre; everything after this uses the straight camera
     const P0 = cam.projectionMatrix.clone(), jn = this.frame % 16 + 1, jx = HAL(jn, 2) - .5, jy = HAL(jn, 3) - .5; cam.projectionMatrix.elements[8] -= jx * 2 / this.rw; cam.projectionMatrix.elements[9] -= jy * 2 / this.rh;
     r.setRenderTarget(this.main); r.clear(); r.render(this.scene, cam); cam.projectionMatrix.copy(P0);

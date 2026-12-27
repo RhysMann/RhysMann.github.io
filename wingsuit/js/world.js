@@ -28,7 +28,8 @@ function decodeHeight(img, n, q) {
   }
   return out;
 }
-function tex(img, { srgb = false, repeat = false, aniso = 8, mip = true } = {}) {
+const ANISO = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 4 : 8; // phones pay for every extra read at a slant
+function tex(img, { srgb = false, repeat = false, aniso = ANISO, mip = true } = {}) {
   const t = new THREE.Texture(img); t.flipY = false; t.needsUpdate = true; t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -38,7 +39,7 @@ function tex(img, { srgb = false, repeat = false, aniso = 8, mip = true } = {}) 
 // photo-scanned materials packed into one array texture: cliff, broken cliff, scree, alpine rock, meadow, snow
 function layers(imgs, srgb, n = 1024) {
   const a = new Uint8Array(n * n * 4 * imgs.length); imgs.forEach((im, i) => a.set(pixels(im), i * n * n * 4));
-  const t = new THREE.DataArrayTexture(a, n, n, imgs.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  const t = new THREE.DataArrayTexture(a, n, n, imgs.length); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = ANISO;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 function floatTex(a, n) {
