@@ -1,7 +1,7 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=43';
-import { TREELINE } from './places.js?v=43';
+import { W, N, PX, HALF, height } from './world.js?v=44';
+import { TREELINE } from './places.js?v=44';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -54,7 +54,7 @@ const tower = (a, b, x, z, Y) => { const q = Math.atan2(b, -a) * 9, rib = 13 * n
 
 // def.gorge = { start, half: floor half-width, wall: height, sway, wave: metres }, def.mix = order of section kinds
 // spots, in metres down the course, where test flights showed a rock could not fairly be passed
-const DROP_AT = { table: [4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [11565], paine: [2229, 8678], matterhorn: [2149, 5110], angel: [3756, 4424, 4611, 10228], trango: [4112] };
+const DROP_AT = { jungfrau: [18462], table: [4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [11180, 11565], paine: [2229, 8678], matterhorn: [2149, 5110], angel: [3756, 4424, 4611, 10228], trango: [4112] };
 export function carve(defs) {
   const jobs = defs.map(d => {
     const g = d.gorge, src = W.courses[d.id], flat = src.path || src, arcs = src.corners || [], p = densePath(flat), n = p.length; let S;
@@ -133,12 +133,12 @@ export function carve(defs) {
       const at0 = apex.includes(i); if (!at0 && (W.runs[d.id] || []).some(r => i > r.apex[0] - 34 && i < r.apex[r.apex.length - 1] + 24)) continue; // a slalom has its rocks at the turns
       if (!at0) { let k = 0; for (let m = i - 22; m <= i + 8; m += 3) { const a = path[Math.max(0, m - 7)], b = path[m], c = path[m + 7], h = Math.atan2(c[0] - b[0], b[2] - c[2]) - Math.atan2(b[0] - a[0], a[2] - b[2]); k = Math.max(k, Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) / ((c[3] - a[3]) / 2)); } if (k > 1 / 290) continue; } // and none stands round a sharp bend
       const t = s / L, r = k => n1(q * 7.3 + k, 91 + lv * 9), wall = p[4] > .4, half = wall ? Math.min(G.a[i * 2], G.a[i * 2 + 1]) : 17; if (half < 8.5) continue;
-      if (r(1) < .74 || same > 0) { side = -side; same = 0; } else same++; const swing = apex.indexOf(i) >= 0 && turns.find(t => t.i === i); if (swing) { side = -swing.sd; same = 0; } /* in a slalom the way through is inside the turn */ const mid = !swing && q > 2 && half > 11.5 && r(2) < .2, edge = mid ? 0 : Math.max(2.6, Math.min(half - 8.2, lerp(3, 4.8, r(3)))), F = Math.min(G.F[i], p[1] - 8), l = i + 1;
-      const gone = no.some(v => Math.abs(v - s) < 45), put = (off, R, h) => gone || T.rocks.push({ x: p[0] + G.R[i * 2] * off, z: p[2] + G.R[i * 2 + 1] * off, y: Math.min(F, wall ? F : height(p[0] + G.R[i * 2] * off, p[2] + G.R[i * 2 + 1] * off)) - 2, r: R, h, m: q * 3 + (off * 10 & 3), a: r(4) * 6.28 + off, big: 1 }), H = p[1] - F;
+      if (r(1) < .74 || same > 0) { side = -side; same = 0; } else same++; const swing = apex.indexOf(i) >= 0 && turns.find(t => t.i === i); if (swing) { side = -swing.sd; same = 0; } /* in a slalom the way through is inside the turn */ const mid = !swing && q > 2 && half > 11.5 && r(2) < .2, edge = mid ? 0 : Math.max(1.8, Math.min(half - 9, lerp(2.2, 3.9, r(3)))), F = Math.min(G.F[i], p[1] - 8), l = i + 1;
+      const gone = no.some(v => Math.abs(v - s) < 45), rest = q % 10 === 6, put = (off, R, h) => gone || rest || /* one in ten is a breather */ T.rocks.push({ x: p[0] + G.R[i * 2] * off, z: p[2] + G.R[i * 2 + 1] * off, y: Math.min(F, wall ? F : height(p[0] + G.R[i * 2] * off, p[2] + G.R[i * 2 + 1] * off)) - 2, r: R, h, m: q * 3 + (off * 10 & 3), a: r(4) * 6.28 + off, big: 1 }), H = p[1] - F;
       if (mid) put(0, 5.2, H + 17 + 8 * r(5)); else { const R = 6.6 + 1.4 * r(6); put(side * (edge - R * .7), R, H + 15 + 12 * r(5)); put(side * (edge - R * .7 - 10.5), R + 2, H + 24 + 12 * r(7)); if (!wall) put(side * (edge - R * .7 - 23), R + 3, H + 12 + 12 * r(8)); }
       if (gone) { q++; s0 = s + 240; continue; }
-      T.blocks.push({ i, s, side, mid, g: mid ? side * (5.2 + Math.min(half, 14)) / 2 : side * (edge + Math.min(half, edge + 13)) / 2 }); q++;
-      { const gx = T.blocks[T.blocks.length - 1].g, xs = []; for (let e = -14; e <= 14; e += 2) { const m = i + e; if (m > 0 && m < n) xs.push([path[m][0] + G.R[m * 2] * gx, path[m][2] + G.R[m * 2 + 1] * gx]); } // nothing else may stand in the gap
+      if (!rest) T.blocks.push({ i, s, side, mid, g: mid ? side * (5.2 + Math.min(half, 14)) / 2 : side * (edge + Math.min(half, edge + 13)) / 2 }); q++;
+      if (!rest) { const gx = T.blocks[T.blocks.length - 1].g, xs = []; for (let e = -14; e <= 14; e += 2) { const m = i + e; if (m > 0 && m < n) xs.push([path[m][0] + G.R[m * 2] * gx, path[m][2] + G.R[m * 2 + 1] * gx]); } // nothing else may stand in the gap
         T.rocks = T.rocks.filter(o => o.big || !xs.some(x => Math.hypot(o.x - x[0], o.z - x[1]) < o.r + 9)); for (const x of xs) { const a = idx(x[0]), b = idx(x[1]), k = Math.ceil(15 / PX); for (let j = -k; j <= k; j++) for (let c = -k; c <= k; c++) if (Math.hypot(at(a + c) - x[0], at(b + j) - x[1]) < 16) W.forest[(b + j) * N + a + c] = 0; } }
       s0 = s + lerp(lerp(540, 450, lv), lerp(400, 340, lv), Math.min(1, t * 1.25)) * lerp(.95, 1.08, r(9)); }
   }

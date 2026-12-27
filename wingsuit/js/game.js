@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=43';
-import { lean } from './canyon.js?v=43';
-import { here } from './places.js?v=43';
-import { reach } from './props.js?v=43';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=44';
+import { lean } from './canyon.js?v=44';
+import { here } from './places.js?v=44';
+import { reach } from './props.js?v=44';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -58,7 +58,7 @@ export class Sim {
     const G = W.gorge[this.C.def.id], P = this.C.pts, i = Math.min(this.idx, G.n - 2), p = P[i], q = P[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = clamp(((x - p[0]) * (q[0] - p[0]) + (z - p[2]) * (q[2] - p[2])) / l / l, 0, 1), off = ((x - p[0]) * -(q[2] - p[2]) + (z - p[2]) * (q[0] - p[0])) / l, w = lerp(p[4], q[4], f), F = lerp(G.F[i], G.F[i + 1], f), s = lerp(p[3], q[3], f), hf = y - F; this.off = off; this.along = s;
     if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); if (y > top + 3) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < 0) this.tree = 1; } if (w > .5 && hf < 1) this.tree = 1;
     const T = W.things[this.C.def.id]; for (const a of T.arches) { const e = Math.abs(s - a.s); if (e > 14) continue; const T2 = a.span * 2 + 5, o = Math.abs(off - Math.round(off / T2) * T2), k = Math.max(0, Math.min(1, o / a.span)), crown = a.top - 2 - a.span * (1 - Math.sqrt(1 - k * k)); const gap = y > a.top + 9 ? 99 : Math.min(a.span - o, Math.max(0, crown - y) + (o < a.span ? 1 : 0)); if (e < 3.6 && y < a.top + 7 && (o > a.span || y > crown) && Math.abs(off) < 115) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e - 3.6), Math.max(0, gap))); }
-    for (const r of T.rocks) { if (Math.abs(r.x - x) > 60 || Math.abs(r.z - z) > 60) continue; const dy = y - r.y; if (dy > r.h + 12) continue; const k = reach(r, dy, x, z), e = Math.hypot(x - r.x, z - r.z) - k; if (dy < r.h && e < 0) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e), Math.max(0, dy - r.h))); }
+    for (const r of T.rocks) { if (Math.abs(r.x - x) > 60 || Math.abs(r.z - z) > 60) continue; const dy = y - r.y; if (dy > r.h + 12) continue; const k = reach(r, dy, x, z) * (r.big ? .9 : 1), e = Math.hypot(x - r.x, z - r.z) - k; if (dy < r.h && e < 0) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e), Math.max(0, dy - r.h))); }
     this.d = d;
   }
   // Inside canyons, neutral controls follow the slope and most of the bend; any input takes over.
