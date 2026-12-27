@@ -18,7 +18,7 @@
 <div id="load"><div class="art"></div><h1>Nordwand</h1><div class="bar"><i id="loadbar"></i></div><div class="lt"><p id="loadtxt">Surveying the Bernese Alps</p><b id="loadpct">0%</b></div></div>
 
 <section id="menu" class="screen" hidden>
-  <header><h1>Nordwand</h1><button id="daily" class="txt">Daily jump</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
+  <header><h1>Nordwand</h1><button id="daily" class="txt">Daily jump</button><button id="best10" class="txt">Leaderboard</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
   <div class="dock">
     <div class="picks">
       <button class="pk" data-p="where"><small>Where</small><b id="pwhere"></b></button>
@@ -59,8 +59,10 @@
 
 <section id="over" class="screen" hidden>
   <div class="card"><h2 id="otitle"></h2><p id="osub"></p><div id="oscore">0</div><div id="omedals"></div><dl id="ostats"></dl><p id="ounlock"></p>
-  <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
+  <div class="row"><button id="retry" class="go">Again</button><button id="next" class="alt">Next peak</button><button id="ranks" class="alt">Leaderboard</button><button id="home" class="alt">Menu</button></div><small class="key">Space or R puts you back on the edge</small></div>
 </section>
+
+<section id="lb" class="screen" role="dialog" aria-modal="true" aria-labelledby="lbh" hidden><div class="card"><div class="top"><h2 id="lbh">Leaderboard</h2><button id="lbx" class="go">Done</button></div><div class="lbf"><select id="lbs" aria-label="Place"></select><label>Your name<input id="lbn" maxlength="14" placeholder="You" autocomplete="nickname" enterkeyhint="done"></label></div><p id="lbt"></p><ol id="lbl"></ol></div></section>
 
 <section id="turn" role="dialog" aria-labelledby="turnt" hidden><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="40" y="18" width="40" height="76" rx="7"/><path d="M54 27h12"/></svg><h2 id="turnt">Turn your phone sideways</h2><p>The game is made for a wide screen. If nothing happens, switch off rotation lock.</p><button id="upright" class="alt">Play upright anyway</button></section>
 
@@ -72,7 +74,7 @@
   <label><span>Flight line</span><input type="checkbox" id="sline"></label><label><span>Show my best run</span><input type="checkbox" id="sghost"></label>
   <label><span>Control height yourself</span><input type="checkbox" id="sman"></label><label id="linv"><span>Swap up and down</span><input type="checkbox" id="sinv"></label></div>
   <p class="help">Press Space, click or tap to jump off the edge. Steer left and right with the mouse, arrow keys, A and D, a gamepad, or by dragging on a touch screen. Height is automatic. Press Space or Shift, click, or tap Boost for one big burst of speed. Fly through three rings to charge the next one. V switches the goggles view. R restarts, Esc pauses.</p>
-  <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Imagery: contains modified Copernicus Sentinel data 2022, 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
+  <p class="credit">Terrain: Copernicus DEM GLO-30 © DLR/Airbus, provided under Copernicus by the EU and ESA. Yosemite, Zion and Grand Canyon terrain: U.S. Geological Survey. Imagery: contains modified Copernicus Sentinel data 2021 to 2025. Rock, ground and tree scans: Poly Haven (CC0).</p>
   </div></section>
 <script nomodule>document.getElementById('loadtxt').textContent='This browser is too old for the game. Please update it, or open the game in a recent Chrome, Edge, Firefox or Safari.'</script>
 <script>window.NW_HD=1</script>

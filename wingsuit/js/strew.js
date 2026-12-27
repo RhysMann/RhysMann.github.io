@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as S from './shaders.js?v=39';
 import { W } from './world.js?v=39';
+import { here } from './places.js?v=39';
 
 export class Strew {
   constructor(R, G, a) {
@@ -15,7 +16,7 @@ export class Strew {
     // grass: tufts of blades, each blade a bent strip of three triangles
     const nb = hi ? 18 : q.shadow ? 14 : 9, br = hi ? 15 : q.shadow ? 12 : 8, bp = [], bi = []; for (let i = 0; i < nb; i++) { const o = i * 5; bp.push(-1, 0, i, 1, 0, i, -1, .5, i, 1, .5, i, 0, 1, i); bi.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
     const bl = new THREE.BufferGeometry(); bl.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bl.setIndex(bi);
-    add(inst(bl, hi ? 460 : q.shadow ? 280 : 120, br), R.mat(S.BLADE_V, S.BLADE_F, { ...G.u, uIdx: this.idx, uRows: v(br), uStones: v(5) }, { side: THREE.DoubleSide }));
+    if (!here || !(here.arid > .5)) add(inst(bl, hi ? 460 : q.shadow ? 280 : 120, br), R.mat(S.BLADE_V, S.BLADE_F, { ...G.u, uIdx: this.idx, uRows: v(br), uStones: v(5) }, { side: THREE.DoubleSide }));
     // broken rock: a ball cut by random planes, so it has the flat faces and sharp edges of frost-split stone
     for (let k = 0; k < 2; k++) {
       const g = new THREE.IcosahedronGeometry(1, hi ? 2 : 1), p = g.attributes.position; let r = 7 + k * 31; const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };

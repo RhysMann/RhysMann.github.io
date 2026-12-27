@@ -1,12 +1,13 @@
 // Flight model, scoring and courses. No rendering in here.
 import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=39';
 import { lean } from './canyon.js?v=39';
+import { here } from './places.js?v=39';
 import { reach } from './props.js?v=39';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
 export const PACE = 1.9;
-export const COURSES = [
+export const COURSES = here ? [here] : [
   { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 116, medals: [90000, 230000, 420000], gorge: { start: 740, half: 9.6, wall: 85, sway: 9, wave: 1000 }, mix: ['stones', 'rock', 'road', 'river', 'forest', 'stones', 'ice', 'forest', 'road'], rival: 128 },
   { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 126, medals: [100000, 260000, 460000], gorge: { start: 760, half: 9.4, wall: 95, sway: 11, wave: 950 }, mix: ['rock', 'stones', 'forest', 'river', 'road', 'forest', 'rock', 'road'], rival: 133 },
   { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 142, medals: [120000, 310000, 560000], gorge: { start: 740, half: 9.1, wall: 105, sway: 13, wave: 900 }, mix: ['ice', 'stones', 'rock', 'stones', 'river', 'forest', 'road', 'forest'], rival: 137,

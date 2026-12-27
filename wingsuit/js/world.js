@@ -2,6 +2,7 @@
 // x = east, z = south, y = metres above sea level. Origin: UTM32N 420200 / 5158700.
 import * as THREE from '../vendor/three.module.min.js';
 import { mobile, png, slim, lean } from './web.js?v=39';
+import { here, TREELINE } from './places.js?v=39';
 
 export const HALF = 7000, N = 2048, PX = 2 * HALF / N;       // inner map
 export const FHALF = 32000, FN = 1024, FPX = 2 * FHALF / FN; // far map
@@ -21,12 +22,12 @@ function pixels(img) {
   return g.getImageData(0, 0, c.width, c.height).data;
 }
 // 16-bit heights stored as zig-zagged 2D gradient residuals (see tools/bake_h.py)
-function decodeHeight(img, n, q) {
+function decodeHeight(img, n, q, base = 0) {
   const d = pixels(img), v = new Int32Array(n * n), out = new Float32Array(n * n);
   for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
     const z = d[i * 4] | d[i * 4 + 1] << 8, r = z & 1 ? -(z + 1) / 2 : z / 2;
     const p = y && x ? v[i - 1] + v[i - n] - v[i - n - 1] : x ? v[i - 1] : y ? v[i - n] : 0;
-    v[i] = p + r; out[i] = v[i] * q;
+    v[i] = p + r; out[i] = v[i] * q + base;
   }
   return out;
 }
@@ -54,13 +55,14 @@ export async function loadWorld(progress, carve) {
   const names = ['height.png', 'height_far.png', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'grain.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
   if (typeof location !== 'undefined' && (window.NW_HD || /[?&]hd\b/.test(location.search))) { const X = { 'fir.webp': 'fir_f', 'fir_n.webp': 'fir_fn', 'spruce.webp': 'fir_d', 'spruce_n.webp': 'fir_n', 'bark.webp': 'fir_b', 'm1_d.webp': 'm1_d', 'm1_n.webp': 'm1_n', ...Object.fromEntries([0, 2, 3].flatMap(i => ['d', 'n'].map(k => [`m${i}_${k}.webp`, `m${i}_${k}`]))) }; names.forEach((n, i) => { if (X[n]) names[i] = '../hd/' + X[n] + '.webp'; }); W.firs = await fetch('hd/firs.bin').then(r => { if (!r.ok) throw new Error('Could not load the trees'); return r.arrayBuffer(); }); } // the scanned firs
+  const MAPS = new Set(names.slice(0, 5)); let base = 0; // the five maps that make a place
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
   const json = f => fetch('assets/' + f).then(r => { if (!r.ok) throw new Error('Could not load ' + f); return r.json(); }).then(tick);
   const [imgs, chalets, courses] = await Promise.all([
-    Promise.all(names.map(n => (/^height/.test(n) ? png : loadImg)('assets/' + n).then(tick))), json('chalets.json'), json('courses.json')]);
+    Promise.all(names.map(n => (/^height/.test(n) ? png : loadImg)((here && MAPS.has(n) ? `worlds/${here.id}/` : 'assets/') + n).then(tick))), here ? tick([]) : json('chalets.json'), here ? Promise.all(['course', 'place'].map(f => fetch(`worlds/${here.id}/${f}.json`).then(r => { if (!r.ok) throw new Error('Could not load ' + here.name); return r.json(); }))).then(([c, p]) => { base = p.base; return tick({ [here.id]: c }); }) : json('courses.json')]);
   const [hi, hf, sat, satf, mask, snow, detail, noise, fir, firN, sp, spN, bark, grain, k0, k1, k0n, k1n, road, s0, s1, s2, s3, ...scans] = imgs;
-  W.h = decodeHeight(hi, N, .2); W.hf = decodeHeight(hf, FN, 1);
+  W.h = decodeHeight(hi, N, .2, base); W.hf = decodeHeight(hf, FN, 1, base);
   const mp = pixels(mask); W.forest = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) W.forest[i] = mp[i * 4 + 1];
   // CPU copy of detail mip 2 (what the finest terrain level displaces with)
   W.chalets = chalets; W.courses = courses; W.lines = {};
@@ -134,6 +136,6 @@ export function treeAt(i, j) {
   const [a, b, c] = hash3(i, j), x = (i + .15 + a * .7) * TREE_CELL, z = (j + .15 + b * .7) * TREE_CELL;
   if (Math.max(Math.abs(x), Math.abs(z)) > HALF - 500) return null;
   const f = forestAt(x, z); if (f < .25 + c * .5) return null; if (rockAmt(x, z) > .75) return null;
-  const y = height(x, z); if (y > 2350) return null;
-  return { x, y, z, h: (13 + 15 * hash3(i + 7919, j)[0]) * (1 - .35 * smooth(1700, 2350, y)) };
+  const y = height(x, z); if (y > TREELINE) return null;
+  return { x, y, z, h: (13 + 15 * hash3(i + 7919, j)[0]) * (1 - .35 * smooth(TREELINE - 650, TREELINE, y)) };
 }

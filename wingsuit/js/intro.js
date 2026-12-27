@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import * as S from './shaders.js?v=39';
 import { W, height } from './world.js?v=39';
+import { here } from './places.js?v=39';
 import { picture } from './web.js?v=39';
 
 const V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -31,7 +32,7 @@ export class Intro {
     this.falls = new THREE.InstancedMesh(g, R.mat(S.ROCK_V, S.ROCK_F, this.lu), 26); this.falls.frustumCulled = false; this.falls.count = 0; R.scene.add(this.falls); this.rocks = [];
   }
   set(course, first) {
-    const L = W.ledges[course.def.id]; this.L = L; this.yaw = L[3]; this.f = V3(Math.sin(L[3]), 0, -Math.cos(L[3])); this.sd = V3(-this.f.z, 0, this.f.x); this.P = V3(L[0], L[1], L[2]); this.lu.uSnow.value = ss(2100, 3300, L[1]);
+    const L = W.ledges[course.def.id]; this.L = L; this.yaw = L[3]; this.f = V3(Math.sin(L[3]), 0, -Math.cos(L[3])); this.sd = V3(-this.f.z, 0, this.f.x); this.P = V3(L[0], L[1], L[2]); this.lu.uSnow.value = ss(here ? here.snow - 700 : 2100, here ? here.snow + 300 : 3300, L[1]);
     for (const m of [this.rock, this.shR]) { m.position.copy(this.P); m.rotation.set(0, -L[3], 0); m.visible = true; }
     this.course = course; this.t = 0; this.lt = -1; this.shot = first ? -1 : 0; this.first = first; this.st = 0; this.rocks.length = 0; this.falls.count = 0; for (const p of this.pilots) { p.u.uCrouch.value = p.u.uArm.value = p.u.uLean.value = 0; p.u.uHide.value = 0; p.m.visible = p.sh.visible = true; p.P = V3().copy(this.P).addScaledVector(this.sd, p.x).addScaledVector(this.f, -p.z); p.P.y += p.y - .035; } this.next();
   }
