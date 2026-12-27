@@ -1,7 +1,7 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=39';
-import { TREELINE } from './places.js?v=39';
+import { W, N, PX, HALF, height } from './world.js?v=40';
+import { TREELINE } from './places.js?v=40';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -44,7 +44,7 @@ export function carve(defs) {
     const g = d.gorge, src = W.courses[d.id], flat = src.path || src, arcs = src.corners || [], p = densePath(flat), n = p.length; let S;
     const run = () => { S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2])); }; run(); straighten(p, S, 640); run(); const L = S[n - 1];
     const arc = p.map((_, i) => arcs.some(a => i >= a[0] * 4 - 14 && i <= a[1] * 4 + 14) ? 1 : 0), kind = new Array(n).fill(0), swap = (k, y) => d.level ? (k === 2 && y < d.ice ? 1 : k === 1 && y > d.ice + 600 && n1(y, 3) > .4 ? 2 : k === 4 && y > d.tree - 60 || k === 5 && (!d.road || y > d.snow) ? 6 : k) : k === 2 && y < 2250 ? 1 : k === 1 && y > 2900 && n1(y, 3) > .4 ? 2 : k === 4 && y > 2260 ? 6 : k === 5 && y > 2700 ? 6 : k;
-    for (let i = 0, m = 0; i < n;) { if (S[i] < g.start || S[i] > L - 420) { i++; continue; } let k = KIND[d.mix[m % d.mix.length]]; const len = (WALL(k) ? 700 : 560) + 240 * n1(m * 3.7, 11); k = swap(k, p[i][1]); let j = i; while (j < n && S[j] - S[i] < len && S[j] < L - 420) j++; for (; i < j; i++) kind[i] = k; m++; }
+    for (let i = 0, m = 0; i < n;) { if (S[i] < g.start || S[i] > L - 420) { i++; continue; } let k = KIND[d.mix[m % d.mix.length]]; const len = (WALL(k) ? d.level ? 420 : 700 : d.level ? 820 : 560) + 240 * n1(m * 3.7, 11); k = swap(k, p[i][1]); let j = i; while (j < n && S[j] - S[i] < len && S[j] < L - 420) j++; for (; i < j; i++) kind[i] = k; m++; }
     // held corners always have walls to follow
     for (let i = 0, m = 0; i < n; i++) if (arc[i]) { let j = i; while (j < n && arc[j]) j++; const k = p[i][1] > (d.ice || 2600) ? 2 - (m & 1) : m & 1 ? 1 : 3; for (; i < j; i++) if (S[i] > g.start && S[i] < L - 420) kind[i] = k; m++; }
     for (let i = 0; i < n;) { let j = i; while (j < n && kind[j] === kind[i]) j++; if (i > 0 && j < n && S[j - 1] - S[i] < 240) for (let k = i; k < j; k++) kind[k] = kind[i - 1]; i = j; }
@@ -66,7 +66,7 @@ export function carve(defs) {
   for (const { d, path, L } of jobs) {
     const g = d.gorge;
     near(path, 150, p => p[4] > .01, (o, i, r, side) => {
-      const p = path[i], w = p[4], s = p[3], nat = H[o], a = half(g, L, p, side) + BACK, b = back(L, p, side), F = foot(p) - 2.5 * w, rim = F + g.wall * w * (.68 + .55 * n1(s / 110, side + 7) + .18 * n1(s / 26, side + 11));
+      const p = path[i], w = p[4], s = p[3], nat = H[o], a = half(g, L, p, side) + BACK, b = back(L, p, side), F = foot(p) - 2.5 * w, rim = F + g.wall * w * (d.level ? lerp(d.tall || .34, 1, n1(s / 420, 41)) : 1) * (.68 + .55 * n1(s / 110, side + 7) + .18 * n1(s / 26, side + 11));
       const T = Math.max(nat, F, nat + Math.max(0, rim - nat) * (1 - sm(a + b + 14, a + b + 80, r))), h = lerp(F, T, sm(a, a + b, r)); H[o] = lerp(nat, h, sm(0, .35, w)); if (w > .3 && r < a + b + 8) { W.forest[o] = 0; cut[o] = 1; }
     });
     W.lines[d.id] = path;

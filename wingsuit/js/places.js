@@ -26,8 +26,8 @@ export const here = PLACES.find(p => p.id === id) || null; // null: the Bernese 
 export function travel(to) { try { to ? localStorage.setItem(KEY, to) : localStorage.removeItem(KEY); } catch { /* private mode */ } const u = new URL(location.href); if (u.searchParams.has('w')) { u.searchParams.set('w', to || ''); location.replace(u); } else location.reload(); }
 // the colour of the stone and the bare ground there, for the shaders: the scans give the shape, the place gives the hue
 const v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`;
-export const GROUND = here ? `const float ARID=${(here.arid || 0).toFixed(2)};
+export const GROUND = here ? `const float TOUR=1.,SNOWH=${here.snow.toFixed(1)},ARID=${(here.arid || 0).toFixed(2)};
 vec3 stone(vec3 c,vec3 p){ float l=dot(c,vec3(.3,.6,.1)),w=p.y+4.*sin(p.x*.011)+4.*sin(p.z*.013),b=.5+.5*sin(w*.19+2.*sin(w*.043)),e=.5+.5*sin(w*.031+1.7*sin(w*.012)); vec3 t=${v3(here.rock)}; t*=mix(vec3(1.),mix(vec3(.80,.74,.70),vec3(1.16,1.22,1.24),b*.45+e*.55),${(here.bands || 0).toFixed(2)}); return mix(c,l*t,.86); }
 vec3 soil(vec3 c){ ${here.soil ? `float l=dot(c,vec3(.3,.6,.1)); return mix(c,(l*.8+.035)*${v3(here.soil)}*1.12,${(here.arid * .92).toFixed(3)});` : 'return c;'} }
-` : 'const float ARID=0.; vec3 stone(vec3 c,vec3 p){ return c; } vec3 soil(vec3 c){ return c; }\n';
+` : 'const float TOUR=0.,SNOWH=0.,ARID=0.; vec3 stone(vec3 c,vec3 p){ return c; } vec3 soil(vec3 c){ return c; }\n';
 export const TREELINE = here ? here.tree + 150 : 2350;

@@ -1,21 +1,21 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=39';
-import { W, loadWorld, height } from './world.js?v=39';
-import { carve } from './canyon.js?v=39';
-import { Renderer, QUALITY, MOODS } from './render.js?v=39';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=39';
-import { Audio } from './audio.js?v=39';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=39';
-import { Intro } from './intro.js?v=39';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=39';
-import { Gorge } from './gorge.js?v=39';
-import { HD, TIMES, STAGES } from './hd.js?v=39';
-import { Props } from './props.js?v=39';
-import { Strew } from './strew.js?v=39';
-import { PLACES as TOUR, here, travel } from './places.js?v=39';
-import { Open } from './open.js?v=39';
-import * as board from './board.js?v=39';
-import { COURSES, buildCourse, pointAt, Sim, PACE, RINGS, BURN } from './game.js?v=39';
+import * as S from './shaders.js?v=40';
+import { W, loadWorld, height } from './world.js?v=40';
+import { carve } from './canyon.js?v=40';
+import { Renderer, QUALITY, MOODS } from './render.js?v=40';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=40';
+import { Audio } from './audio.js?v=40';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=40';
+import { Intro } from './intro.js?v=40';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=40';
+import { Gorge } from './gorge.js?v=40';
+import { HD, TIMES, STAGES } from './hd.js?v=40';
+import { Props } from './props.js?v=40';
+import { Strew } from './strew.js?v=40';
+import { PLACES as TOUR, here, travel } from './places.js?v=40';
+import { Open } from './open.js?v=40';
+import * as board from './board.js?v=40';
+import { COURSES, buildCourse, pointAt, Sim, PACE, RINGS, BURN } from './game.js?v=40';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -26,7 +26,7 @@ let ghosts = {}; try { ghosts = JSON.parse(localStorage.getItem(KEY + 'g5') || '
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode */ } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.body.classList.add('touch');
 
-let R, me, strew, ghost, fx, sim, course, mode = 'menu', sel = 'mannlichen', dailyRun = null, time = 0, acc = 0, slow = 1, stateT = 0, shake = 0, rec = [], gRun = null, shownScore = 0, camP = V3(), camQ = new THREE.Quaternion(), fov = 72, shot = 0, shotT = 0, look = V3(), hintT = 0, intro, gorge, hd, hdF, props, fear = 0, fallAt = 0, canyon = false, gaps = 0, riv, meS = 0, rank = 2, draft = 0, boardT = 0, tags = [];
+let R, me, strew, ghost, fx, sim, course, mode = 'menu', sel = 'mannlichen', dailyRun = null, time = 0, acc = 0, slow = 1, stateT = 0, shake = 0, rec = [], gRun = null, shownScore = 0, camP = V3(), camQ = new THREE.Quaternion(), fov = 72, shot = 0, shotT = 0, look = V3(), hintT = 0, intro, gorge, hd, hdF, props, fear = 0, fallAt = 0, canyon = false, gaps = 0, riv, meS = 0, rank = 2, draft = 0, boardT = 0, tags = [], shed = false;
 const snd = new Audio(); snd.on = save.snd; snd.music = save.mus;
 const inp = { mx: 0, my: 0, keys: {}, down: false, touch: null, tx: 0, ty: 0, tb: false, useMouse: false, sx: 0, sy: 0 };
 const today = () => { const d = new Date(); return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(); };
@@ -89,7 +89,7 @@ function drop(demo) {
 let line = -1; const LINES = [[2.6, 'Breathe.'], [7, "Don't look down."], [12, 'You can still walk away.'], [18, 'Nobody walks away.'], [24, '']];
 function ready(dt) {
   if (intro.lt < 0) { let i = -1; LINES.forEach((l, k) => { if (intro.t > l[0]) i = k; }); if (i !== line) { line = i; $('rline').textContent = i < 0 ? '' : LINES[i][1]; restart($('rline'), 'a'); } }
-  me.obj.visible = false; me.canopy.visible = false; const eye = save.fp; $('gog').hidden = !eye; if (intro.lt >= 0 && eye) $('gog').firstElementChild.style.transform = 'scale(1.03)'; if (intro.update(dt, sim, eye, calm, time)) airborne();
+  me.obj.visible = false; me.canopy.visible = false; const eye = save.fp && (intro.lt >= 0 || !intro.drone); if (intro.shed && !shed) snd.rumble(); shed = intro.shed; $('gog').hidden = !eye; if (intro.lt >= 0 && eye) $('gog').firstElementChild.style.transform = 'scale(1.03)'; if (intro.update(dt, sim, eye, calm, time)) airborne();
 }
 // dread: walls closing in darken the edges of your sight and wake the heart up
 function dread(dt) {
