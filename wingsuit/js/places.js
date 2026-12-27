@@ -21,9 +21,9 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export const PLACES = L.map(([id, name, land, o], i) => { const t = i / (L.length - 1); return { id, name, sub: land, land, level: i + 1, tree: -1e4, snow: 9e3, ice: 9e4, ...o,
   // harder as you go: narrower, taller, more winding, quicker rivals, smaller rings
   plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(11.6, 8.4, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1080, 820, t) }, ring: lerp(27, 18, t), rival: lerp(124, 141, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
-const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('w'); if (id === null) try { id = localStorage.getItem(KEY); } catch { /* private mode */ }
+const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('w'); if (id === null) try { id = localStorage.getItem(KEY); } catch { /* private mode */ } if (!id && typeof window !== 'undefined' && window.name.startsWith('nw:')) id = window.name.slice(3);
 export const here = PLACES.find(p => p.id === id) || null; // null: the Bernese Alps
-export function travel(to) { try { to ? localStorage.setItem(KEY, to) : localStorage.removeItem(KEY); } catch { /* private mode */ } const u = new URL(location.href); if (u.searchParams.has('w')) { u.searchParams.set('w', to || ''); location.replace(u); } else location.reload(); }
+export function travel(to) { window.name = to ? 'nw:' + to : ''; try { to ? localStorage.setItem(KEY, to) : localStorage.removeItem(KEY); } catch { /* private mode */ } const u = new URL(location.href); if (u.searchParams.has('w')) { u.searchParams.set('w', to || ''); location.replace(u); } else location.reload(); }
 // the colour of the stone and the bare ground there, for the shaders: the scans give the shape, the place gives the hue
 const v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`;
 export const GROUND = here ? `const float TOUR=1.,SNOWH=${here.snow.toFixed(1)},ARID=${(here.arid || 0).toFixed(2)};
