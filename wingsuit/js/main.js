@@ -1,18 +1,18 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=33';
-import { W, loadWorld, height } from './world.js?v=33';
-import { carve } from './canyon.js?v=33';
-import { Renderer, QUALITY, MOODS } from './render.js?v=33';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=33';
-import { Audio } from './audio.js?v=33';
-import { mobile, died, watch, setLean } from './web.js?v=33';
-import { Intro } from './intro.js?v=33';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=33';
-import { Gorge } from './gorge.js?v=33';
-import { HD, TIMES, STAGES } from './hd.js?v=33';
-import { Props } from './props.js?v=33';
-import { Strew } from './strew.js?v=33';
-import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=33';
+import * as S from './shaders.js?v=34';
+import { W, loadWorld, height } from './world.js?v=34';
+import { carve } from './canyon.js?v=34';
+import { Renderer, QUALITY, MOODS } from './render.js?v=34';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=34';
+import { Audio } from './audio.js?v=34';
+import { mobile, died, watch, setLean } from './web.js?v=34';
+import { Intro } from './intro.js?v=34';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=34';
+import { Gorge } from './gorge.js?v=34';
+import { HD, TIMES, STAGES } from './hd.js?v=34';
+import { Props } from './props.js?v=34';
+import { Strew } from './strew.js?v=34';
+import { COURSES, buildCourse, pointAt, Sim, PACE } from './game.js?v=34';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -150,9 +150,11 @@ function bind() {
   const c = $('gl'); addEventListener('pointermove', e => { if (e.pointerType === 'touch') { if (inp.touch && e.pointerId === inp.touch.id) { const r = Math.min(innerWidth, innerHeight) * .17; inp.tx = clamp((e.clientX - inp.touch.x) / r, -1, 1); inp.ty = clamp((e.clientY - inp.touch.y) / r, -1, 1); } return; } if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) inp.useMouse = true; const m = Math.min(innerWidth, innerHeight) * .42; inp.mx = clamp((e.clientX - innerWidth / 2) / m, -1, 1); inp.my = clamp((e.clientY - innerHeight * .5) / m, -1, 1); });
   c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); if (mode === 'ready') { if (e.pointerType === 'touch') document.body.classList.add('touch'); jump(); return; } if (e.pointerType === 'touch') { document.body.classList.add('touch'); if (!inp.touch) inp.touch = { id: e.pointerId, x: e.clientX, y: e.clientY }; taps[e.pointerId] = [e.clientX, e.clientY, performance.now()]; } else burst(); });
   const taps = {}, up = e => { const q = taps[e.pointerId]; delete taps[e.pointerId]; if (q && e.type === 'pointerup' && performance.now() - q[2] < 230 && Math.hypot(e.clientX - q[0], e.clientY - q[1]) < 12) burst(); /* a quick tap anywhere, also with the other thumb */ if (inp.touch && e.pointerId === inp.touch.id) { inp.touch = null; inp.tx = inp.ty = 0; } }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); burst(); }); addEventListener('contextmenu', e => e.preventDefault()); const fit = () => R.resize(innerWidth, innerHeight); addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 600); }); // iPhones report the new size late
+  const tb = $('tboost'); tb.addEventListener('pointerdown', e => { e.preventDefault(); burst(); }); addEventListener('contextmenu', e => e.preventDefault()); const fit = () => { R.resize(innerWidth, innerHeight); turned(); }; $('upright').onclick = () => { upright = true; turned(); }; turned(); addEventListener('resize', fit); addEventListener('orientationchange', () => { setTimeout(fit, 120); setTimeout(fit, 600); }); // iPhones report the new size late
   for (const k of ['gesturestart', 'dblclick']) document.addEventListener(k, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.slabs,.card')) e.preventDefault(); }, { passive: false });
 }
+// phones held upright are asked to turn; anyone with rotation locked can carry on
+let upright = false; function turned() { const ask = mobile && !upright && innerHeight > innerWidth && innerWidth < 600; if (ask && mode === 'play') pause(); $('turn').hidden = !ask; }
 let padWas = false;
 function burst() { if (mode !== 'play' || !sim.fire()) return; snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
 function read(dt) {
