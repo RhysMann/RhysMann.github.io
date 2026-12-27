@@ -46,7 +46,7 @@ export class Audio {
   medal(n) { if (!this.c) return; const t = this.c.currentTime;[0, 4, 7, 12, 16].slice(0, 2 + n).forEach((k, i) => { this.env('triangle', 392 * 2 ** (k / 12), t + i * .11, .9, .2, this.master); this.env('sine', 784 * 2 ** (k / 12), t + i * .11, 1.1, .08, this.rev); }); }
   click() { if (this.c) this.env('sine', 900, this.c.currentTime, .05, .1, this.master, 500); }
   // ---- the score (tools/music.py): three layers that loop together, and a rise that carries the leap into the first bar
-  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=37').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
+  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=38').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
   decode() { if (!this.c || !this.raw) return; const r = this.raw; this.raw = null; Promise.all(r.map(b => new Promise((y, n) => this.c.decodeAudioData(b, y, n)))).then(b => { this.buf = b; }, () => {}); }
   roll(at) { // all layers from bar one, on one clock
     const c = this.c; this.halt(at); this.src = this.buf.slice(0, 3).map((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + LOOP; s.connect(this.lay[i]); s.start(at, PAD); return s; }); this.from = at;

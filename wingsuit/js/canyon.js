@@ -1,6 +1,6 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=37';
+import { W, N, PX, HALF, height } from './world.js?v=38';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 

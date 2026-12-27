@@ -58,3 +58,4 @@ export async function png(u) {
 const LIVE = 'nordwand1live', get = () => { try { return localStorage.getItem(LIVE); } catch { return null; } }, put = v => { try { v ? localStorage.setItem(LIVE, v) : localStorage.removeItem(LIVE); } catch { /* private mode */ } };
 export const died = mobile && !!get();
 export function watch() { if (!mobile) return; const on = () => put(document.hidden ? '' : '1'); on(); document.addEventListener('visibilitychange', on); addEventListener('pagehide', () => put('')); addEventListener('pageshow', on); }
+export const fetched = { n: 0, on: null, tick(v) { fetched.n++; fetched.on?.(fetched.n); return v; } }; // how many of the big files are in, for the loading bar

@@ -1,16 +1,16 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=37';
-import { W, height } from './world.js?v=37';
-import { mobile, picture, slim, strip as cut, free, gunzip } from './web.js?v=37';
+import * as S from './shaders.js?v=38';
+import { W, height } from './world.js?v=38';
+import { mobile, picture, slim, strip as cut, free, gunzip, fetched } from './web.js?v=38';
 
-const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=7'); if (!r.ok) throw new Error('Could not load ' + n); return new T(await gunzip(r)); };
+const v = x => ({ value: x }), get = async (n, T) => { const r = await fetch('hd/' + n + '?v=7'); if (!r.ok) throw new Error('Could not load ' + n); return fetched.tick(new T(await gunzip(r))); };
 // big jobs take turns, a few frames apart, so loading never stalls the flight
 let line = Promise.resolve(); const turn = f => line = line.catch(() => {}).then(() => new Promise(q => setTimeout(q, 45))).then(f);
 const phone = () => mobile;
 const small = R => R.quality === 'low' || phone() ? '2' : ''; // phones: the same photographs, a quarter of the memory
-const img = (R, n, srgb) => picture('hd/' + n + '?v=7').then(slim).then(b => turn(() => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); free(b); return t; }));
+const img = (R, n, srgb) => picture('hd/' + n + '?v=7').then(slim).then(b => turn(() => { const t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; R.r.initTexture(t); free(b); return fetched.tick(t); }));
 
 // hours of the day. sun, sky: colour of the light in the bake's units; e: exposure; night: how far the picture is graded to moonlight
 const NOON = [[2.9, 4.5, 7.2], [66, 52, 37]]; // blue sky, and the sun's light after a bounce off the rock

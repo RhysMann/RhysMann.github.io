@@ -1,4 +1,4 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=37';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=38';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------

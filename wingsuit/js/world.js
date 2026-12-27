@@ -1,7 +1,7 @@
 // World data: real elevation + satellite imagery of the Jungfrau region.
 // x = east, z = south, y = metres above sea level. Origin: UTM32N 420200 / 5158700.
 import * as THREE from '../vendor/three.module.min.js';
-import { mobile, png, slim, lean } from './web.js?v=37';
+import { mobile, png, slim, lean } from './web.js?v=38';
 
 export const HALF = 7000, N = 2048, PX = 2 * HALF / N;       // inner map
 export const FHALF = 32000, FN = 1024, FPX = 2 * FHALF / FN; // far map
@@ -69,7 +69,7 @@ export async function loadWorld(progress, carve) {
     let s = 0; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) s += dp[((y * 4 + j) * 512 + x * 4 + i) * 4 + c];
     W.det[(y * m + x) * 2 + c] = s / 16 / 255;
   }
-  carve(); // canyons first: every texture below is built from the carved heights
+  await carve(); // canyons first: every texture below is built from the carved heights
   const mc = document.createElement('canvas'); mc.width = mc.height = N; const mg = mc.getContext('2d'), mi = new ImageData(mp, N, N); for (let i = 0; i < N * N; i++) mp[i * 4 + 1] = W.cut[i] ? 0 : W.forest[i]; mg.putImageData(mi, 0, 0);
   W.tex = {
     h: floatTex(W.h, N), hf: floatTex(W.hf, FN), sat: tex(sat, { srgb: true }), satf: tex(satf, { srgb: true }), mask: tex(mc),
