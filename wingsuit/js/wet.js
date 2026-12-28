@@ -2,7 +2,7 @@
 // wipe the mist from their path and leave beads behind. Kept as a height map; the last pass bends the picture through it.
 // red: how much water, green: how lately it was wiped clean, blue: water times drop size (so the bend knows how big its drop is)
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=59';
+import * as S from './shaders.js?v=60';
 const MAX = 900, rnd = (a = 0, b = 1) => a + (b - a) * Math.random(), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const STAMP_V = `attribute vec4 aA,aB; attribute float aC; uniform float uAsp; varying vec2 q; varying vec4 vB; varying float vC; void main(){ q=position.xy*2.; vB=aB; vC=aC; vec2 d=aB.xy,p=aA.xy+d*q.x*aA.z+vec2(-d.y,d.x)*q.y*aA.w; gl_Position=vec4(p.x/uAsp*2.-1.,p.y*2.-1.,0.,1.); }`;
 const STAMP_F = `varying vec2 q; varying vec4 vB; varying float vC; void main(){ float k=max(0.,1.-dot(q,q)); k*=k;
