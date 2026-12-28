@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=59';
-import { lean } from './canyon.js?v=59';
-import { here } from './places.js?v=59';
-import { reach } from './props.js?v=59';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=60';
+import { lean } from './canyon.js?v=60';
+import { here } from './places.js?v=60';
+import { reach } from './props.js?v=60';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.

@@ -1,8 +1,8 @@
 // The corridor you fly through: real vertical cliffs, rivers, ice and road, drawn as one strip that follows
 // the flight line. The shape comes from canyon.js, the rock relief from photo-scanned cliffs (tools/scans).
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=59';
-import { W } from './world.js?v=59';
+import * as S from './shaders.js?v=60';
+import { W } from './world.js?v=60';
 
 const SPAN = 16; // path points (6 m) per piece
 const LODS = [[72, 84, 3], [26, 40, 5], [10, 18, 14]]; // steps along, steps up, number of pieces
