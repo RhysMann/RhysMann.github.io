@@ -1,22 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=51';
-import { W, loadWorld, height } from './world.js?v=51';
-import { carve } from './canyon.js?v=51';
-import { Renderer, QUALITY, MOODS } from './render.js?v=51';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=51';
-import { Audio } from './audio.js?v=51';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=51';
-import { Intro } from './intro.js?v=51';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=51';
-import { Gorge } from './gorge.js?v=51';
-import { HD, TIMES, STAGES } from './hd.js?v=51';
-import { Props } from './props.js?v=51';
-import { Strew } from './strew.js?v=51';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=51';
-import { Open } from './open.js?v=51';
-import * as gear from './gear.js?v=51';
-import * as board from './board.js?v=51';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=51';
+import * as S from './shaders.js?v=52';
+import { W, loadWorld, height } from './world.js?v=52';
+import { carve } from './canyon.js?v=52';
+import { Renderer, QUALITY, MOODS } from './render.js?v=52';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=52';
+import { Audio } from './audio.js?v=52';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=52';
+import { Intro } from './intro.js?v=52';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=52';
+import { Gorge } from './gorge.js?v=52';
+import { HD, TIMES, STAGES } from './hd.js?v=52';
+import { Props } from './props.js?v=52';
+import { Strew } from './strew.js?v=52';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=52';
+import { Open } from './open.js?v=52';
+import * as gear from './gear.js?v=52';
+import * as board from './board.js?v=52';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=52';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -104,12 +104,14 @@ const chill = () => { const line = here ? Math.min(here.snow, here.ice) : 2600, 
 function weather(dt) {
   const on = !!R.mood.storm, L = R.lensMat.uniforms, sky = R.sky.material.uniforms, cold = chill(), gog = mode !== 'menu' && fpOn() && sim.state === 'fly';
   // the goggles freeze over from the rim in a few seconds of cold and clear again in the valley; the middle always stays open
-  { if (iced !== sim) { iced = sim; ice = cold * .55; } const to = cold * (on ? 1 : .8); ice += (to - ice) * (1 - Math.exp(-dt * (to > ice ? .35 : .5))); L.uIce.value.set(gog ? ice : 0, cold, gog && here?.dry && !on ? 1 : 0, 0); } snd.rain(on && mode !== 'pause' ? mode === 'menu' ? .5 : 1 : 0); L.uRain.value.x = on ? 1 : 0; if (!on) return;
+  { if (iced !== sim) { iced = sim; ice = cold * .55; } const to = cold * (on ? 1 : .8); ice += (to - ice) * (1 - Math.exp(-dt * (to > ice ? .35 : .5))); L.uIce.value.set(gog ? ice : 0, cold, gog && here?.dry && !on ? 1 : 0, 0); L.uGlow.value = 0; } snd.rain(on && mode !== 'pause' ? mode === 'menu' ? .5 : 1 : 0); L.uRain.value.x = on ? 1 : 0; if (!on) return;
   const c = R.cam, fly = mode === 'play' && sim.state === 'fly', fp = fly && fpOn(); L.uDrop.value = fp ? .9 : fly ? .14 : .10;
   if (fly) { const q = V3(Math.sin(sim.yaw) * Math.cos(sim.gam), Math.sin(sim.gam), -Math.cos(sim.yaw) * Math.cos(sim.gam)).multiplyScalar(4000).add(c.position); c.updateMatrixWorld(); q.project(c); L.uRain.value.set(1, clamp(q.x * .5 + .5, -.2, 1.2), clamp(q.y * .5 + .5, -.2, 1.2), 0); } else L.uRain.value.set(.55, .9, 2.6, 1);
-  bolt.t += dt; bolt.next -= dt; if (bolt.next < 0) { const f = V3(); c.getWorldDirection(f); const a = Math.atan2(f.x, -f.z) + (Math.random() - .5) * 1.1, near = Math.random(); bolt = { t: 0, next: 3.5 + Math.random() * 5.5, k: .55 + .45 * near }; sky.uBolt.value.set(Math.sin(a), 0, -Math.cos(a), 0); sky.uSeed.value = Math.random() * 7; snd.thunder(.35 + (1 - near) * 1.5, bolt.k); }
+  const film = mode === 'ready' && intro.first && intro.storm && intro.lt < 0; L.uIce.value.w = film ? intro.veil : 0; if (film && intro.cues.length) bolt.next = 3; // the opening strikes on cue
+  bolt.t += dt; bolt.next -= dt; if (mode === 'ready' && intro.strike) { const s = intro.strike; intro.strike = null; bolt = { t: 0, next: 4 + Math.random() * 3, k: s.k }; sky.uBolt.value.set(s.dir.x, 0, s.dir.z, 0); sky.uSeed.value = 3.3 + s.k; snd.thunder(s.wait, 1.15 * s.k); }
+  if (bolt.next < 0) { const f = V3(); c.getWorldDirection(f); const a = Math.atan2(f.x, -f.z) + (Math.random() - .5) * 1.1, near = Math.random(); bolt = { t: 0, next: 3.5 + Math.random() * 5.5, k: .55 + .45 * near }; sky.uBolt.value.set(Math.sin(a), 0, -Math.cos(a), 0); sky.uSeed.value = Math.random() * 7; snd.thunder(.35 + (1 - near) * 1.5, bolt.k); }
   const t = bolt.t, e = calm ? .25 * Math.sin(Math.min(1, t / 1.2) * Math.PI) : Math.exp(-t * 9) + (t > .42 ? .55 * Math.exp(-(t - .42) * 5) : 0), f = e * bolt.k; // two pulses at most: safe for eyes that mind flicker
-  sky.uBolt.value.w = f; R.U.uAmb.value.copy(amb0).multiplyScalar(1 + f * 1.5); if (hd) hd.uK.value *= 1 + f * 1.3;
+  L.uGlow.value = f; sky.uBolt.value.w = f; R.U.uAmb.value.copy(amb0).multiplyScalar(1 + f * 1.5); if (hd) hd.uK.value *= 1 + f * 1.3;
 }
 function dread(dt) {
   const p = course.pts[sim.idx], w = sim.state === 'fly' && mode === 'play' ? p[4] : 0, k = sim.progress(), t = w * (.34 + .34 * k + .32 * sim.prox); fear += (t - fear) * (1 - Math.exp(-dt * (t > fear ? 1.6 : 2.6)));

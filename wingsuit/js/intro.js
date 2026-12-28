@@ -1,9 +1,9 @@
 // The cliff edge: a photo-scanned rock ledge, a standing pilot, and the cameras that watch them decide.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=51';
-import { W, height } from './world.js?v=51';
-import { here } from './places.js?v=51';
-import { picture, bytes } from './web.js?v=51';
+import * as S from './shaders.js?v=52';
+import { W, height } from './world.js?v=52';
+import { here } from './places.js?v=52';
+import { picture, bytes } from './web.js?v=52';
 
 const V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const tex = async (u, srgb) => { const b = await picture(u), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
@@ -13,7 +13,7 @@ const c105 = (c, v) => { c.fov = Math.min(112, v); c.updateProjectionMatrix(); }
 
 export class Intro {
   static async load() {
-    const [lb, pb, d, n] = await Promise.all([bytes('assets/ledge.bin?v=51'), bytes('assets/pilot.bin?v=51'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
+    const [lb, pb, d, n] = await Promise.all([bytes('assets/ledge.bin?v=52'), bytes('assets/pilot.bin?v=52'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
     const ledge = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(lb, 0, 2), P = new Int16Array(lb, 8, nv * 3), o = 8 + nv * 6, N = new Int8Array(lb, o, nv * 3), u = o + nv * 3, a = u + (-(nv * 9 + 8) & 3); ledge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 2000), 3)); ledge.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); ledge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(lb, a, nv * 2), 2, true)); ledge.setIndex(new THREE.BufferAttribute(new Uint32Array(lb.slice(a + nv * 4, a + nv * 4 + ni * 4)), 1)); }
     const pilot = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(pb, 0, 2); let o = 8; const f = k => Float32Array.from(new Int16Array(pb, o, nv * 3), v => v / 16000), at = (k, a, c) => pilot.setAttribute(k, new THREE.BufferAttribute(a, c)); at('position', f(), 3); o += nv * 6; at('aL', f(), 3); o += nv * 6; pilot.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(pb, o, nv * 3), 3, true)); o += nv * 3; at('mat', Float32Array.from(new Uint8Array(pb, o, nv)), 1); o += nv; at('aAo', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; at('aW', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; o += -o & 3; pilot.setIndex(new THREE.BufferAttribute(new Uint32Array(pb.slice(o, o + ni * 4)), 1)); }
     return { ledge, pilot, d, n };
@@ -34,11 +34,11 @@ export class Intro {
   set(course, first) {
     const L = W.ledges[course.def.id]; this.L = L; this.yaw = L[3]; this.f = V3(Math.sin(L[3]), 0, -Math.cos(L[3])); this.sd = V3(-this.f.z, 0, this.f.x); this.P = V3(L[0], L[1], L[2]); this.lu.uSnow.value = ss(here ? here.snow - 700 : 2100, here ? here.snow + 300 : 3300, L[1]);
     for (const m of [this.rock, this.shR]) { m.position.copy(this.P); m.rotation.set(0, -L[3], 0); m.visible = true; }
-    this.course = course; this.t = 0; this.lt = -1; this.shot = first ? -1 : 0; this.first = first; this.st = 0; this.rocks.length = 0; this.falls.count = 0; for (const p of this.pilots) { p.u.uCrouch.value = p.u.uArm.value = p.u.uLean.value = 0; p.u.uHide.value = 0; p.m.visible = p.sh.visible = true; p.P = V3().copy(this.P).addScaledVector(this.sd, p.x).addScaledVector(this.f, -p.z); p.P.y += p.y - .035; } this.next();
+    this.course = course; this.t = 0; this.lt = -1; this.shot = first ? -1 : 0; this.first = first; this.storm = !!this.R.mood?.storm; this.veil = 0; this.strike = null; this.jolt = 0; this.st = 0; this.rocks.length = 0; this.falls.count = 0; for (const p of this.pilots) { p.u.uCrouch.value = p.u.uArm.value = p.u.uLean.value = 0; p.u.uHide.value = 0; p.m.visible = p.sh.visible = true; p.P = V3().copy(this.P).addScaledVector(this.sd, p.x).addScaledVector(this.f, -p.z); p.P.y += p.y - .035; } this.next();
   }
   hide(all) { for (const p of this.pilots) p.m.visible = p.sh.visible = false; if (all) { this.rock.visible = this.shR.visible = false; } }
   // shot lists: a slow reveal the first time, straight to the shoulder on a retry
-  next() { const order = this.first ? ['drone', 'cliff', 'face', 'boots', 'void', 'shoulder', 'side', 'wide'] : ['shoulder', 'face', 'void', 'side', 'wide', 'boots']; this.shot = this.first && this.shot === order.length - 1 ? 2 : (this.shot + 1) % order.length; this.drone = this.first && this.shot < 2; this.shed = false; this.name = order[this.shot]; this.dur = { drone: 7.6, cliff: 7, wide: 5, boots: 4.5, face: 5.5, void: 5, shoulder: 8, side: 5 }[this.name]; this.st = 0; this.R.cut = true; }
+  next() { const order = this.first ? this.storm ? ['storm', 'cliff', 'face', 'boots', 'void', 'shoulder', 'side', 'wide'] : ['drone', 'cliff', 'face', 'boots', 'void', 'shoulder', 'side', 'wide'] : ['shoulder', 'face', 'void', 'side', 'wide', 'boots']; this.shot = this.first && this.shot === order.length - 1 ? 2 : (this.shot + 1) % order.length; this.drone = this.first && this.shot < 2; this.shed = false; this.cues = this.storm && this.first ? { storm: [[1.15, .75, .5], [2.35, .55, -.7], [6.75, 1, .16]], cliff: [[.95, 1, Math.PI + .10], [5.1, .6, Math.PI - .5]], void: [[1.6, .8, -.1]] }[order[this.shot]] || [] : []; this.name = order[this.shot]; this.dur = { storm: 10.9, drone: 7.6, cliff: 7, wide: 5, boots: 4.5, face: 5.5, void: 5, shoulder: 8, side: 5 }[this.name]; this.st = 0; this.R.cut = true; }
   // time stretches as the feet leave the rock; on a retry, or at a second press, everything runs quicker and settles to true speed by the end
   rate(t) { const w = this.pilots[0].way, k = w ? t / w.end : 0; return this.first && !this.fast ? 1 - .48 * ss(JUMP - .1, JUMP + .05, t) * (1 - ss(JUMP + .5, JUMP + 1.3, t)) : 1 + 1.3 * (1 - ss(.45, .95, k)); }
   // seconds from the press to the start of the race, as watched
@@ -48,10 +48,13 @@ export class Intro {
   // pose, camera; returns true when the wings take over. eye: inside the goggles
   update(dt, sim, eye, calm, time) {
     const { f, sd, P, u, R } = this, cam = R.cam, up = V3(0, 1, 0), w = cam.aspect < 1 ? 1.32 : 1; this.t += dt; this.st += dt; const t = this.t, go = this.lt >= 0; if (go) this.lt += dt * this.rate(this.lt);
+    // the storm's own shots strike on cue; nobody on the rock stays calm when it does
+    this.jolt *= Math.exp(-dt * 2.4); if (this.cues.length && this.st > this.cues[0][0] && !go) { const [, k, a] = this.cues.shift(); this.strike = { k, dir: V3().copy(f).applyAxisAngle(up, -a), wait: this.name === 'storm' && this.st < 3 ? .05 : .18 }; if (this.st > 3 || this.name !== 'storm') this.jolt = k; }
+    this.veil = !go && this.name === 'storm' && !eye ? 1 - ss(2.5, 4.1, this.st) : 0;
     const nerve = Math.min(1, t / 14), gust = .5 + .5 * Math.sin(t * .7) * Math.sin(t * .31 + 1); let look = 0, hx = 0; u.uHide.value = eye ? 1 : 0;
     // each looks out, then down at the drop, then away; now and then the others look at you
     for (const p of this.pilots) { const q = t + p.ph, l = ss(.2, .6, Math.sin(q * .55 - .7)), x = Math.sin(q * .37) * .28 * (1 - l) + (p.r ? Math.sign(p.x) * .75 * ss(.55, .8, Math.sin(q * .43 + 1)) : 0), br = Math.sin(q * (2.1 + nerve * 1.5)), U = p.u; if (!p.r) { look = l; hx = x; } U.uBreath.value = br; U.uFlut.value = .35 + gust * .9;
-      if (go) { U.uHead.value.set(0, lerp(-.5, .15, ss(.1, .5, this.lt))); continue; } U.uHead.value.set(x, -.08 - .46 * l * (p.r ? .6 : 1)); p.m.position.copy(p.P); p.m.rotation.set(0, -this.yaw, 0); U.uArm.value = .05 + .03 * Math.sin(q * .8) + (p.r ? .05 : 0); U.uLean.value = .03 + .09 * l + Math.sin(q * .9) * .008; U.uCrouch.value = .10 + br * .012 + (p.r ? .06 : 0); p.m.updateMatrix(); p.sh.matrix.copy(p.m.matrix); }
+      if (go) { U.uHead.value.set(0, lerp(-.5, .15, ss(.1, .5, this.lt))); continue; } U.uHead.value.set(x, -.08 - .46 * l * (p.r ? .6 : 1)); p.m.position.copy(p.P); p.m.rotation.set(0, -this.yaw, 0); U.uArm.value = .05 + .03 * Math.sin(q * .8) + (p.r ? .05 : 0); U.uLean.value = .03 + .09 * l + Math.sin(q * .9) * .008; U.uCrouch.value = .10 + br * .012 + (p.r ? .06 : 0) + this.jolt * (p.r ? .42 : .26); p.m.updateMatrix(); p.sh.matrix.copy(p.m.matrix); }
     if (go) return this.fly(dt, sim, eye, calm, w);
     if (this.st > this.dur && !eye) this.next();
     const C = V3(), T = V3(), k = this.st, at = (x, y, z) => V3().copy(P).addScaledVector(sd, x).addScaledVector(f, z).addScaledVector(up, y); let fv = 50, dof = 0, foc = 3;
@@ -60,6 +63,9 @@ export class Intro {
       case 'drone': { // in low from behind, over the helmets, then nose down past the lip while the lens opens: the whole drop at once
         const q = [[0, 1.6, 5.4, -19, 0, 1.2, 4, 46], [2.7, .5, 3.5, -4.6, 0, .4, 6, 50], [4.4, .15, 4.8, -2.1, 0, -4.5, 3.6, 56], [7.8, -.3, 14, -.9, 0, -20, 9.5, 80]], c = [1, 2, 3, 4, 5, 6, 7].map(j => curve(q, k, j)); C.copy(at(c[0], c[1], c[2])); T.copy(at(c[3], c[4], c[5])); fv = c[6];
         if (k > 3.5 && !this.shed) { this.shed = true; for (let i = 0; i < 9; i++) this.rocks.push({ p: at(-1.6 + i * .4, -.2 - .2 * (i % 3), 1.5 + .5 * (i % 2)), v: V3().addScaledVector(f, 2.2 + i % 4 * .5), r: V3(i, i * 1.7, i * .6), s: .07 + .05 * (i % 3), a: 0 }); } break; }
+      case 'storm': { // down through black cloud that flickers from inside, out over three small figures, across their helmets and nose down past the lip as the valley lights up
+        const q = [[0, 5, 128, -52, 0, 74, 40, 62], [2.6, 3.4, 60, -33, 0, 16, 20, 60], [4.4, 1.9, 15, -16, 0, .8, 3, 50], [6.0, .8, 3.5, -6.2, 0, 2.3, 9, 50], [7.6, .4, 3.3, -4.0, 0, 3.5, 11, 56], [9.0, .1, 5.2, -1.4, 0, -5, 7, 66], [11, -.3, 13, -.9, 0, -19, 10, 82]], c = [1, 2, 3, 4, 5, 6, 7].map(j => curve(q, k, j)); C.copy(at(c[0], c[1], c[2])); T.copy(at(c[3], c[4], c[5])); fv = c[6];
+        if (k > 8.3 && !this.shed) { this.shed = true; for (let i = 0; i < 9; i++) this.rocks.push({ p: at(-1.6 + i * .4, -.2 - .2 * (i % 3), 1.5 + .5 * (i % 2)), v: V3().addScaledVector(f, 2.2 + i % 4 * .5), r: V3(i, i * 1.7, i * .6), s: .07 + .05 * (i % 3), a: 0 }); } break; }
       case 'cliff': { // from out over nothing, looking back: three people on a rock, and what is under them
         const e = k / 7, m = 1 - (1 - e) ** 1.8; C.copy(at(lerp(5, 30, m), lerp(-9, 13, m), lerp(17, 66, m))); T.copy(at(0, lerp(.6, -20, m), 0)); fv = 48; break; }
       case 'wide': C.copy(at(15 - k * .9, 2.2 + k * .35, 12 + k * 1.3)); T.copy(at(1.5, .4, 0)); fv = 30; break;
@@ -68,8 +74,8 @@ export class Intro {
       case 'void': C.copy(at(.15, 3.7 + k * .12, -.95)); T.copy(at(0, -7, 3.2)); fv = 46 + k * 5; break;
       case 'side': C.copy(at(3.6 - k * .12, 1.2, .6 + k * .12)); T.copy(at(-.2, 1.0, .5)); fv = 40; dof = .6; foc = 3.6; break;
       default: C.copy(at(w > 1 ? .30 : .85 - k * .03, 2.55 - k * .02, -2.35 + k * .10)); T.copy(at(w > 1 ? .02 : -.2, -.35, 3)); fv = w > 1 ? 74 : 62; dof = .25; foc = 3; }
-    if (!eye) { const g = height(C.x, C.z) + .5; if (/wide|drone|cliff/.test(this.name) && C.y < g) C.y = g; }
-    const s = calm ? 0 : .006 + gust * .007, a = time; C.add(V3(Math.sin(a * 1.7) * s, Math.sin(a * 2.3 + 1) * s, Math.sin(a * 1.9 + 2) * s)); cam.position.copy(C); cam.up.copy(up); cam.lookAt(T); if (!calm) cam.rotateZ(Math.sin(a * .8) * .006);
+    if (!eye) { const g = height(C.x, C.z) + .5; if (/wide|drone|cliff|storm/.test(this.name) && C.y < g) C.y = g; }
+    const s = calm ? 0 : .006 + gust * .007 + this.jolt * .012 + this.veil * .22, a = time * (this.veil > 0 ? 1 + 2 * this.veil : 1); C.add(V3(Math.sin(a * 1.7) * s, Math.sin(a * 2.3 + 1) * s, Math.sin(a * 1.9 + 2) * s)); cam.position.copy(C); cam.up.copy(up); cam.lookAt(T); if (!calm) cam.rotateZ(Math.sin(a * .8) * .006);
     this.lens(fv * (this.name === 'shoulder' || eye ? 1 : w), dof, foc); return false;
   }
   lens(fv, dof, foc) { const c = this.R.cam; c.fov = Math.min(105, fv); c.near = .22; c.updateProjectionMatrix(); this.R.post.dof = dof; this.R.post.foc = foc; }

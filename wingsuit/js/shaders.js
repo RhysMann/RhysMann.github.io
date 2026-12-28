@@ -1,5 +1,5 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=51';
-import { TREELINE, GROUND } from './places.js?v=51';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=52';
+import { TREELINE, GROUND } from './places.js?v=52';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------
@@ -591,7 +591,7 @@ void main(){ vec2 q=vUv*uIn+uJit,c0=floor(q); vec3 m=vec3(0.),m2=vec3(0.),s=vec3
   float mv=length(v*uOut); vec3 H=hist(h),e=sd*mix(1.5,1.,smoothstep(2.,40.,mv)); vec3 H2=clamp(H,max(lo,m-e),min(hi,m+e)); float dif=length(H-H2)/(H.x+.05);
   float al=mix(.055,.5,smoothstep(1.,40.,mv))*mix(.55,1.,best)+min(dif*.12,.12); gl_FragColor=vec4(Dc(mix(H2,s,clamp(al,.03,.5))),1.); }`;
 // last lens: edges smoothed after the film curve, light sharpening, grain that lives in the mid-tones
-export const LENS_F = /* glsl */`varying vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uTime; uniform vec4 uRain,uIce; uniform sampler2D uNz; uniform float uRT,uAsp,uDrop; /* uIce: frost on the goggles, snow instead of rain, desert dust */ // uRain: how much, where the rain comes from on screen, how far off that is
+export const LENS_F = /* glsl */`varying vec2 vUv; uniform sampler2D uT; uniform vec2 uPx; uniform float uTime; uniform vec4 uRain,uIce; uniform sampler2D uNz; uniform float uRT,uAsp,uDrop,uGlow; /* uIce: frost on the goggles, snow instead of rain, desert dust */ // uRain: how much, where the rain comes from on screen, how far off that is
 float L(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
 float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 // drops on the lens: each sits, swells, and is torn outwards by the wind. returns the bend; w: glint
@@ -612,6 +612,8 @@ void main(){ vec2 U=vUv; float gl=0.; vec3 fz=vec3(0.); if(uRain.x>0.&&uDrop>0.&
   if(fz.z>0.){ vec3 so=(texture2D(uT,U+uPx*vec2(9.,4.)).rgb+texture2D(uT,U-uPx*vec2(9.,4.)).rgb+texture2D(uT,U+uPx*vec2(-5.,9.)).rgb+texture2D(uT,U-uPx*vec2(-5.,9.)).rgb)*.25; c=mix(c,so*.55+vec3(.80,.90,1.)*(.20+.36*L(so)),fz.z); } // ice blurs and scatters what is behind it
   if(uIce.z>0.){ vec2 p=vUv*vec2(uAsp,1.),q=vUv-.5; float d=smoothstep(.46,.70,texture2D(uNz,p*7.).b*.6+texture2D(uNz,p*1.3).r*.5),e=smoothstep(.10,.42,dot(q,q)+(texture2D(uNz,p*.8).g-.5)*.16); c=mix(c,vec3(.80,.60,.40)*(.35+.6*L(c)),(e*.34+d*e*.30)*uIce.z); }
   if(uIce.y>0.&&uRain.x>0.&&uDrop>0.) c=mix(c,vec3(.95,.97,1.)*(.55+.45*L(c)),flakes(vUv)*uIce.y*uDrop*.8);
+  if(uIce.w>0.){ vec2 p=(vUv-vec2(.5,.42))*vec2(uAsp,1.); float r=length(p),n=0.; vec2 dr=p/max(r,.001); /* inside the cloud: torn vapour rushing past, lit from within */
+    for(int k=0;k<3;k++){ float f=fract(uRT*.55+float(k)/3.),z=mix(1.5,.22,f); vec2 q=p*z+vec2(float(k)*.37+floor(uRT*.55+float(k)/3.)*.23,float(k)*.61); float a=textureLod(uNz,q*.30,3.5).r*.60+textureLod(uNz,q*.80,3.).g*.28+textureLod(uNz,q*1.9,2.5).b*.12; n+=a*(1.-abs(f*2.-1.)); } n/=1.5; float d=smoothstep(.38,.60,n),v=clamp(uIce.w*1.75-.75*(1.-d)*step(uIce.w,.999)-.10*(1.-d),0.,1.); vec3 fog=mix(vec3(.045,.058,.080),vec3(.25,.30,.36),d)*(1.-.45*r); fog+=vec3(.62,.74,1.)*uGlow*(.16+.80*d)*exp(-dot(p-vec2(.25,.18),p-vec2(.25,.18))*1.6); c=mix(c,fog,v); }
   if(uRain.x>0.){ c+=gl*(1.-uIce.y)*(.35+L(c)); c=mix(c,vec3(.80,.87,.94)*(.45+.75*L(c)),rain(vUv)*uRain.x); }
   float g=L(c); vec2 p=floor(gl_FragCoord.xy/1.35); float k=hs(p+floor(uTime*24.)*17.)+hs(p*1.7+floor(uTime*24.)*31.+5.)-1.; c+=k*.007*(.25+smoothstep(0.,.35,g)*smoothstep(1.,.5,g)); gl_FragColor=vec4(c,1.); }`;
 export const FINAL_F = /* glsl */`varying vec2 vUv; uniform sampler2D uScene,uBloom,uRays; uniform highp sampler2D uDepth; uniform mat4 uInvVP,uPrevVP; uniform float uExp,uMB,uTime,uFlash,uHurt,uSat,uCA,uAsp,uSunVis,uCon,uDof,uFoc,uFear; uniform vec3 uCamP; uniform vec4 uPil; uniform vec2 uSP; uniform sampler2D uAdapt,uLoc; uniform vec2 uFilm; uniform float uNightG,uGog; uniform vec2 uGS; /* x: how much of the reference film's look (detailed gorge), y: its exposure */
