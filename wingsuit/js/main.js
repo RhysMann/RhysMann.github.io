@@ -1,22 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=52';
-import { W, loadWorld, height } from './world.js?v=52';
-import { carve } from './canyon.js?v=52';
-import { Renderer, QUALITY, MOODS } from './render.js?v=52';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=52';
-import { Audio } from './audio.js?v=52';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=52';
-import { Intro } from './intro.js?v=52';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=52';
-import { Gorge } from './gorge.js?v=52';
-import { HD, TIMES, STAGES } from './hd.js?v=52';
-import { Props } from './props.js?v=52';
-import { Strew } from './strew.js?v=52';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=52';
-import { Open } from './open.js?v=52';
-import * as gear from './gear.js?v=52';
-import * as board from './board.js?v=52';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=52';
+import * as S from './shaders.js?v=53';
+import { W, loadWorld, height } from './world.js?v=53';
+import { carve } from './canyon.js?v=53';
+import { Renderer, QUALITY, MOODS } from './render.js?v=53';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=53';
+import { Audio } from './audio.js?v=53';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=53';
+import { Intro } from './intro.js?v=53';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=53';
+import { Gorge } from './gorge.js?v=53';
+import { HD, TIMES, STAGES } from './hd.js?v=53';
+import { Props } from './props.js?v=53';
+import { Strew } from './strew.js?v=53';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=53';
+import { Open } from './open.js?v=53';
+import * as gear from './gear.js?v=53';
+import * as board from './board.js?v=53';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=53';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -134,7 +134,7 @@ function finish(crashed) {
   const at = s.C.pts[s.idx][3], F = save.far ||= {}, was = F[tid] || 0; if (full) { F[tid] = Math.max(was, crashed ? at : s.C.len); persist(); }
   const near = !crashed ? '' : full && was && was < s.C.len ? at > was ? ` ${fmt(at - was)} m further than ever.` : ` ${fmt(was - at)} m short of your furthest.` : ` ${fmt(Math.max(0, s.C.len - at))} m from landing.`;
   if (full && !crashed) { const g = save.got ||= {}; if (pl === 1) g.wins = (g.wins || 0) + 1; if (had?.t && secs < had.t) g.fast = (g.fast || 0) + 1; }
-  let day = ''; if (chal && !crashed) { if (save.day?.k !== chal.key) save.day = { k: chal.key, n: streak() + 1 }; (save.got ||= {}).days = Math.max(save.got.days || 0, save.day.n); persist(); const t = new Date(); t.setDate(t.getDate() + 1); day = `Daily flight landed, ${days(save.day.n)}. Tomorrow: ${onDay(t).name}.`; }
+  let day = ''; if (chal && !crashed) { if (save.day?.k !== chal.key) save.day = { k: chal.key, n: streak() + 1 }; (save.got ||= {}).days = Math.max(save.got.days || 0, save.day.n); persist(); const t = new Date(); t.setDate(t.getDate() + 1); day = `Daily flight landed, ${days(save.day.n)}. Tomorrow: ${(t => t.when === 'storm' ? `storm over ${t.name}` : t.name)(onDay(t))}.`; }
   const pct = Math.round(s.progress() * 100), M = course.def.medals; $('otitle').textContent = crashed ? sim.stray ? 'Off course.' : ['Wall won.', 'Too close.', 'Impact.', 'So near.'][save.plays % 4] : pl === 1 ? 'You won.' : pl === 2 ? 'Second. So close.' : 'Alive. Last down.';
   $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + (hd ? spot() : course.def.name) + (crashed ? hd && !hd.all ? '.' : `. ${pct}% of the way down.${near}` : '. Canopy open, heart still going.') + (crashed && near ? '' : full ? had?.t ? secs < had.t ? ` New best time, ${(had.t - secs).toFixed(1)} s faster.` : ` Best time ${board.clock(had.t)}.` : '' : st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
   $('ranks').hidden = $('next').hidden = !full; { const last = nextAt > TOUR.length, on = last || isOpen(nextAt); $('next').setAttribute('aria-disabled', !on); $('next').textContent = last ? 'Jungfrau' : !on ? `Win to open ${placeName(nextAt)}` : `${wasOpen ? 'Next' : 'Unlocked'}: ${placeName(nextAt)}`; $('next').classList.toggle('fresh', on && !last && !wasOpen); } $('omedals').innerHTML = dailyRun || hd ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [...(hd && !hd.all ? [] : [['Place', pl ? PLACES[pl] + ' of 3' : 'Did not finish']]), ['Time', board.clock(secs) + (nth ? `<span id="oworld">${board.online ? '' : `, no. ${nth}`}</span>` : '')], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
@@ -159,7 +159,7 @@ function pause() { if (mode !== 'play') return; mode = 'pause'; $('ptitle').text
 function unpause() { level(); if ($('ptitle').textContent === 'Settings') { mode = 'menu'; show('menu'); } else { mode = 'play'; show('hud'); } }
 function drawMenu() {
   $('pick').hidden = true; $('pkwhen').hidden = !hd; $('pwhere').textContent = spot(); if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name; $('phelmet').textContent = gear.list('helmet')[0] && gear.list('helmet').find(p => p.i === (save.helmet || 0)).name;
-  $('best10').hidden = !hd; const d = save.daily[today()]; $('daily').textContent = hd ? save.day?.k === DAY() ? `Daily done, ${days(save.day.n)}` : `Daily: ${onDay().name}` + (streak() ? `, ${days(streak())}` : '') : d ? `Daily jump ${fmt(d)}` : 'Daily jump';
+  $('best10').hidden = !hd; const d = save.daily[today()]; $('daily').textContent = hd ? save.day?.k === DAY() ? `Daily done, ${days(save.day.n)}` : `${onDay().when === 'storm' ? 'Storm day' : 'Daily'}: ${onDay().name}` + (streak() ? `, ${days(streak())}` : '') : d ? `Daily jump ${fmt(d)}` : 'Daily jump';
 }
 // one course at a time: win it and the next one opens. 0 is Jungfrau, then the tour in order. A place landed before there were locks stays open
 const LINE = ['jungfrau', ...TOUR.map(p => p.id)], placeName = i => i ? TOUR[i - 1].name : 'Jungfrau';
