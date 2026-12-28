@@ -1,4 +1,4 @@
-# Nordwand
+# Razorfall
 
 Browser wingsuit proximity-flying game set in the real Jungfrau region. Static files, no build step.
 

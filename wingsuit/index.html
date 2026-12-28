@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Nordwand</title>
+<title>Razorfall</title>
 <meta name="claude:search" content="A fast 3D wingsuit proximity-flying game set in the real Swiss Alps. Dive off the Eiger, Jungfrau and the Lauterbrunnen walls, skim the terrain to build a multiplier and boost, thread gates and chase medals. Photoreal mountains from satellite and elevation data, full-screen, keyboard, mouse, touch or gamepad.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0c0d0f">
@@ -10,15 +10,15 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo_i.woff2" crossorigin>
 <link rel="preload" as="image" href="assets/load_t.webp" media="(max-aspect-ratio:1/1)">
 <link rel="preload" as="image" href="assets/load_w.webp" media="(min-aspect-ratio:1001/1000)">
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=57">
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
 
-<div id="load"><div class="art"></div><h1>Nordwand</h1><div class="bar"><i id="loadbar"></i></div><div class="lt"><p id="loadtxt">Surveying the Bernese Alps</p><b id="loadpct">0%</b></div></div>
+<div id="load"><div class="art"></div><h1>Razorfall</h1><div class="bar"><i id="loadbar"></i></div><div class="lt"><p id="loadtxt">Surveying the Bernese Alps</p><b id="loadpct">0%</b></div></div>
 
 <section id="menu" class="screen" hidden>
-  <header><h1>Nordwand</h1><button id="daily" class="txt">Daily jump</button><button id="best10" class="txt">Leaderboard</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
+  <header><h1>Razorfall</h1><button id="daily" class="txt">Daily jump</button><button id="best10" class="txt">Leaderboard</button><button id="opts" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></header>
   <div class="dock">
     <div class="picks">
       <button class="pk" data-p="where"><small>Where</small><b id="pwhere"></b></button>
@@ -79,6 +79,6 @@
   </div></section>
 <script nomodule>document.getElementById('loadtxt').textContent='This browser is too old for the game. Please update it, or open the game in a recent Chrome, Edge, Firefox or Safari.'</script>
 <script>window.NW_HD=1</script>
-<script type="module" src="js/main.js?v=56"></script>
+<script type="module" src="js/main.js?v=57"></script>
 </body>
 </html>

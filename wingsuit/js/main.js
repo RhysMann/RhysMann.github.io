@@ -1,22 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=56';
-import { W, loadWorld, height } from './world.js?v=56';
-import { carve } from './canyon.js?v=56';
-import { Renderer, QUALITY, MOODS } from './render.js?v=56';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=56';
-import { Audio } from './audio.js?v=56';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=56';
-import { Intro } from './intro.js?v=56';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=56';
-import { Gorge } from './gorge.js?v=56';
-import { HD, TIMES, STAGES } from './hd.js?v=56';
-import { Props } from './props.js?v=56';
-import { Strew } from './strew.js?v=56';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=56';
-import { Open } from './open.js?v=56';
-import * as gear from './gear.js?v=56';
-import * as board from './board.js?v=56';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=56';
+import * as S from './shaders.js?v=57';
+import { W, loadWorld, height } from './world.js?v=57';
+import { carve } from './canyon.js?v=57';
+import { Renderer, QUALITY, MOODS } from './render.js?v=57';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=57';
+import { Audio } from './audio.js?v=57';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=57';
+import { Wet } from './wet.js?v=57';
+import { Intro } from './intro.js?v=57';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=57';
+import { Gorge } from './gorge.js?v=57';
+import { HD, TIMES, STAGES } from './hd.js?v=57';
+import { Props } from './props.js?v=57';
+import { Strew } from './strew.js?v=57';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=57';
+import { Open } from './open.js?v=57';
+import * as gear from './gear.js?v=57';
+import * as board from './board.js?v=57';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=57';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -115,6 +116,11 @@ function weather(dt) {
   if (bolt.next < 0) { const f = V3(); c.getWorldDirection(f); const a = Math.atan2(f.x, -f.z) + (Math.random() - .5) * 1.1, near = Math.random(); bolt = { t: 0, next: 3.5 + Math.random() * 5.5, k: .55 + .45 * near }; sky.uBolt.value.set(Math.sin(a), 0, -Math.cos(a), 0); sky.uSeed.value = Math.random() * 7; snd.thunder(.35 + (1 - near) * 1.5, bolt.k); }
   const t = bolt.t, e = calm ? .25 * Math.sin(Math.min(1, t / 1.2) * Math.PI) : Math.exp(-t * 9) + (t > .42 ? .55 * Math.exp(-(t - .42) * 5) : 0), f = e * bolt.k; // two pulses at most: safe for eyes that mind flicker
   L.uGlow.value = f; sky.uBolt.value.w = f; R.U.uAmb.value.copy(amb0).multiplyScalar(1 + f * 1.5); if (hd) hd.uK.value *= 1 + f * 1.3;
+}
+// the water itself: how much of it reaches the glass, and which way the wind drives it
+function water(dt) {
+  const L = R.lensMat.uniforms, w = R.wet ||= new Wet(R), warm = 1 - clamp(L.uIce.value.y * 1.3, 0, 1), fly = mode === 'play' && sim.state === 'fly', c = L.uRain.value, amt = L.uRain.value.x > 0 ? L.uDrop.value * warm : 0; if (R.cut && amt < .3) w.clear();
+  R.haze = (R.haze || 0) + ((L.uDrop.value > .3 ? amt * .8 : 0) - (R.haze || 0)) * (1 - Math.exp(-dt * .8)); fly ? w.update(dt, amt, c.y, c.z, 1) : w.update(dt, amt, .5, 1.9, 0);
 }
 function dread(dt) {
   const p = course.pts[sim.idx], w = sim.state === 'fly' && mode === 'play' ? p[4] : 0, k = sim.progress(), t = w * (.34 + .34 * k + .32 * sim.prox); fear += (t - fear) * (1 - Math.exp(-dt * (t > fear ? 1.6 : 2.6)));
@@ -335,7 +341,7 @@ export function frame(ms, forced) {
   fx.update(dt, sim, live && sim.state === 'fly'); if (mode === 'ready') me.sh.visible = me.obj.visible; else me.sh.visible = true; me.sync(); if (live) hud(dt);
   snd.flight(rdy ? intro.speed || 0 : sim.v, sim.prox, .4 + .6 * sim.boosting, paused ? 0 : sim.state === 'fly' ? (rdy ? (intro.lt > 0 ? 1 : 0) : demo ? .25 : 1) : .12); snd.tick(mode === 'pause' ? 'pause' : rdy ? 'ledge' : mode === 'over' ? 'over' : live ? sim.state === 'crash' ? 'crash' : sim.state === 'done' ? 'done' : 'race' : 'menu', live ? 1 - Math.min(1, fear * 1.6) : 1, clamp(sim.boosting * .6 + sim.prox * .4 + sim.heat / 14, 0, 1), dt || .016);
   { const c = R.cam.position; const at = Math.min(sim ? sim.idx : 0, gorge.find(c.x, c.z)); gorge.update(at); if (hd) { hdF = hd.on && !R.tight && hd.inside > 0 ? me.obj.position.clone().add(V3(Math.sin(sim.yaw), 0, -Math.cos(sim.yaw)).multiplyScalar(70)) : null; hd.update(R.cam, hdF, sim ? sim.along || 0 : 0); props.stone.uniforms.uGK.value = hd.uK.value; if (sim) { hd.lightUp(me.u, me.obj.position, mode === 'play' || demo ? sim.along || 0 : 0); for (const r of riv.all) hd.lightUp(r.f.u, r.f.obj.position, r.f.obj.visible && mode === 'play' ? r.s : 0); } } strew.update(at); strew.thin(R.scale < .7 ? .45 : R.scale < .85 ? .7 : 1); props.update(c.x, c.z); }
-  weather(paused ? 0 : dt); R.render(time, R.tight ? intro.P : hdF || me.obj.position);
+  weather(paused ? 0 : dt); water(paused ? 0 : dt); R.render(time, R.tight ? intro.P : hdF || me.obj.position);
 }
 
 // first-run guess; adapt() then tunes resolution live and remembers a lower tier if it has to
