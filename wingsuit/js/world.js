@@ -1,8 +1,8 @@
 // World data: real elevation + satellite imagery of the Jungfrau region.
 // x = east, z = south, y = metres above sea level. Origin: UTM32N 420200 / 5158700.
 import * as THREE from '../vendor/three.module.min.js';
-import { mobile, bytes, planes, light, slim, lean } from './web.js?v=54';
-import { here, TREELINE } from './places.js?v=54';
+import { mobile, bytes, planes, light, slim, lean } from './web.js?v=55';
+import { here, TREELINE } from './places.js?v=55';
 
 export const HALF = 7000, N = 2048, PX = 2 * HALF / N;       // inner map
 export const FHALF = 32000, FN = 1024, FPX = 2 * FHALF / FN; // far map
@@ -54,7 +54,7 @@ function floatTex(a, n) {
 export async function loadWorld(progress, carve) {
   let firs = null; const names = ['height.bin', 'height_far.bin', 'sat.jpg', 'sat_far.jpg', 'mask.jpg', 'snow.jpg', 'detail.png', 'noise.png', 'fir.webp', 'fir_n.webp', 'spruce.webp', 'spruce_n.webp', 'bark.webp', 'grain.webp', 'k0_d.webp', 'k1_d.webp', 'k0_n.webp', 'k1_n.webp', 'road.webp', 'sky0.webp', 'sky1.webp', 'sky2.webp', 'sky3.webp',
     ...[0, 1, 2, 3, 4, 5].flatMap(i => [`m${i}_d.webp`, `m${i}_n.webp`])];
-  if (typeof location !== 'undefined' && (window.NW_HD || /[?&]hd\b/.test(location.search))) { const X = { 'fir.webp': 'fir_f', 'fir_n.webp': 'fir_fn', 'spruce.webp': 'fir_d', 'spruce_n.webp': 'fir_n', 'bark.webp': 'fir_b', 'm1_d.webp': 'm1_d', 'm1_n.webp': 'm1_n', ...Object.fromEntries([0, 2, 3].flatMap(i => ['d', 'n'].map(k => [`m${i}_${k}.webp`, `m${i}_${k}`]))) }; names.forEach((n, i) => { if (X[n]) names[i] = '../hd/' + X[n] + '.webp'; }); firs = bytes('hd/firs.bin?v=54'); } // the scanned firs
+  if (typeof location !== 'undefined' && (window.NW_HD || /[?&]hd\b/.test(location.search))) { const X = { 'fir.webp': 'fir_f', 'fir_n.webp': 'fir_fn', 'spruce.webp': 'fir_d', 'spruce_n.webp': 'fir_n', 'bark.webp': 'fir_b', 'm1_d.webp': 'm1_d', 'm1_n.webp': 'm1_n', ...Object.fromEntries([0, 2, 3].flatMap(i => ['d', 'n'].map(k => [`m${i}_${k}.webp`, `m${i}_${k}`]))) }; names.forEach((n, i) => { if (X[n]) names[i] = '../hd/' + X[n] + '.webp'; }); firs = bytes('hd/firs.bin?v=55'); } // the scanned firs
   const MAPS = new Set(names.slice(0, 5)); let base = 0; // the five maps that make a place
   let done = 0; const total = names.length + 2;
   const tick = v => { progress(++done / total); return v; };
