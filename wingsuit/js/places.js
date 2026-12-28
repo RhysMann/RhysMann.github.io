@@ -25,7 +25,7 @@ const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === '
 export const here = PLACES.find(p => p.id === id) || null; // null: the Bernese Alps
 // one place and one hour of the day for everyone, new at midnight
 export const DAY = (d = new Date()) => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate();
-export function daily(d = new Date()) { const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), i = n * 7 % (PLACES.length + 1), p = PLACES[i - 1]; return { key: DAY(d), id: p ? p.id : '', name: p ? p.name : 'Jungfrau', when: ['sunset', 'noon', 'sunrise', 'dusk', 'moon'][n % 5] }; }
+export function daily(d = new Date(), open = null) { const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), i = open ? open[n % open.length] : n * 7 % (PLACES.length + 1), p = PLACES[i - 1]; return { key: DAY(d), id: p ? p.id : '', name: p ? p.name : 'Jungfrau', when: ['sunset', 'noon', 'sunrise', 'dusk', 'moon'][n % 5] }; }
 export function travel(to) { window.name = to ? 'nw:' + to : ''; try { to ? localStorage.setItem(KEY, to) : localStorage.removeItem(KEY); } catch { /* private mode */ } const u = new URL(location.href); if (u.searchParams.has('w')) { u.searchParams.set('w', to || ''); location.replace(u); } else location.reload(); }
 // the colour of the stone and the bare ground there, for the shaders: the scans give the shape, the place gives the hue
 const v3 = a => `vec3(${a.map(x => x.toFixed(3)).join(',')})`;
