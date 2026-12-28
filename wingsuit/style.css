@@ -54,8 +54,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media(max-width:760px){.go{flex:1;padding:0 20px}.bc{width:30vw}#ostats dd{font-size:20px}.credit{font-size:13px}}
 @media(max-height:520px){.go,.alt{min-height:48px}#oscore{font-size:54px}#over .card{gap:8px;width:min(720px,100%)}#over h2{font-size:28px}#over .key{display:none}#ostats{gap:8px 16px}#ostats dd{font-size:18px}#ostats dt{font-size:13px}#tboost{bottom:calc(76px + var(--safe-b));width:88px;height:88px}}
 #gog{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}#gog[hidden]{display:none}
-#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=56) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
-@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=56)}}
+#gog i{position:absolute;inset:0;background:url(assets/gog_w.webp?v=58) center/100% 100% no-repeat;transform:scale(1.03);will-change:transform}
+@media(orientation:portrait){#gog i{background-image:url(assets/gog_t.webp?v=58)}}
 [hidden]{display:none!important}
 #viewbtn{pointer-events:auto;position:absolute;right:calc(clamp(16px,3vw,40px) - 6px);top:calc(66px + var(--safe-t));width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;background:none}#viewbtn svg{width:28px;fill:none;stroke:#fff;stroke-width:2.6;filter:drop-shadow(0 1px 4px rgba(0,10,30,.5))}#viewbtn[aria-pressed=true] svg{fill:#fff}
 @media(prefers-reduced-motion:reduce){#arrow i{animation:none}#call.a,#pop.a,#multi.bump #mult{animation-timing-function:step-end}}
@@ -155,3 +155,8 @@ body:not(.full) .riv{font-size:13px;opacity:.9}body:not(.full) #prog{height:3px}
 @media(min-aspect-ratio:1/1){.suit .slabs .slab,.helmet .slabs .slab{flex-basis:max(176px,18.5vw)}}
 @media(max-aspect-ratio:1/1){#menu header{flex-wrap:wrap}#menu header h1{flex:1 0 100%}#menu header #daily{margin-left:0}#menu header #opts{margin-left:auto}}
 #next[aria-disabled=true]{opacity:.7;cursor:default}#next.fresh{background:var(--red);color:#0b0c0e}
+/* small phones: the longer title and the picks keep clear of each other */
+#daily{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:740px) and (min-aspect-ratio:1/1){#menu h1{flex:0 0 auto;margin-right:auto;font-size:42px}#menu header button{font-size:15px;padding-left:8px;padding-right:8px}#menu .pk b{font-size:16px;font-stretch:72%}#menu .go{padding:0 26px;font-size:28px}}
+@media(max-width:350px){#menu .pk b{font-size:26px}#menu header button{padding-left:6px;padding-right:6px}}
+#best10,#opts{flex-shrink:0}

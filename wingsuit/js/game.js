@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=56';
-import { lean } from './canyon.js?v=56';
-import { here } from './places.js?v=56';
-import { reach } from './props.js?v=56';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=58';
+import { lean } from './canyon.js?v=58';
+import { here } from './places.js?v=58';
+import { reach } from './props.js?v=58';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -56,18 +56,21 @@ export class Sim {
     if (this.agl < 14) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const q of this.houses?.get((Math.floor(x / 32) + i) + ',' + (Math.floor(z / 32) + j)) || []) { const r = Math.hypot(q[0] - x, q[2] - z), top = q[1] + 8 * q[3]; if (r < 5.2 && y < top) this.tree = 1; else if (y < top + 10) d = Math.min(d, Math.max(1, Math.hypot(Math.max(0, r - 5), Math.max(0, y - top)))); }
     // the cliffs themselves, stone viaducts and standing rocks
     const G = W.gorge[this.C.def.id], P = this.C.pts, i = Math.min(this.idx, G.n - 2), p = P[i], q = P[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = clamp(((x - p[0]) * (q[0] - p[0]) + (z - p[2]) * (q[2] - p[2])) / l / l, 0, 1), off = ((x - p[0]) * -(q[2] - p[2]) + (z - p[2]) * (q[0] - p[0])) / l, w = lerp(p[4], q[4], f), F = lerp(G.F[i], G.F[i + 1], f), s = lerp(p[3], q[3], f), hf = y - F; this.off = off; this.along = s;
-    this.wall = [0, 10]; if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); if (y > top + 3) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < 0) this.tree = 1; if (a < 10 && a < this.wall[1]) this.wall = [sd ? -1 : 1, a]; } if (w > .5 && hf < 1) this.tree = 1;
+    if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); if (y > top + 3) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < 0) this.tree = 1; } if (w > .5 && hf < 1) this.tree = 1;
     const T = W.things[this.C.def.id]; for (const a of T.arches) { const e = Math.abs(s - a.s); if (e > 14) continue; const T2 = a.span * 2 + 5, o = Math.abs(off - Math.round(off / T2) * T2), k = Math.max(0, Math.min(1, o / a.span)), crown = a.top - 2 - a.span * (1 - Math.sqrt(1 - k * k)); const gap = y > a.top + 9 ? 99 : Math.min(a.span - o, Math.max(0, crown - y) + (o < a.span ? 1 : 0)); if (e < 3.6 && y < a.top + 7 && (o > a.span + 2.6 || y > crown + 2.5) && Math.abs(off) < 115) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e - 3.6), Math.max(0, gap))); }
     for (const r of T.rocks) { if (Math.abs(r.x - x) > 60 || Math.abs(r.z - z) > 60) continue; const dy = y - r.y; if (dy > r.h + 12) continue; const k = reach(r, dy, x, z) * (r.big ? .72 : .85), e = Math.hypot(x - r.x, z - r.z) - k; if (dy < r.h && e < 0) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e), Math.max(0, dy - r.h))); }
     this.d = d;
   }
-  // Inside canyons, neutral controls follow the slope and most of the bend; any input takes over.
-  assist() {
-    const P = this.C.pts, i = Math.min(this.idx, P.length - 14), w = clamp(P[i][4] * 1.6, 0, 1); this.base = -.44; this.turn = this.align = this.arc = this.track = 0; this.cs = P[i][5]; if (P[i][3] < 600) { this.auto && (this.align = 0); const c = P[i + 6], l = Math.hypot(c[0] - P[i][0], c[2] - P[i][2]) || 1; let e = Math.atan2(c[0] - P[i][0], P[i][2] - c[2]) - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); this.align = clamp(e * 1.2, -.3, .3); return; } let wa = 0; for (let k = i; k < Math.min(P.length, i + 26); k += 3) wa = Math.max(wa, P[k][4]); wa = Math.max(this.auto ? .8 : 0, clamp(wa * 2, 0, 1));
-    if (wa > 0 && Math.hypot(this.x - P[i][0], this.z - P[i][2]) < 34) { const c = P[Math.min(i + 6, P.length - 1)], d = P[i]; let e = Math.atan2(c[0] - d[0], d[2] - c[2]) - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); { const l = Math.hypot(c[0] - d[0], c[2] - d[2]) || 1, off = ((this.x - d[0]) * -(c[2] - d[2]) + (this.z - d[2]) * (c[0] - d[0])) / l; this.track = clamp(e * 2.2 - off * .055, -.7, .7); } const o2 = ((this.x - d[0]) * -(c[2] - d[2]) + (this.z - d[2]) * (c[0] - d[0])) / (Math.hypot(c[0] - d[0], c[2] - d[2]) || 1); this.align = wa * clamp(e * 1.5 - (o2 - clamp(o2, -13, 13)) * .03, -.4, .4) * (1 - .9 * Math.abs(P[i][5])); } const w2 = P[i][10] ? Math.max(w, this.C.blocks.length ? .95 : .36) : w; if (w2 <= 0) return; // open country helps you round its bends as well
-    const a = P[i], m = P[i + 5], b = P[i + 10], h = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, f = clamp(((this.x - a[0]) * (b[0] - a[0]) + (this.z - a[2]) * (b[2] - a[2])) / h / h, 0, 1), e = lerp(a[1], b[1], f) - this.y;
+  // the slope neutral controls follow inside a canyon. Every bend is flown by hand
+  slope() {
+    const P = this.C.pts, i = Math.min(this.idx, P.length - 14), w = clamp(P[i][4] * 1.6, 0, 1); this.base = -.44; if (w <= 0 || P[i][3] < 600) return;
+    const a = P[i], b = P[i + 10], h = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, f = clamp(((this.x - a[0]) * (b[0] - a[0]) + (this.z - a[2]) * (b[2] - a[2])) / h / h, 0, 1), e = lerp(a[1], b[1], f) - this.y;
     this.base = lerp(-.44, clamp(Math.atan2(b[1] - a[1], h) + clamp(e * .02, -.18, .18), -1, .1), w);
-    let k = Math.atan2(b[0] - m[0], m[2] - b[2]) - Math.atan2(m[0] - a[0], a[2] - m[2]); k = Math.atan2(Math.sin(k), Math.cos(k)); this.arc = k / Math.max(1, (b[3] - a[3]) / 2); this.turn = w2 * (this.C.blocks.length ? .88 - .5 * Math.abs(P[i][5]) : .68 - .3 * Math.abs(P[i][5])) * this.arc;
+  }
+  // on a straight, and only there, a wing left alone stops wandering. In any real bend this is nothing at all
+  settle(dt, ix) {
+    const P = this.C.pts, i = Math.min(this.idx, P.length - 14), w = a => Math.atan2(Math.sin(a), Math.cos(a)), hd = k => Math.atan2(P[k + 3][0] - P[k][0], P[k][2] - P[k + 3][2]); let kk = 0; for (let k = i; k < i + 11; k += 2) kk = Math.max(kk, Math.abs(w(hd(Math.min(k + 3, P.length - 4)) - hd(Math.min(k, P.length - 4)))) / 45);
+    const still = 1 - clamp((kk * this.v - .12) / .12, 0, 1); this.yaw += still * (1 - Math.min(1, Math.abs(ix) * .8)) * clamp(w(hd(i) - this.yaw) * 1.5, -.4, .4) * dt;
   }
   // Automatic height: hold the course's flight line; away from it, follow the ground instead.
   autoPitch() {
@@ -88,19 +91,16 @@ export class Sim {
   hurry() { return 1 + .5 * clamp(this.C.pts[this.idx][3] / this.C.len, 0, 1); } // the further you get, the faster it goes: about a fifth more by the end
   fire() { if (this.state !== 'fly' || this.charge < RINGS || this.burn > 0) return false; this.charge = 0; this.burn = BURN; this.v += 14; return true; }
   step(dt, ix, iy, bst) {
-    if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.assist(); const B = this.base, q = Math.max(1, v / 129); /* faster means quicker help, so a bend asks the same of you at any speed */ this.align *= q; this.track *= q;
-    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2 * q)); const hold = clamp(ix * Math.sign(this.cs) / .3, 0, 1) * Math.abs(this.cs); /* held corners: keep pressing the right way and the wing carves the arc */
-    this.yaw += (clamp(Math.max(34, v * v * .0068) * Math.sin(this.bank) / v, -1.2, 1.2) * (1 - .92 * hold) + lerp(this.turn, this.arc, hold) * v * Math.cos(this.gam) + lerp(this.align * (1 - Math.min(1, Math.abs(ix) * .8)), this.track, hold)) * dt; // same turning circle at any speed
+    if (this.state !== 'fly') return; this.t += dt; const v = this.v; this.slope(); const B = this.base, q = Math.max(1, v / 129);
+    this.bank += (ix * 1.22 - this.bank) * (1 - Math.exp(-dt * 5.2 * q));
+    this.yaw += clamp(Math.max(34, v * v * .0068) * Math.sin(this.bank) / v, -1.2, 1.2) * dt; // your lean
+    this.settle(dt, ix);
     const tg = iy >= 0 ? lerp(B, -1.12, iy) : lerp(B, .20, -iy), stall = clamp((44 - v) / 12, 0, 1), goal = this.auto ? this.autoPitch() : lerp(tg, Math.min(tg, -.5), stall); this.gam += (goal - this.gam) * (1 - Math.exp(-dt * (this.auto ? 9 : 3.1)));
     if (bst) this.fire(); const b = this.burn > 0 ? 1 : 0; this.burn = Math.max(0, this.burn - dt); this.boosting += (b - this.boosting) * (1 - Math.exp(-dt * 7));
     // steady push while descending: normal flight sits where a boost used to take you, and a boost goes well past it
     this.v += (-9.81 * Math.sin(this.gam) * 1.12 - .00108 * v * v * (1 + .25 * Math.abs(this.bank)) + (this.auto ? Math.max(17 * clamp(-this.gam / .4, 0, 1), 24.8 * this.hurry() + 9.81 * 1.12 * Math.sin(this.gam)) : 10.5 * clamp(-this.gam / .4, 0, 1)) + 44 * this.boosting) * dt; this.v = clamp(this.v, 26, 240); if (this.v > this.top) this.top = this.v;
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
-    // air squeezed against a cliff pushes back: a drift towards it is slowed, holding on into it is still the end
-    if (this.wall?.[0]) { const [sd, a] = this.wall, k = (1 - clamp(a / 10, 0, 1)) * (ix * sd < -.75 ? .4 : 1.25), n = this.C.pts[Math.min(this.idx + 1, this.C.pts.length - 1)], m = this.C.pts[Math.max(0, this.idx - 1)], l = Math.hypot(n[0] - m[0], n[2] - m[2]) || 1, u = sd * k * 11 * dt; this.x -= (n[2] - m[2]) / l * u; this.z += (n[0] - m[0]) / l * u; this.yaw += sd * k * .5 * dt; }
-    // the wind parts round a big rock: a light drift towards the open side, unless you hold against it
-    { const B = this.C.blocks, s = this.along || 0; let j = this.bi || 0; while (j > 0 && B[j - 1].s > s) j--; while (j < B.length && B[j].s < s) j++; this.bi = j; const b = B[j]; if (b && b.s - s < 330) { const e = b.g - this.off, sd = Math.sign(e), k = clamp((Math.abs(e) - 1.5) / 5, 0, 1) * (ix * sd < -.8 ? .3 : 1) * 6.5 * dt * sd, n = this.C.pts[Math.min(this.idx + 1, this.C.pts.length - 1)], m = this.C.pts[Math.max(0, this.idx - 1)], l = Math.hypot(n[0] - m[0], n[2] - m[2]) || 1; this.x -= (n[2] - m[2]) / l * k; this.z += (n[0] - m[0]) / l * k; } }
     // height is not yours to control, so the ground is not yours to hit: slopes are skimmed. Cliffs, walls, trees and rocks still count
     if (this.auto && this.C.pts[this.idx][4] < .5) { const h = height(this.x, this.z), e = 6, st = Math.hypot(height(this.x + e, this.z) - height(this.x - e, this.z), height(this.x, this.z + e) - height(this.x, this.z - e)) / (2 * e); if (this.y < h + 5 && this.y > h - 6 && st < 4) { this.y += Math.min(h + 5 - this.y, 90 * dt); if (this.y < h + 1.6) this.y = h + 1.6; this.gam = Math.max(this.gam, 0); } }
     this.clearance(); const safe = this.t < 1.2;
@@ -127,11 +127,11 @@ export class Sim {
   // holds the lane through the gaps: aim across at it, follow the course's own bend, and lean by as much as that takes
   weaver() {
     const P = this.C.pts, i = Math.min(this.idx, P.length - 14), v = this.v, s = P[i][3], dir = k => { const a = P[clamp(k - 2, 0, P.length - 5)], b = P[clamp(k + 2, 4, P.length - 1)]; return Math.atan2(b[0] - a[0], a[2] - b[2]); }, w = a => Math.atan2(Math.sin(a), Math.cos(a)), lead = idxAt(this.C, s + v * .2), k = w(dir(lead + 3) - dir(lead - 3)) / Math.max(8, P[Math.min(P.length - 1, lead + 3)][3] - P[Math.max(0, lead - 3)][3]);
-    const across = Math.atan((laneAt(this.C, s + v * .3) - this.off) / (v * .42)), e = w(dir(lead) + across - this.yaw), rate = e * 3.4 + (k - this.turn) * v * Math.cos(this.gam) - this.align * .6; return clamp(Math.asin(clamp(rate * v / Math.max(34, v * v * .0068), -.94, .94)) / 1.22, -1, 1);
+    const across = Math.atan((laneAt(this.C, s + v * .3) - this.off) / (v * .42)), e = w(dir(lead) + across - this.yaw), rate = e * 3.4 + k * v * Math.cos(this.gam); return clamp(Math.asin(clamp(rate * v / Math.max(34, v * v * .0068), -.94, .94)) / 1.22, -1, 1);
   }
   bot(aggr = 0) {
     const s = this.C.pts[this.idx][3], g = this.C.gates[this.gate], q = pointAt(this.C, Math.min(this.C.len, s + 14 + this.v * (this.C.pts[this.idx][4] > .25 ? .42 : .95))); let ty = q[1] - aggr * (this.C.pts[this.idx][4] > .1 ? .3 : 1); const dx = q[0] - this.x, dz = q[2] - this.z, dh = Math.hypot(dx, dz); let e = Math.atan2(dx, -dz) - this.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); let want = Math.atan2(ty - this.y, dh);
     const cw = this.C.pts[Math.min(this.idx + 8, this.C.pts.length - 1)][4] > .25; let look = 0; if (!cw) for (const t of [.5, 1, 1.6]) { const k = this.v * t; const h = height(this.x + Math.sin(this.yaw) * k, this.z - Math.cos(this.yaw) * k) + (forestAt(this.x + Math.sin(this.yaw) * k, this.z - Math.cos(this.yaw) * k) > .15 ? 32 : 7); look = Math.max(look, Math.atan2(h - this.y, k) + 1.6); } want = Math.max(want, look - 1.6 + .03);
-    this.assist(); const B = this.base, iy = want < B ? (want - B) / (-1.12 - B) : (want - B) / (B - .2); let hand = clamp(e * 2.6, -1, 1); if (this.C.blocks.length && this.off !== undefined) hand = this.weaver(); return [hand, clamp(iy, -1, 1), this.charge >= RINGS];
+    this.slope(); const B = this.base, iy = want < B ? (want - B) / (-1.12 - B) : (want - B) / (B - .2); let hand = clamp(e * 2.6, -1, 1); if (this.C.blocks.length && this.off !== undefined) hand = this.weaver(); return [hand, clamp(iy, -1, 1), this.charge >= RINGS];
   }
 }
