@@ -1,22 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=54';
-import { W, loadWorld, height } from './world.js?v=54';
-import { carve } from './canyon.js?v=54';
-import { Renderer, QUALITY, MOODS } from './render.js?v=54';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=54';
-import { Audio } from './audio.js?v=54';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=54';
-import { Intro } from './intro.js?v=54';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=54';
-import { Gorge } from './gorge.js?v=54';
-import { HD, TIMES, STAGES } from './hd.js?v=54';
-import { Props } from './props.js?v=54';
-import { Strew } from './strew.js?v=54';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=54';
-import { Open } from './open.js?v=54';
-import * as gear from './gear.js?v=54';
-import * as board from './board.js?v=54';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=54';
+import * as S from './shaders.js?v=55';
+import { W, loadWorld, height } from './world.js?v=55';
+import { carve } from './canyon.js?v=55';
+import { Renderer, QUALITY, MOODS } from './render.js?v=55';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=55';
+import { Audio } from './audio.js?v=55';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=55';
+import { Intro } from './intro.js?v=55';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=55';
+import { Gorge } from './gorge.js?v=55';
+import { HD, TIMES, STAGES } from './hd.js?v=55';
+import { Props } from './props.js?v=55';
+import { Strew } from './strew.js?v=55';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=55';
+import { Open } from './open.js?v=55';
+import * as gear from './gear.js?v=55';
+import * as board from './board.js?v=55';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=55';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -99,15 +99,17 @@ function ready(dt) {
 }
 // dread: walls closing in darken the edges of your sight and wake the heart up
 // ------------------------------------------------------------------ the storm: rain you fly into, lightning that lights the wall ahead, thunder a moment later
-let amb0 = V3(), bolt = { t: 9, next: 2.5, k: 0 }, ice = 0, iced = null;
+let amb0 = V3(), bolt = { t: 9, next: 2.5, k: 0 }, ice = 0, iced = null, wet = 0;
 // how cold it is here: 1 in the snow and in the blue ice, 0 down in the valley
 const chill = () => { const line = here ? Math.min(here.snow, here.ice) : 2600, y = sim ? sim.y : 0, i = hd?.on && hd.inside > .5 && 'hijk'.includes(hd.cur?.id || '-') ? 1 : 0; return Math.max(i, clamp((y - line + 260) / 420, 0, 1)); };
 function weather(dt) {
-  const on = !!R.mood.storm, L = R.lensMat.uniforms, sky = R.sky.material.uniforms, cold = chill(), gog = mode !== 'menu' && fpOn() && sim.state === 'fly';
+  const on = !!R.mood.storm, L = R.lensMat.uniforms, sky = R.sky.material.uniforms, cold = chill(), gog = sim.state === 'fly' && (fpOn() || mode === 'ready' && !$('gog').hidden);
   // the goggles freeze over from the rim in a few seconds of cold and clear again in the valley; the middle always stays open
-  { if (iced !== sim) { iced = sim; ice = cold * .55; } const to = cold * (on ? 1 : .8); ice += (to - ice) * (1 - Math.exp(-dt * (to > ice ? .35 : .5))); L.uIce.value.set(gog ? ice : 0, cold, gog && here?.dry && !on ? 1 : 0, 0); L.uGlow.value = 0; } snd.rain(on && mode !== 'pause' ? mode === 'menu' ? .5 : 1 : 0); L.uRain.value.x = on ? 1 : 0; if (!on) return;
-  const c = R.cam, fly = mode === 'play' && sim.state === 'fly', fp = fly && fpOn(); L.uDrop.value = fp ? .9 : fly ? .14 : .10;
-  if (fly) { const q = V3(Math.sin(sim.yaw) * Math.cos(sim.gam), Math.sin(sim.gam), -Math.cos(sim.yaw) * Math.cos(sim.gam)).multiplyScalar(4000).add(c.position); c.updateMatrixWorld(); q.project(c); L.uRain.value.set(1, clamp(q.x * .5 + .5, -.2, 1.2), clamp(q.y * .5 + .5, -.2, 1.2), 0); } else L.uRain.value.set(.55, .9, 2.6, 1);
+  { if (iced !== sim) { iced = sim; ice = cold * .55; } const to = cold * (on ? 1 : .8); ice += (to - ice) * (1 - Math.exp(-dt * (to > ice ? .35 : .5))); L.uIce.value.set(gog ? ice : 0, cold, gog && here?.dry && !on ? 1 : 0, 0); L.uGlow.value = 0; }   // fair days have showers too, seen from inside the goggles: rain low down, snow up high; the first one meets you as the race begins
+  const ph = (sim.along || 0) / 7000 % 1, due = gog && !on && !here?.dry ? mode === 'ready' ? .6 : ph < .5 ? 1 : 0 : 0; wet += (due - wet) * (1 - Math.exp(-dt * (due > wet ? 1.6 : .7))); if (!gog || wet < .01) wet = gog ? Math.max(wet, 0) : 0;
+  snd.rain(mode === 'pause' ? 0 : on ? mode === 'menu' ? .5 : 1 : Math.round(wet * 4) / 8); L.uRain.value.x = on ? 1 : 0; L.uDrop.value = 0; if (!on && wet < .01) return;
+  const c = R.cam, fly = mode === 'play' && sim.state === 'fly', fp = fly && fpOn(); L.uDrop.value = on ? fp ? .9 : fly ? .14 : .10 : wet * .8;
+  if (fly) { const q = V3(Math.sin(sim.yaw) * Math.cos(sim.gam), Math.sin(sim.gam), -Math.cos(sim.yaw) * Math.cos(sim.gam)).multiplyScalar(4000).add(c.position); c.updateMatrixWorld(); q.project(c); L.uRain.value.set(on ? 1 : wet * .6, clamp(q.x * .5 + .5, -.2, 1.2), clamp(q.y * .5 + .5, -.2, 1.2), 0); } else L.uRain.value.set(on ? .55 : wet * .35, .9, 2.6, 1); if (!on) return;
   const film = mode === 'ready' && intro.first && intro.storm && intro.lt < 0; L.uIce.value.w = film ? intro.veil : 0; if (film && intro.cues.length) bolt.next = 3; // the opening strikes on cue
   bolt.t += dt; bolt.next -= dt; if (mode === 'ready' && intro.strike) { const s = intro.strike; intro.strike = null; bolt = { t: 0, next: 4 + Math.random() * 3, k: s.k }; sky.uBolt.value.set(s.dir.x, 0, s.dir.z, 0); sky.uSeed.value = 3.3 + s.k; snd.thunder(s.wait, 1.15 * s.k); }
   if (bolt.next < 0) { const f = V3(); c.getWorldDirection(f); const a = Math.atan2(f.x, -f.z) + (Math.random() - .5) * 1.1, near = Math.random(); bolt = { t: 0, next: 3.5 + Math.random() * 5.5, k: .55 + .45 * near }; sky.uBolt.value.set(Math.sin(a), 0, -Math.cos(a), 0); sky.uSeed.value = Math.random() * 7; snd.thunder(.35 + (1 - near) * 1.5, bolt.k); }
