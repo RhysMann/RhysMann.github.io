@@ -1,23 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=57';
-import { W, loadWorld, height } from './world.js?v=57';
-import { carve } from './canyon.js?v=57';
-import { Renderer, QUALITY, MOODS } from './render.js?v=57';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=57';
-import { Audio } from './audio.js?v=57';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=57';
-import { Wet } from './wet.js?v=57';
-import { Intro } from './intro.js?v=57';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=57';
-import { Gorge } from './gorge.js?v=57';
-import { HD, TIMES, STAGES } from './hd.js?v=57';
-import { Props } from './props.js?v=57';
-import { Strew } from './strew.js?v=57';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=57';
-import { Open } from './open.js?v=57';
-import * as gear from './gear.js?v=57';
-import * as board from './board.js?v=57';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=57';
+import * as S from './shaders.js?v=58';
+import { W, loadWorld, height } from './world.js?v=58';
+import { carve } from './canyon.js?v=58';
+import { Renderer, QUALITY, MOODS } from './render.js?v=58';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=58';
+import { Audio } from './audio.js?v=58';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=58';
+import { Wet } from './wet.js?v=58';
+import { Intro } from './intro.js?v=58';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=58';
+import { Gorge } from './gorge.js?v=58';
+import { HD, TIMES, STAGES } from './hd.js?v=58';
+import { Props } from './props.js?v=58';
+import { Strew } from './strew.js?v=58';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=58';
+import { Open } from './open.js?v=58';
+import * as gear from './gear.js?v=58';
+import * as board from './board.js?v=58';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=58';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -218,11 +218,12 @@ function bind() {
 let upright = false; function turned() { const ask = mobile && !upright && innerHeight > innerWidth && innerWidth < 600; if (ask && mode === 'play') pause(); $('turn').hidden = !ask; }
 let padWas = false;
 function burst() { if (mode !== 'play') return; if (!sim.fire()) { if (sim.burn <= 0) restart($('tboost'), 'no'); return; } $('tboost').classList.remove('no'); snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
+const keyLean = t => .2 + .8 * clamp(t / .4, 0, 1), soft = v => v * (.5 + .5 * Math.abs(v)); // fine near the middle, full at the edge
 function read(dt) {
   const K = inp.keys; let x = (K.ArrowRight || K.KeyD || 0) - (K.ArrowLeft || K.KeyA || 0), y = (K.ArrowDown || K.KeyS || 0) - (K.ArrowUp || K.KeyW || 0);
-  if (inp.touch) { x = inp.tx; y = inp.ty; } else if (inp.useMouse && !x && !y) { const cv = v => Math.sign(v) * Math.max(0, Math.abs(v) - .05) ** 1.25; x = cv(inp.mx); y = cv(inp.my); }
-  let p; try { p = [...navigator.getGamepads()].find(Boolean); } catch { /* blocked */ } if (p) { const dz = v => Math.abs(v) < .12 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { x = dz(p.axes[0]); y = dz(p.axes[1]); } const a = p.buttons[0]?.pressed || p.buttons[7]?.pressed; if (a && !padWas && mode === 'play') burst(); else if (a && !padWas && stateT > .4) { if (mode === 'over') retry(); else if (mode === 'menu') start(sel); else if (mode === 'ready') jump(); } padWas = a; }
-  if (!save.inv) y = -y; /* up dives, down flares; the setting flips it */ const dig = !inp.touch && !inp.useMouse && Math.abs(x) === 1, k = 1 - Math.exp(-dt * 11); if (dig) x *= .62; /* keys are all or nothing, so soften them */ inp.sx += (x - inp.sx) * k; inp.sy += (y - inp.sy) * k; return [clamp(inp.sx, -1, 1), clamp(inp.sy, -1, 1), false];
+  if (inp.touch) { x = soft(inp.tx); y = inp.ty; } else if (inp.useMouse && !x && !y) { const cv = v => Math.sign(v) * Math.max(0, Math.abs(v) - .05) ** 1.25; x = cv(inp.mx); y = cv(inp.my); }
+  let p; try { p = [...navigator.getGamepads()].find(Boolean); } catch { /* blocked */ } if (p) { const dz = v => Math.abs(v) < .12 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { x = soft(dz(p.axes[0])); y = dz(p.axes[1]); } const a = p.buttons[0]?.pressed || p.buttons[7]?.pressed; if (a && !padWas && mode === 'play') burst(); else if (a && !padWas && stateT > .4) { if (mode === 'over') retry(); else if (mode === 'menu') start(sel); else if (mode === 'ready') jump(); } padWas = a; }
+  if (!save.inv) y = -y; /* up dives, down flares; the setting flips it */ const dig = !inp.touch && !inp.useMouse && Math.abs(x) === 1, k = 1 - Math.exp(-dt * (dig ? 40 : 25)); inp.held = dig && x === inp.was ? (inp.held || 0) + dt : 0; inp.was = x; if (dig) x *= keyLean(inp.held); /* a tap leans a little, holding on leans all the way */ inp.sx += (x - inp.sx) * k; inp.sy += (y - inp.sy) * k; return [clamp(inp.sx, -1, 1), clamp(inp.sy, -1, 1), false];
 }
 
 // ------------------------------------------------------------------ presentation
