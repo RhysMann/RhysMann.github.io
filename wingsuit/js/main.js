@@ -1,22 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=50';
-import { W, loadWorld, height } from './world.js?v=50';
-import { carve } from './canyon.js?v=50';
-import { Renderer, QUALITY, MOODS } from './render.js?v=50';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=50';
-import { Audio } from './audio.js?v=50';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=50';
-import { Intro } from './intro.js?v=50';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=50';
-import { Gorge } from './gorge.js?v=50';
-import { HD, TIMES, STAGES } from './hd.js?v=50';
-import { Props } from './props.js?v=50';
-import { Strew } from './strew.js?v=50';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=50';
-import { Open } from './open.js?v=50';
-import * as gear from './gear.js?v=50';
-import * as board from './board.js?v=50';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=50';
+import * as S from './shaders.js?v=51';
+import { W, loadWorld, height } from './world.js?v=51';
+import { carve } from './canyon.js?v=51';
+import { Renderer, QUALITY, MOODS } from './render.js?v=51';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=51';
+import { Audio } from './audio.js?v=51';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=51';
+import { Intro } from './intro.js?v=51';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=51';
+import { Gorge } from './gorge.js?v=51';
+import { HD, TIMES, STAGES } from './hd.js?v=51';
+import { Props } from './props.js?v=51';
+import { Strew } from './strew.js?v=51';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=51';
+import { Open } from './open.js?v=51';
+import * as gear from './gear.js?v=51';
+import * as board from './board.js?v=51';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=51';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -63,7 +63,7 @@ class FX {
 
 // ------------------------------------------------------------------ flow
 function load(id, daily) {
-  dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint();
+  dailyRun = daily || null; const def = COURSES.find(c => c.id === id); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint(); amb0 = R.U.uAmb.value.clone();
   course = buildCourse(def, daily ? 17 : def.ring || 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = here ? here.snow : R.moodName === 'noon' ? 2850 : 2950;
 }
 function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
@@ -97,6 +97,20 @@ function ready(dt) {
   me.obj.visible = false; me.canopy.visible = false; const eye = save.fp && (intro.lt >= 0 || !intro.drone); if (intro.shed && !shed) snd.rumble(); shed = intro.shed; $('gog').hidden = !eye; if (intro.lt >= 0 && eye) $('gog').firstElementChild.style.transform = 'scale(1.03)'; if (intro.update(dt, sim, eye, calm, time)) airborne();
 }
 // dread: walls closing in darken the edges of your sight and wake the heart up
+// ------------------------------------------------------------------ the storm: rain you fly into, lightning that lights the wall ahead, thunder a moment later
+let amb0 = V3(), bolt = { t: 9, next: 2.5, k: 0 }, ice = 0, iced = null;
+// how cold it is here: 1 in the snow and in the blue ice, 0 down in the valley
+const chill = () => { const line = here ? Math.min(here.snow, here.ice) : 2600, y = sim ? sim.y : 0, i = hd?.on && hd.inside > .5 && 'hijk'.includes(hd.cur?.id || '-') ? 1 : 0; return Math.max(i, clamp((y - line + 260) / 420, 0, 1)); };
+function weather(dt) {
+  const on = !!R.mood.storm, L = R.lensMat.uniforms, sky = R.sky.material.uniforms, cold = chill(), gog = mode !== 'menu' && fpOn() && sim.state === 'fly';
+  // the goggles freeze over from the rim in a few seconds of cold and clear again in the valley; the middle always stays open
+  { if (iced !== sim) { iced = sim; ice = cold * .55; } const to = cold * (on ? 1 : .8); ice += (to - ice) * (1 - Math.exp(-dt * (to > ice ? .35 : .5))); L.uIce.value.set(gog ? ice : 0, cold, gog && here?.dry && !on ? 1 : 0, 0); } snd.rain(on && mode !== 'pause' ? mode === 'menu' ? .5 : 1 : 0); L.uRain.value.x = on ? 1 : 0; if (!on) return;
+  const c = R.cam, fly = mode === 'play' && sim.state === 'fly', fp = fly && fpOn(); L.uDrop.value = fp ? .9 : fly ? .14 : .10;
+  if (fly) { const q = V3(Math.sin(sim.yaw) * Math.cos(sim.gam), Math.sin(sim.gam), -Math.cos(sim.yaw) * Math.cos(sim.gam)).multiplyScalar(4000).add(c.position); c.updateMatrixWorld(); q.project(c); L.uRain.value.set(1, clamp(q.x * .5 + .5, -.2, 1.2), clamp(q.y * .5 + .5, -.2, 1.2), 0); } else L.uRain.value.set(.55, .9, 2.6, 1);
+  bolt.t += dt; bolt.next -= dt; if (bolt.next < 0) { const f = V3(); c.getWorldDirection(f); const a = Math.atan2(f.x, -f.z) + (Math.random() - .5) * 1.1, near = Math.random(); bolt = { t: 0, next: 3.5 + Math.random() * 5.5, k: .55 + .45 * near }; sky.uBolt.value.set(Math.sin(a), 0, -Math.cos(a), 0); sky.uSeed.value = Math.random() * 7; snd.thunder(.35 + (1 - near) * 1.5, bolt.k); }
+  const t = bolt.t, e = calm ? .25 * Math.sin(Math.min(1, t / 1.2) * Math.PI) : Math.exp(-t * 9) + (t > .42 ? .55 * Math.exp(-(t - .42) * 5) : 0), f = e * bolt.k; // two pulses at most: safe for eyes that mind flicker
+  sky.uBolt.value.w = f; R.U.uAmb.value.copy(amb0).multiplyScalar(1 + f * 1.5); if (hd) hd.uK.value *= 1 + f * 1.3;
+}
 function dread(dt) {
   const p = course.pts[sim.idx], w = sim.state === 'fly' && mode === 'play' ? p[4] : 0, k = sim.progress(), t = w * (.34 + .34 * k + .32 * sim.prox); fear += (t - fear) * (1 - Math.exp(-dt * (t > fear ? 1.6 : 2.6)));
   if (mode === 'play' && sim.state === 'fly') {
@@ -315,7 +329,7 @@ export function frame(ms, forced) {
   fx.update(dt, sim, live && sim.state === 'fly'); if (mode === 'ready') me.sh.visible = me.obj.visible; else me.sh.visible = true; me.sync(); if (live) hud(dt);
   snd.flight(rdy ? intro.speed || 0 : sim.v, sim.prox, .4 + .6 * sim.boosting, paused ? 0 : sim.state === 'fly' ? (rdy ? (intro.lt > 0 ? 1 : 0) : demo ? .25 : 1) : .12); snd.tick(mode === 'pause' ? 'pause' : rdy ? 'ledge' : mode === 'over' ? 'over' : live ? sim.state === 'crash' ? 'crash' : sim.state === 'done' ? 'done' : 'race' : 'menu', live ? 1 - Math.min(1, fear * 1.6) : 1, clamp(sim.boosting * .6 + sim.prox * .4 + sim.heat / 14, 0, 1), dt || .016);
   { const c = R.cam.position; const at = Math.min(sim ? sim.idx : 0, gorge.find(c.x, c.z)); gorge.update(at); if (hd) { hdF = hd.on && !R.tight && hd.inside > 0 ? me.obj.position.clone().add(V3(Math.sin(sim.yaw), 0, -Math.cos(sim.yaw)).multiplyScalar(70)) : null; hd.update(R.cam, hdF, sim ? sim.along || 0 : 0); props.stone.uniforms.uGK.value = hd.uK.value; if (sim) { hd.lightUp(me.u, me.obj.position, mode === 'play' || demo ? sim.along || 0 : 0); for (const r of riv.all) hd.lightUp(r.f.u, r.f.obj.position, r.f.obj.visible && mode === 'play' ? r.s : 0); } } strew.update(at); strew.thin(R.scale < .7 ? .45 : R.scale < .85 ? .7 : 1); props.update(c.x, c.z); }
-  R.render(time, R.tight ? intro.P : hdF || me.obj.position);
+  weather(paused ? 0 : dt); R.render(time, R.tight ? intro.P : hdF || me.obj.position);
 }
 
 // first-run guess; adapt() then tunes resolution live and remembers a lower tier if it has to
@@ -334,7 +348,7 @@ function lost() {
     if (here && !isOpen(here.level)) return travel(''); if (here) $('loadtxt').textContent = 'Flying to ' + here.name; watch(); if (died && save.q === 'auto') { save.tier = 'low'; persist(); } $('gl').addEventListener('webglcontextlost', lost); let q = qs.get('q') || (save.q === 'auto' ? save.tier || guess() : save.q); if (!QUALITY[q]) q = 'high'; setLean(mobile && q === 'low'); const scans = Intro.load(), things = Props.load(), suits = loadFlyer(q === 'low'); for (const p of [scans, things, suits]) p.catch(() => {}); if (!here && (qs.has('hd') || window.NW_HD)) HD.early(q, qs.get('t') || save.tod); await loadWorld(p => bar(p * 38), async () => { $('loadtxt').textContent = 'Carving the canyons'; await shown(); carve(COURSES); bar(44); await shown(); }); bar(48);
     quality = q; $('loadtxt').textContent = 'Waiting for the sun'; R = new Renderer($('gl'), q); if (save.q === 'auto' && save.sc && !qs.has('q')) R.scale = clamp(save.sc * 1.06, .6, 1); R.resize(innerWidth, innerHeight); bar(54); await shown();
     await suits; me = new Flyer(R); ghost = new Flyer(R, true); ghost.obj.visible = false; ghost.u.uC2.value.set(.5, .8, 1); fx = new FX(); gorge = new Gorge(R); { const a = await things; props = new Props(R, a); strew = new Strew(R, gorge, a); } if (qs.has('hd') || window.NW_HD) { $('loadtxt').textContent = 'Placing every rock and tree'; bar(60); await shown(); fetched.on = n => bar(60 + 36 * (1 - Math.exp(-n / 9))); hd = await new (here ? Open : HD)(R, gorge, props).load(qs.get('t') || save.tod || 'sunset'); hd.relit = () => props.light(hd); if (save.stage && !here && !qs.has('test')) await hd.go(save.stage).catch(() => {}); fetched.on = null; bar(97); await shown(); } riv = new Rivals(R); intro = new Intro(R, me, await scans, riv.all); RIVALS.forEach((d, i) => { const t = $('riv' + i); t.style.setProperty('--c', d.css); t.innerHTML = `<span>${d.name}</span>`; }); gear.award(save); setSuit(save.own['s' + save.suit] ? save.suit : 0); setHelmet(save.own['h' + save.helmet] ? save.helmet : 0); bind(); menu(); frame(performance.now(), .001); bar(100);
-    if (qs.has('test')) window.__t = { finish, dress, challenge, get chal() { return chal; }, laneAt, snd, height, me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
+    if (qs.has('test')) window.__t = { get bolt() { return bolt; }, finish, dress, challenge, get chal() { return chal; }, laneAt, snd, height, me, hd, drop, riv, get rank() { return rank; }, jump, get intro() { return intro; }, get fear() { return fear; }, ready: start, snap() { if (mode === 'ready') { intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); } R.post.flash = 0; pv.x = 1e9; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5 * Math.cos(sim.gam), .76 - Math.sin(sim.gam) * 2.5, Math.cos(sim.yaw) * 2.5 * Math.cos(sim.gam))); R.cut = true; }, R, frame, start(id, d) { start(id, d); intro.leap(); for (let i = 0; i < 400 && mode === 'ready'; i++) ready(.02); }, menu, Sim, buildCourse, COURSES, get sim() { return sim; }, get mode() { return mode; }, inp, camera: () => R.cam, height, W, save };
     else R.r.setAnimationLoop(t => frame(t));
     document.body.classList.remove('loading'); $('load').classList.add('gone'); setTimeout(() => { $('load').hidden = true; }, 900); try { if (hd && sessionStorage.getItem('nwday') === String(DAY()) && !qs.has('test')) challenge(); sessionStorage.removeItem('nwday'); } catch { /* private mode */ } snd.load(); if (!qs.has('test')) hd?.ahead(); // the music and the next canyon come in while you look round
   } catch (e) { console.error(e); $('loadtxt').textContent = 'The mountain would not load: ' + e.message + '. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.'; $('loadbar').parentNode.hidden = true; }

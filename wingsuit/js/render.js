@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=50';
-import { spruce, fir } from './spruce.js?v=50';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=50';
+import * as S from './shaders.js?v=51';
+import { spruce, fir } from './spruce.js?v=51';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=51';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
@@ -21,6 +21,7 @@ export const MOODS = {
   gRise: { sk: 1.5, el: 24, sky: 2, src: 12.9, az: 75, turb: 1.7, haze: 6.5e-5, cl: [.54, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.1, con: 0, ts: [0, .06, .25], th: [.35, .14, -.12] },
   gSet: { sk: 1.9, el: 17, sky: 2, src: 12.9, az: 248, turb: 2.2, haze: 8.5e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: 1, exp: .33, sat: 1.1, con: 0, ts: [.05, 0, .30], th: [.55, .12, -.30] },
   gDusk: { sk: 1.5, el: 17, sky: 3, src: 7.8, az: 248, turb: 1.8, haze: 7e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .42, sat: 1.1, con: 0, ts: [.12, 0, .45], th: [.45, 0, .12] },
+  gStorm: { storm: 1, el: 47, sky: 3, src: 7.8, az: 212, turb: 2, haze: 1.5e-4, cl: [.5, .9], cy: [1900, 2700], cirrus: 0, exp: .34, sat: 1.12, con: 0, ts: [-.05, .02, .16], th: [-.02, .04, .10] },
   gNight: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 3e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1, con: 0, ts: [0, 0, 0], th: [0, 0, 0] },
   alpenglow: { sk: 1.7, el: 11, sky: 3, src: 7.8, az: 303, turb: 1.3, haze: 3.2e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .46, sat: 1.10, con: 0, ts: [.02, .05, .35], th: [.5, .06, -.12] },
 };
@@ -45,7 +46,7 @@ export class Renderer {
     this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.frame = 0; this.shadowMeshes = [];
     const t = W.tex, v = x => ({ value: x });
     this.U = { uDim: { value: 1 }, uBack: v(new THREE.Vector3()), uMouth: v([new THREE.Vector3(), new THREE.Vector3()]), uH: v(t.h), uHF: v(t.hf), uDet: v(t.det), uNoise: v(t.noise), uMask: v(t.mask), uBase: v(null), uBaseF: v(null), uShade: v(null), uSky: v(null),
-      uSun: v(V3(0, 1, 0)), uSunCol: v(V3()), uAmb: v(V3()), uBounce: v(V3()), uCam: v(V3()), uTime: v(0), uHazeK: v(5e-5), uCloudShadow: v(.5),
+      uSun: v(V3(0, 1, 0)), uSunCol: v(V3()), uAmb: v(V3()), uBounce: v(V3()), uCam: v(V3()), uTime: v(0), uHazeK: v(5e-5), uStorm: v(0), uCloudShadow: v(.5),
       uSM: v(null), uSMat: v(new THREE.Matrix4()), uSMOn: v(0) };
     this.post = { exp: 1, mb: 1, flash: 0, hurt: 0, ca: .012, desat: 0 };
     this.bakeBase(); this.buildSky(); this.buildTerrain(); this.buildTrees(); this.buildChalets(); this.buildFalls(); this.buildShadow(); this.buildPost();
@@ -66,8 +67,8 @@ export class Renderer {
     if (this.moodName === name) return; this.moodName = name; const m = this.mood = MOODS[name], U = this.U, R = Math.PI / 180, e = m.el * R, a = m.az * R;
     U.uSun.value.set(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)); const E = 22;
     const T = transmittance(2200, Math.sin(e), m.turb); U.uSunCol.value.set(...T).multiplyScalar(E / Math.PI);
-    if (!this.skyRT) { this.skyRT = this.rt(384, 192, { wrapS: THREE.RepeatWrapping, type: THREE.HalfFloatType }); this.skyMat = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.SKYLUT, uniforms: { uSun: U.uSun, uE: { value: E }, uTurb: { value: 1 } }, depthTest: false }); }
-    this.skyMat.uniforms.uTurb.value = m.turb; this.pass(this.skyMat, this.skyRT); U.uSky.value = this.skyRT.texture;
+    if (!this.skyRT) { this.skyRT = this.rt(384, 192, { wrapS: THREE.RepeatWrapping, type: THREE.HalfFloatType }); this.skyMat = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.SKYLUT, uniforms: { uSun: U.uSun, uE: { value: E }, uTurb: { value: 1 }, uGrey: { value: 0 } }, depthTest: false }); }
+    this.skyMat.uniforms.uTurb.value = m.turb; this.skyMat.uniforms.uGrey.value = m.storm ? .85 : 0; U.uStorm.value = m.storm ? 1 : 0; this.pass(this.skyMat, this.skyRT); U.uSky.value = this.skyRT.texture;
     // ambient = cosine-weighted average of the sky we just rendered
     const buf = new Uint16Array(384 * 192 * 4), amb = [0, 0, 0]; let w = 0; this.r.readRenderTargetPixels(this.skyRT, 0, 0, 384, 192, buf);
     if (!buf.some(v => v)) { const g = this.r.getContext(), F = new Float32Array(buf.length); this.r.setRenderTarget(this.skyRT); g.readPixels(0, 0, 384, 192, g.RGBA, g.FLOAT, F); F.forEach((v, i) => { buf[i] = THREE.DataUtils.toHalfFloat(clampF(v)); }); } // some phone chips only hand back full floats
@@ -76,14 +77,14 @@ export class Renderer {
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
     // skylight in photographs is far less blue than single scattering predicts
     for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .95), .60); }
-    U.uHazeK.value = m.haze; U.uCloudShadow.value = .55; { const u = this.sky.material.uniforms; u.uSkyT.value = W.tex.sky[m.sky]; u.uSkyA.value.set(a > Math.PI ? a - 2 * Math.PI : a, e, m.src * R, 0); let t = [0, 0, 0], n = 0; for (let y = 140; y < 170; y += 5) for (let x = 0; x < 384; x += 16) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) t[c] += Math.min(6, THREE.DataUtils.fromHalfFloat(buf[o + c])); n++; } const l = (t[0] * .2126 + t[1] * .7152 + t[2] * .0722) / n; u.uSkyK.value.setScalar(l * (m.sk || 1.15)); }
+    U.uHazeK.value = m.haze; U.uCloudShadow.value = m.storm ? 0 : .55; { const u = this.sky.material.uniforms; u.uSkyT.value = W.tex.sky[m.sky]; u.uSkyA.value.set(a > Math.PI ? a - 2 * Math.PI : a, e, m.src * R, 0); let t = [0, 0, 0], n = 0; for (let y = 140; y < 170; y += 5) for (let x = 0; x < 384; x += 16) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) t[c] += Math.min(6, THREE.DataUtils.fromHalfFloat(buf[o + c])); n++; } const l = (t[0] * .2126 + t[1] * .7152 + t[2] * .0722) / n; u.uSkyK.value.setScalar(l * (m.sk || 1.15)); }
     this.cloudMat.uniforms.uCl.value.set(m.cl[0], m.cl[1], 0); this.cloudMat.uniforms.uCloudY.value.set(...m.cy);
     if (!this.shadeRT) { this.shadeRT = this.rt(this.q.shade, this.q.shade); this.shadeMat = this.mat(S.FSV, S.BAKE_SHADE, {}, { depthTest: false }); }
     U.uShade.value = null; this.pass(this.shadeMat, this.shadeRT); U.uShade.value = this.shadeRT.texture;
     if (this.house) this.house.material.uniforms.uNight.value = m.el < 8 ? 1.6 : m.el < 16 ? .5 : 0;
   }
   buildSky() {
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uSkyLo: { value: V3(1, 1, 1) }, uSkyHi: { value: V3(1, 1, 1) }, uClear: { value: 1 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat(S.SKY_V, S.SKY_F, { uSkyT: { value: W.tex.sky[0] }, uSkyA: { value: new THREE.Vector4() }, uSkyK: { value: V3(1, 1, 1) }, uSkyLo: { value: V3(1, 1, 1) }, uSkyHi: { value: V3(1, 1, 1) }, uClear: { value: 1 }, uBolt: { value: new THREE.Vector4(0, 0, -1, 0) }, uSeed: { value: 0 } }, { side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth }));
     this.sky.frustumCulled = false; this.sky.renderOrder = 5; this.scene.add(this.sky);
   }
   buildTerrain() {
@@ -202,7 +203,7 @@ export class Renderer {
     this.invVP = new THREE.Matrix4(); this.prevVP = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.sp = new THREE.Vector2();
     this.cloudMat = this.mat(S.FSV, S.CLOUD_F, { uDepth: v(null), uVol: v(W.tex.vol), uInvVP: v(this.invVP), uCl: v(V3()), uCloudY: v(new THREE.Vector2()), uFrame: v(0), uSteps: v(this.q.cloud) }, { depthTest: false, depthWrite: false });
     this.beamMat = fsm(S.BEAM_F, { ...this.U, uDepth: v(null), uInvVP: v(this.invVP), uFrame: v(0), uBeam: v(.00042) }); this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)), uAO: v(0), uAR: v(new THREE.Vector2()), uSS: v(null) });
-    this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
+    this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uRain: v(new THREE.Vector4(0, .5, .5, 0)), uRT: v(0), uAsp: v(1), uDrop: v(0), uIce: v(new THREE.Vector4()), uNz: v(W.tex.noise), uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
     this.adaptMat = fsm(S.ADAPT_F, { uT: v(null), uPrev: v(null), uK: v(1) }); this.adapt = [0, 1].map(() => this.rt(1, 1)); this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
     this.finalMat = fsm(S.FINAL_F, { uFilm: v(new THREE.Vector2()), uNightG: v(0), uGog: v(0), uGS: v(new THREE.Vector2()), uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });
@@ -246,7 +247,7 @@ export class Renderer {
       const a = q.set(s.x, s.y, s.z).transformDirection(cam.matrixWorldInverse), on = P.gog ? Math.min(1, Math.max(0, (-a.z + .15) / .75)) : 0, t = on && this.finalMat.uniforms.uNightG.value < .1 ? this.sunHit(s) : 0; this.gogV = (this.gogV ?? 0) + (t * on - (this.gogV ?? 0)) * .16;
       if (-a.z > .1 && facing > .1) this.finalMat.uniforms.uGS.value.copy(this.sp).sub({ x: .5, y: .5 }).clampLength(0, 1.5).add({ x: .5, y: .5 }); else { const l = Math.hypot(a.x, a.y) || 1; this.finalMat.uniforms.uGS.value.set(.5 + a.x / l * 1.5, .5 + a.y / l * 1.5); } this.finalMat.uniforms.uGog.value = P.gog ? this.gogV : 0; }
     c = this.finalMat.uniforms; c.uScene.value = this.sharp.texture; c.uBloom.value = this.mips[0].texture; c.uRays.value = this.rays.texture; c.uDepth.value = D; c.uExp.value = m.exp * P.exp; c.uMB.value = P.mb; c.uTime.value = time % 10; c.uFlash.value = P.flash; c.uDof.value = P.dof || 0; c.uFoc.value = P.foc || 3; c.uFear.value = P.fear || 0; c.uHurt.value = P.hurt; c.uSat.value = m.sat * (1 - P.desat); c.uCon.value = m.con; c.uCA.value = P.ca; c.uAsp.value = this.w / this.h; c.uSunVis.value = vis * (this.sunV ?? 1); c.uTintS.value.set(...m.ts); c.uTintH.value.set(...m.th);
-    this.pass(this.finalMat, this.ldr); c = this.lensMat.uniforms; c.uT.value = this.ldr.texture; c.uPx.value.set(1 / this.ow, 1 / this.oh); c.uTime.value = time % 10; this.pass(this.lensMat, null);
+    this.pass(this.finalMat, this.ldr); c = this.lensMat.uniforms; c.uT.value = this.ldr.texture; c.uPx.value.set(1 / this.ow, 1 / this.oh); c.uTime.value = time % 10; c.uRT.value = time % 600; c.uAsp.value = this.w / this.h; this.pass(this.lensMat, null);
   }
-  sunHit(s) { const c = this.cam.position; for (let t = 20; t < 9000; t *= 1.25) if (height(c.x + s.x * t, c.z + s.z * t) > c.y + s.y * t) return 0; return 1; }
+  sunHit(s) { if (this.mood.storm) return 0; const c = this.cam.position; for (let t = 20; t < 9000; t *= 1.25) if (height(c.x + s.x * t, c.z + s.z * t) > c.y + s.y * t) return 0; return 1; }
 }
