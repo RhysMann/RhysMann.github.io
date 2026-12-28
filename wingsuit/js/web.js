@@ -1,4 +1,4 @@
-import { LIGHT } from './small.js?v=53';
+import { LIGHT } from './small.js?v=54';
 // Everything that differs between browsers and devices lives here.
 const UA = navigator.userAgent, num = re => { const m = UA.match(re); return m ? +m[1] : 0; };
 export const chromium = /Chrom(e|ium)\//.test(UA) && !/Edge\//.test(UA);

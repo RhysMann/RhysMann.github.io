@@ -1,22 +1,22 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=53';
-import { W, loadWorld, height } from './world.js?v=53';
-import { carve } from './canyon.js?v=53';
-import { Renderer, QUALITY, MOODS } from './render.js?v=53';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=53';
-import { Audio } from './audio.js?v=53';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=53';
-import { Intro } from './intro.js?v=53';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=53';
-import { Gorge } from './gorge.js?v=53';
-import { HD, TIMES, STAGES } from './hd.js?v=53';
-import { Props } from './props.js?v=53';
-import { Strew } from './strew.js?v=53';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=53';
-import { Open } from './open.js?v=53';
-import * as gear from './gear.js?v=53';
-import * as board from './board.js?v=53';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=53';
+import * as S from './shaders.js?v=54';
+import { W, loadWorld, height } from './world.js?v=54';
+import { carve } from './canyon.js?v=54';
+import { Renderer, QUALITY, MOODS } from './render.js?v=54';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=54';
+import { Audio } from './audio.js?v=54';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=54';
+import { Intro } from './intro.js?v=54';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=54';
+import { Gorge } from './gorge.js?v=54';
+import { HD, TIMES, STAGES } from './hd.js?v=54';
+import { Props } from './props.js?v=54';
+import { Strew } from './strew.js?v=54';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=54';
+import { Open } from './open.js?v=54';
+import * as gear from './gear.js?v=54';
+import * as board from './board.js?v=54';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=54';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -78,7 +78,7 @@ function start(id, daily) {
 function jump() { if (mode !== 'ready') return; snd.init(); const again = intro.lt >= 0; if (!again) snd.gasp(); intro.leap(); if (again) return; snd.rise(intro.span(sim)); $('ready').classList.add('leapt'); $('gl').focus({ preventScroll: true }); }
 // wherever the mouse rests when flying starts is straight ahead: it was just on a button. Moving it slides that point back to the middle of the screen
 function level() { inp.ox = inp.px; inp.oy = inp.py; inp.mx = inp.my = inp.sx = inp.sy = 0; }
-function airborne() { mode = 'play'; riv.on = true; level(); show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = true; me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov;
+function airborne() { mode = 'play'; riv.on = true; level(); show('hud'); stateT = 0; hintT = 0; acc = 0; me.obj.visible = !save.fp; /* in the goggles the eye sits inside the body */ me.body.rotation.set(0, 0, 0); camP.copy(R.cam.position); camQ.copy(R.cam.quaternion); fov = R.cam.fov;
   // fly on through the rest of this very frame, so nothing stands still while the race takes over
   const left = Math.min(.1, intro.over || 0) * PACE, h = 1 / 120, x = sim.x, y = sim.y, z = sim.z; let n = left + h; /* what is drawn runs one step behind */ for (const k in pv) pv[k] = sim[k]; while (n >= h) { n -= h; for (const k in pv) pv[k] = sim[k]; sim.step(h, 0, 0, false); } acc = n; place(n / h); camP.add(V3(me.obj.position.x - x, me.obj.position.y - y, me.obj.position.z - z)); R.cam.position.copy(camP); meS = riv.sAt(sim); riv.step(left, sim, meS); riv.pose(0, time, camP); R.post.kick = .25; snd.land(); snd.whoosh(); if (hd?.on && !qs.has('full') && hd.from) drop(); }
 // the menu flies over the finest part near the chosen start
@@ -86,10 +86,11 @@ const show0 = () => hd.from || (here ? course.len * .42 : 9560);
 const spot = () => here ? here.name : hd ? STAGES[hd.pick][0] : COURSES.find(c => c.id === sel).name;
 const whole = () => qs.has('full') || hd?.all;
 // the detailed gorges are flown one after the other: the jump cuts to the first, the end of each to the next
+let dip = 0;
 function drop(demo) {
   const P = course.pts, i = P.findIndex(p => p[3] > (demo ? show0() : hd.from)), a = P[i], b = P[i + 4]; sim.x = a[0]; sim.y = a[1]; sim.z = a[2]; sim.yaw = Math.atan2(b[0] - a[0], a[2] - b[2]); sim.gam = Math.atan2(b[1] - a[1], Math.hypot(b[0] - a[0], b[2] - a[2])); sim.bank = 0; sim.idx = i; sim.d = 99; sim.stray = false; sim.lost = 0;
   sim.gate = course.gates.findIndex(g => { let k = 0, m = 1e18; for (let j = 0; j < P.length; j += 2) { const q = (P[j][0] - g.p[0]) ** 2 + (P[j][2] - g.p[2]) ** 2; if (q < m) { m = q; k = j; } } return k > i + 4; });
-  for (const r of riv.all) { r.s = a[3] + (r.d.k === 1 ? 9 : -9); r.v = sim.v; r.ahead = null; } riv.t = 0; for (const k in pv) pv[k] = sim[k]; acc = 0; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5, .76, Math.cos(sim.yaw) * 2.5)); me.obj.rotation.set(0, 0, 0); fx.trails.forEach(t => { t.pts = []; }); R.cut = true; R.post.flash = calm ? .3 : .8;
+  for (const r of riv.all) { r.s = a[3] + (r.d.k === 1 ? 9 : -9); r.v = sim.v; r.ahead = null; } riv.t = 0; for (const k in pv) pv[k] = sim[k]; acc = 0; place(1); camP.set(sim.x, sim.y, sim.z).add(V3(-Math.sin(sim.yaw) * 2.5, .76, Math.cos(sim.yaw) * 2.5)); me.obj.rotation.set(0, 0, 0); fx.trails.forEach(t => { t.pts = []; }); R.cut = true; dip = 1; // a film cut: down to black and up again, never a flash
 }
 let line = -1; const LINES = [[2.6, 'Breathe.'], [7, "Don't look down."], [12, 'You can still walk away.'], [18, 'Nobody walks away.'], [24, '']];
 function ready(dt) {
@@ -327,7 +328,8 @@ export function frame(ms, forced) {
   if (dt || forced) { if (rdy) { R.post.mb = 0; ready(dt); } else if (demo) cinema(dt); else if (sim.state === 'fly') fpOn() ? goggles(dt) : chase(dt); else endCam(dt); } if (paused) R.post.mb = 0;
   if (gRun && ghost.obj.visible) { const u = sim.t * 10, i = Math.floor(u), a = gRun[i], b = gRun[i + 1]; if (a && b && !demo) { const t = u - i, l = k => lerp(a[k], b[k], t); ghost.obj.position.set(l(0), l(1), l(2)); E.set(l(4) / 100 + .1, -l(3) / 100, -l(5) / 100); ghost.obj.quaternion.setFromEuler(E); const near = ghost.obj.position.distanceTo(R.cam.position); ghost.u.uGhost.value = clamp((near - 3) / 7, 0, .9); } else ghost.obj.position.y = -1e4; }
   const su = fx.streak.material.uniforms, vf = clamp((sim.v - 38) / 55, 0, 1); su.uVel.value.set(Math.sin(sim.yaw), Math.tan(sim.gam), -Math.cos(sim.yaw)); su.uLen.value = .5 + vf * 6 + sim.boosting * 9; su.uA.value = demo || rdy || sim.state !== 'fly' ? 0 : vf * .05 + sim.boosting * .08; su.uCol.value.setScalar(.5 / R.mood.exp / 3);
-  R.tight = mode === 'ready' && intro.lt < .8; const hot = mode === 'ready' ? Math.min(1, intro.t / 16) : 0; dread(dt); intro.tick(dt); const pulse = snd.dread(dt, mode === 'ready' ? (intro.lt < 0 ? .45 + hot * .55 : .2) : mode === 'over' || sim.state === 'crash' ? .3 : fear, mode === 'ready' && intro.lt < 0 ? 1 : 0, paused || mode === 'menu' ? 0 : 1); R.post.fear = calm ? fear * .4 : mode === 'ready' ? .30 + hot * .25 + pulse * .22 : fear * (.72 + pulse * .28);
+  R.tight = mode === 'ready' && intro.lt < .8; const hot = mode === 'ready' ? Math.min(1, intro.t / 16) : 0; dread(dt); intro.tick(dt); const pulse = snd.dread(dt, mode === 'ready' ? (intro.lt < 0 ? .45 + hot * .55 : .2) : mode === 'over' || sim.state === 'crash' ? .3 : fear, mode === 'ready' && intro.lt < 0 ? 1 : 0, paused || mode === 'menu' ? 0 : 1); { const to = calm ? fear * .4 : mode === 'ready' ? .30 + hot * .25 + pulse * .22 : fear * (.72 + pulse * .28), was = R.post.fear || 0; R.post.fear = mode === 'play' && to < was ? was + (to - was) * (1 - Math.exp(-dt * 2.2)) : to; } // the dark edges of the ledge lift slowly once you fly
+  { const w = mode === 'ready' && intro.lt > 0 && hd?.on && hd.from && !qs.has('full') && intro.pilots[0].way, near = w ? 1 - (w.end - intro.lt) / .45 : mode === 'play' && hd?.on && !whole() && sim.state === 'fly' ? 1 - (hd.end - sim.along) / 110 : 0; dip = Math.max(dip * Math.exp(-dt * 4.5), clamp(near, 0, 1)); if (dip < .004) dip = 0; R.lensMat.uniforms.uDip.value = dip; }
   fx.update(dt, sim, live && sim.state === 'fly'); if (mode === 'ready') me.sh.visible = me.obj.visible; else me.sh.visible = true; me.sync(); if (live) hud(dt);
   snd.flight(rdy ? intro.speed || 0 : sim.v, sim.prox, .4 + .6 * sim.boosting, paused ? 0 : sim.state === 'fly' ? (rdy ? (intro.lt > 0 ? 1 : 0) : demo ? .25 : 1) : .12); snd.tick(mode === 'pause' ? 'pause' : rdy ? 'ledge' : mode === 'over' ? 'over' : live ? sim.state === 'crash' ? 'crash' : sim.state === 'done' ? 'done' : 'race' : 'menu', live ? 1 - Math.min(1, fear * 1.6) : 1, clamp(sim.boosting * .6 + sim.prox * .4 + sim.heat / 14, 0, 1), dt || .016);
   { const c = R.cam.position; const at = Math.min(sim ? sim.idx : 0, gorge.find(c.x, c.z)); gorge.update(at); if (hd) { hdF = hd.on && !R.tight && hd.inside > 0 ? me.obj.position.clone().add(V3(Math.sin(sim.yaw), 0, -Math.cos(sim.yaw)).multiplyScalar(70)) : null; hd.update(R.cam, hdF, sim ? sim.along || 0 : 0); props.stone.uniforms.uGK.value = hd.uK.value; if (sim) { hd.lightUp(me.u, me.obj.position, mode === 'play' || demo ? sim.along || 0 : 0); for (const r of riv.all) hd.lightUp(r.f.u, r.f.obj.position, r.f.obj.visible && mode === 'play' ? r.s : 0); } } strew.update(at); strew.thin(R.scale < .7 ? .45 : R.scale < .85 ? .7 : 1); props.update(c.x, c.z); }
