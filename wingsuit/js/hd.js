@@ -1,9 +1,9 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=50';
-import { W, height } from './world.js?v=50';
-import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=50';
+import * as S from './shaders.js?v=51';
+import { W, height } from './world.js?v=51';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=51';
 
 const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
@@ -20,6 +20,7 @@ export const TIMES = {
   noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], ice: [[.9, 1.02, 1.42], [.84, .98, 2.9], .64], e: .74, open: .40, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, open: .30, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
+  storm: { name: 'Storm', mood: 'gStorm', bake: 'noon', storm: 1, pw: .3, sun: [5.6, 6.2, 7.0], sky: [6.4, 7.6, 9.2], bnc: [6.2, 6.6, 7.0], ice: [[.92, 1, 1.08], [.92, 1, 1.12], .78], e: .62, open: .21 },
   moon: { name: 'Night', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
 const FRAME = /* glsl */`
@@ -270,7 +271,7 @@ export class HD {
   ahead() { if (this.busyA) return; const id = this.after(), n = this.secs[id]; if (!id || n && n.lit === this.now) return; this.busyA = true; this.section(id).then(o => this.lighten(o)).catch(() => new Promise(r => setTimeout(r, 8000))).finally(() => { this.busyA = false; }); }
   async time(k) { if (!TIMES[k]) k = 'noon'; if (k === this.now) return; const was = this.now; this.now = k; try { await this.lighten(this.cur); } catch (e) { this.now = was; throw e; } this.uSL.value.set(...TIMES[k].sun); this.relit?.(); }
   // the game's own sun and sky take the same colours, for pilots, haze and trees
-  tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (t.plain) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
+  tint() { const t = TIMES[this.now], U = this.R.U, S = this.R.sky.material.uniforms; S.uSkyLo.value.set(...t.lo || [1, 1, 1]); S.uSkyHi.value.set(...t.hi || [1, 1, 1]); if (t.plain) return; const c = U.uSunCol.value, k = this.K = (c.x * .3 + c.y * .59 + c.z * .11) / (t.sun[0] * .3 + t.sun[1] * .59 + t.sun[2] * .11) * (t.pw || 1); c.set(...t.sun).multiplyScalar(k); U.uAmb.value.set(...t.sky).multiplyScalar(k * 1.1); U.uBounce.value.set(...t.sun).multiplyScalar(k * .05); }
   // light for one pilot: the eight measured points round it, blended
   lightUp(u, p, s) {
     const k = this.on ? Math.min(1, Math.max(0, Math.min((s - this.s0 + 60) / 60, (this.s1 + 20 - s) / 60))) : 0; u.uLK.value = k; if (!k) return;
