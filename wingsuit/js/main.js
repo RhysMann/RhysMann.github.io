@@ -1,23 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=60';
-import { W, loadWorld, height } from './world.js?v=60';
-import { carve } from './canyon.js?v=60';
-import { Renderer, QUALITY, MOODS } from './render.js?v=60';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=60';
-import { Audio } from './audio.js?v=60';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=60';
-import { Wet } from './wet.js?v=60';
-import { Intro } from './intro.js?v=60';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=60';
-import { Gorge } from './gorge.js?v=60';
-import { HD, TIMES, STAGES } from './hd.js?v=60';
-import { Props } from './props.js?v=60';
-import { Strew } from './strew.js?v=60';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=60';
-import { Open } from './open.js?v=60';
-import * as gear from './gear.js?v=60';
-import * as board from './board.js?v=60';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=60';
+import * as S from './shaders.js?v=61';
+import { W, loadWorld, height } from './world.js?v=61';
+import { carve } from './canyon.js?v=61';
+import { Renderer, QUALITY, MOODS } from './render.js?v=61';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=61';
+import { Audio } from './audio.js?v=61';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=61';
+import { Wet } from './wet.js?v=61';
+import { Intro } from './intro.js?v=61';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=61';
+import { Gorge } from './gorge.js?v=61';
+import { HD, TIMES, STAGES } from './hd.js?v=61';
+import { Props } from './props.js?v=61';
+import { Strew } from './strew.js?v=61';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=61';
+import { Open } from './open.js?v=61';
+import * as gear from './gear.js?v=61';
+import * as board from './board.js?v=61';
+import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=61';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -71,7 +71,7 @@ function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !sa
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
 function start(id, daily) {
   snd.init(); const again = mode === 'over' || mode === 'play'; load(id, daily); newSim(); mode = 'ready'; show('ready'); save.plays++; persist();
-  riv.set(course); for (const r of riv.all) { const F = riv.frame(r.s); r.f.goal = V3(F.a[0] - F.dz * r.x, F.a[1] + .3, F.a[2] + F.dx * r.x); } rank = 2; draft = 0; intro.set(course, !again); const L = W.ledges[id], end = course.pts[course.pts.length - 1]; $('rname').textContent = daily ? 'Daily jump' : course.def.name; $('rsub').textContent = `${fmt(L[1])} m up. ${fmt(L[1] - end[1])} m of air below you. Three jump, one wins.`; $('ready').classList.toggle('quick', again); $('ready').classList.remove('leapt'); $('rline').textContent = ''; line = -1; fear = 0; fallAt = 900; canyon = false; gaps = 0; $('gl').focus({ preventScroll: true });
+  riv.on = false; /* nobody flies until you jump */ riv.set(course); for (const r of riv.all) { const F = riv.frame(r.s); r.f.goal = V3(F.a[0] - F.dz * r.x, F.a[1] + .3, F.a[2] + F.dx * r.x); } rank = 2; draft = 0; intro.set(course, !again); const L = W.ledges[id], end = course.pts[course.pts.length - 1]; $('rname').textContent = daily ? 'Daily jump' : course.def.name; $('rsub').textContent = `${fmt(L[1])} m up. ${fmt(L[1] - end[1])} m of air below you. Three jump, one wins.`; $('ready').classList.toggle('quick', again); $('ready').classList.remove('leapt'); $('rline').textContent = ''; line = -1; fear = 0; fallAt = 900; canyon = false; gaps = 0; $('gl').focus({ preventScroll: true });
   const key = daily ? 'd' + daily.key : id; gRun = ghosts[key] || null; if (!save.ghost) gRun = null; ghost.obj.visible = !!gRun; const b = daily ? save.daily[daily.key] : save.best[id]; $('best').textContent = b ? 'Best ' + fmt(b) : daily ? 'Daily jump: tighter gates' : 'Set your first score';
   hintT = 0; camP.set(sim.x, sim.y + 4, sim.z).add(V3(-Math.sin(sim.yaw) * 9, 1, Math.cos(sim.yaw) * 9)); R.post.flash = calm ? 0 : .7; inp.mx = inp.my = 0; inp.useMouse = false;
 }
