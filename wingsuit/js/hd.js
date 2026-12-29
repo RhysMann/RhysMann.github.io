@@ -1,9 +1,9 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=62';
-import { W, height } from './world.js?v=62';
-import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=62';
+import * as S from './shaders.js?v=63';
+import { W, height } from './world.js?v=63';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=63';
 
 const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
@@ -20,7 +20,7 @@ export const TIMES = {
   noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], ice: [[.9, 1.02, 1.42], [.84, .98, 2.9], .64], e: .74, open: .40, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, open: .30, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
-  late: { name: 'Golden hour', mood: 'gLate', bake: 'set', sun: [62, 41, 21], sky: [3.0, 4.3, 7.0], ice: [[.92, 1, 1.12], [.92, 1, 1.5], .66], e: .56, open: .40, dim: .9, lo: [1.0, .97, .90], hi: [.62, .84, 1.15] },
+  late: { name: 'Golden hour', punch: 1, mood: 'gLate', bake: 'set', sun: [53, 49, 43], sky: [6.0, 7.0, 8.6], ice: [[.92, 1, 1.12], [.92, 1, 1.5], .66], e: .64, open: .40, dim: .9, lo: [1.0, 1.0, .97], hi: [.86, 1.02, 1.08] },
   storm: { name: 'Storm', mood: 'gStorm', bake: 'noon', storm: 1, pw: .09, sun: [5.6, 6.2, 7.0], sky: [6.4, 7.6, 9.2], bnc: [6.2, 6.6, 7.0], ice: [[.92, 1, 1.08], [.92, 1, 1.12], .78], e: .62, open: .21 },
   moon: { name: 'Night', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
@@ -297,7 +297,7 @@ export class HD {
     this.id = id; this.on = id === 'jungfrau' && !!this.P; this.group.visible = this.shade.visible = this.on; const G = W.gorge.jungfrau, P = W.lines.jungfrau; let a = 0, b = 0; if (this.on) { a = P.findIndex(p => p[3] > this.s0); b = P.findIndex(p => p[3] > this.s1); G.room = { d: this.room, s0: this.M.s0, a: this.s0, b: this.s1, n: this.M.room }; } else delete G.room; this.gorge.u.uHD.value.set(a, b);
   }
   update(cam, focus, s) {
-    const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.finalMat.uniforms.uNightG.value = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld(); this.uK.value = this.R.U.uSunCol.value.y / this.uSL.value.y; this.R.finalMat.uniforms.uNightG.value = TIMES[this.now].night || 0;
+    const F = this.R.finalMat.uniforms.uFilm.value; if (!this.on) { F.x = 0; this.R.finalMat.uniforms.uNightG.value = 0; this.R.U.uDim.value = 1; return; } cam.updateMatrixWorld(); this.uK.value = this.R.U.uSunCol.value.y / this.uSL.value.y; this.R.finalMat.uniforms.uNightG.value = TIMES[this.now].night || 0; this.R.finalMat.uniforms.uPunch.value = TIMES[this.now].punch || 0;
     { const m = this.inside = Math.min(1, Math.max(0, Math.min((s - this.s0 + 70) / 90, (this.s1 + 20 - s) / 90))); const k = m * m * (3 - 2 * m), T = TIMES[this.now], open = T.open || OPEN; F.set(1, T.e / this.uK.value * (k ? this.eye(s) * k + open * (1 - k) : open)); this.R.U.uDim.value = 1 - .30 * k; }
     const n = [0, 0, 0, 0], top = this.R.quality === 'high', lo = this.R.quality === 'low'; this.mx.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.mx); for (const s of this.sets) for (const l of s) if (l) l.n = 0; const sp = this.sp ||= new THREE.Sphere();
     const put = (e, p) => { const A = e.g.attributes.iA.array, B = e.g.attributes.iB.array, i = e.n++ * 4; A[i] = p.s; A[i + 1] = p.h; A[i + 2] = p.sc; A[i + 3] = p.m ? -1 : 1; B[i] = 0; B[i + 1] = p.sd; B[i + 2] = p.b; B[i + 3] = p.lean; }, flush = e => { e.g.instanceCount = e.n; e.o.visible = e.n > 0; if (e.n) for (const k of ['iA', 'iB']) { const A = e.g.attributes[k]; A.clearUpdateRanges(); A.addUpdateRange(0, e.n * 4); A.needsUpdate = true; } };
