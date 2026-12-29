@@ -19,7 +19,9 @@ if 'ground' in PARTS:
     for t in under('/Game/Ground', unreal.Texture2D):
         k = t.get_name()[-1]; t.set_editor_property('srgb', k == 'd'); t.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_NORMALMAP if k == 'n' else unreal.TextureCompressionSettings.TC_DEFAULT if k == 'd' else unreal.TextureCompressionSettings.TC_MASKS); t.set_editor_property('lod_group', unreal.TextureGroup.TEXTUREGROUP_WORLD)
     save('/Game/Ground'); say('ground', len(under('/Game/Ground', unreal.Texture2D))); tidy()
-if 'pilot' in PARTS: imp([(R + '/Data/pilot.glb', '/Game/Pilot')]); nanite('/Game/Pilot'); save('/Game/Pilot'); say('pilot', EL.list_assets('/Game/Pilot', True)); tidy()
+if 'pilot' in PARTS:
+    if EL.does_directory_exist('/Game/Pilot'): EL.delete_directory('/Game/Pilot')
+    imp([(R + '/Data/pilot.glb', '/Game/Pilot'), (R + '/Data/suit.png', '/Game/Pilot')]); nanite('/Game/Pilot'); save('/Game/Pilot'); say('pilot', EL.list_assets('/Game/Pilot', True)); tidy()
 if 'terrain' in PARTS:
     F = sorted(glob.glob(I + 'terrain/*.glb'))
     for k in range(0, len(F), 16): imp([(f, '/Game/Terrain') for f in F[k:k + 16]]); say('land', k); tidy()
@@ -74,10 +76,11 @@ float ksn=smoothstep(-160.,160.,h-2620.+m1*700.)*smoothstep(.52,.72,n.z+m1*.2); 
     alb = g.hlsl(body + 'float3 c=lerp(turf,sd*float3(.60,.56,.45),ks); c=lerp(c,rock,kc); c=lerp(c,wd,ksn); return c;', a); g.out(alb, P.MP_BASE_COLOR)
     nrm = g.hlsl(body + 'float3 t=lerp(lerp(gn,mn,.45),sn,ks); t.xy*=1.-.8*smoothstep(4000.,30000.,D); t=lerp(t,wn*float3(.6,.6,1.),ksn*(1.-kc)); float3 flat_=normalize(float3(n.xy+t.xy*n.z*1.1,n.z)); float3 X=qx+float3(ex.xy,0)*(1.-far1), Y=qy+float3(ey.xy,0)*(1.-far1); float3 rx=float3(0,X.x,-X.y), ry=float3(Y.x,0,-Y.y); float3 r=normalize(n+(rx*b.x+ry*b.y)*1.2); return normalize(lerp(flat_,r,kc));', a); g.out(nrm, P.MP_NORMAL)
     g.out(g.hlsl(body + 'return lerp(lerp(.88,.78,max(kc,ks)),.62,ksn);', a, 'CMOT_FLOAT1'), P.MP_ROUGHNESS); g.out(g.c(.25), P.MP_SPECULAR); g.done(); say('land', ME.get_statistics(g.m).num_pixel_shader_instructions)
-    for name, ro, sp in (('M_Cloth', .78, .3), ('M_Shell', .22, .5), ('M_Visor', .05, 1)): g = G(name); g.m.set_editor_property('used_with_nanite', True); g.out(g.hlsl('float3 c=pow(saturate(C),2.2);' + (' c=lerp(c,.022,smoothstep(.12,.3,min(c.r,min(c.g,c.b))));' if name == 'M_Cloth' else '') + ' return c;', dict(C=(g.n('VertexColor'), ''))), P.MP_BASE_COLOR); g.out(g.c(ro), P.MP_ROUGHNESS); g.out(g.c(sp), P.MP_SPECULAR); g.done()
+    for name, ro, sp in (('M_Cloth', .78, .3), ('M_Shell', .22, .5), ('M_Visor', .05, 1)): g = G(name); g.m.set_editor_property('used_with_nanite', True); g.out(g.hlsl('float3 c=pow(saturate(C),2.2);' + ' return c;', dict(C=(g.n('VertexColor'), ''))), P.MP_BASE_COLOR); g.out(g.c(ro), P.MP_ROUGHNESS); g.out(g.c(sp), P.MP_SPECULAR); g.done()
+    g = G('M_Suit'); g.m.set_editor_property('used_with_nanite', True); sx = g.n('TextureSample', texture=EL.load_asset('/Game/Pilot/suit'), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR); g.out(g.hlsl('return S*pow(saturate(C),2.2);', dict(S=(sx, 'RGB'), C=(g.n('VertexColor'), ''))), P.MP_BASE_COLOR); g.out(g.c(.52), P.MP_ROUGHNESS); g.out(g.c(.4), P.MP_SPECULAR); g.done()
     for name, col in (('M_RingA', (.75, .11, .012)), ('M_RingB', (.8, .8, .78))): g = G(name); g.m.set_editor_property('used_with_instanced_static_meshes', True); g.out(g.c(col), P.MP_BASE_COLOR); g.out(g.c(tuple(15000 * v for v in col)), P.MP_EMISSIVE_COLOR); g.out(g.c(.45), P.MP_ROUGHNESS); g.done()
     for m in under('/Game/Pilot', unreal.StaticMesh):
-        for k, s in enumerate(m.get_editor_property('static_materials')): m.set_material(k, EL.load_asset('/Game/Mat/' + dict(cloth='M_Cloth', shell='M_Shell', visor='M_Visor').get(str(s.get_editor_property('material_slot_name')).lower(), 'M_Cloth')))
+        for k, s in enumerate(m.get_editor_property('static_materials')): m.set_material(k, EL.load_asset('/Game/Mat/' + dict(suit='M_Suit', cloth='M_Cloth', shell='M_Shell', visor='M_Visor').get(str(s.get_editor_property('material_slot_name')).lower(), 'M_Cloth')))
     save('/Game/Pilot')
 if 'skins' in PARTS:  # the scanner's own pictures on every plant and rock
     import json
