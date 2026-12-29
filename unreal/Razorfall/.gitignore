@@ -1,0 +1,8 @@
+Import/
+Content/
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Data/land.r16
+__pycache__/
