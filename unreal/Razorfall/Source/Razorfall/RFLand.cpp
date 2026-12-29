@@ -9,6 +9,7 @@
 #include "Components/VolumetricCloudComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Math/RandomStream.h"
 #include "Misc/FileHelper.h"
@@ -59,7 +60,7 @@ void ARFLand::Light()
 {
 	auto* Sun = Add<UDirectionalLightComponent>(this); Sun->SetMobility(EComponentMobility::Movable); Sun->SetWorldRotation(FRotator(-41, 24, 0)); Sun->Intensity = 100000; Sun->LightSourceAngle = .53; Sun->bAtmosphereSunLight = true; Sun->bCastCloudShadows = true; Sun->CloudShadowStrength = .75; Sun->DynamicShadowDistanceMovableLight = 60000; Sun->RegisterComponent();
 	auto* Air = Add<USkyAtmosphereComponent>(this); Air->SetMobility(EComponentMobility::Movable); Air->RegisterComponent();
-	auto* Cloud = Add<UVolumetricCloudComponent>(this); Cloud->LayerBottomAltitude = 4.2; Cloud->LayerHeight = 5.5; if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))) { Cloud->Material = M; TArray<FMaterialParameterInfo> Is; TArray<FGuid> Gs; M->GetAllScalarParameterInfo(Is, Gs); for (const auto& I : Is) { float V = 0; M->GetScalarParameterValue(I, V); UE_LOG(LogTemp, Display, TEXT("RF cloud %s %f"), *I.Name.ToString(), V); } } Cloud->ViewSampleCountScale = .5; Cloud->ShadowViewSampleCountScale = .35; Cloud->ReflectionViewSampleCountScaleValue = .2; Cloud->ShadowReflectionViewSampleCountScaleValue = .2; Cloud->RegisterComponent();
+	auto* Cloud = Add<UVolumetricCloudComponent>(this); Cloud->LayerBottomAltitude = 4.2; Cloud->LayerHeight = 5.5; if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineSky/VolumetricClouds/m_SimpleVolumetricCloud_Inst.m_SimpleVolumetricCloud_Inst"))) { Cloud->Material = M; TArray<FMaterialParameterInfo> Is; TArray<FGuid> Gs; M->GetAllScalarParameterInfo(Is, Gs); for (const auto& I : Is) { float V = 0; M->GetScalarParameterValue(I, V); UE_LOG(LogTemp, Display, TEXT("RF cloud %s %f"), *I.Name.ToString(), V); } } if (Cloud->Material) { auto* I = UMaterialInstanceDynamic::Create(Cloud->Material, this); I->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), .02f); I->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), .013f); Cloud->Material = I; } Cloud->ViewSampleCountScale = .5; Cloud->ShadowViewSampleCountScale = .35; Cloud->ReflectionViewSampleCountScaleValue = .2; Cloud->ShadowReflectionViewSampleCountScaleValue = .2; Cloud->RegisterComponent();
 	auto* Sky = Add<USkyLightComponent>(this); Sky->SetMobility(EComponentMobility::Movable); Sky->bRealTimeCapture = true; Sky->Intensity = 1.5; Sky->RegisterComponent();
 	auto* Fog = Add<UExponentialHeightFogComponent>(this); Fog->SetWorldLocation(U(0, 1400, 0)); Fog->FogDensity = .008; Fog->FogHeightFalloff = .02; Fog->SetVolumetricFog(true); Fog->SetVolumetricFogDistance(30000); Fog->RegisterComponent();
 	auto* PP = Add<UPostProcessComponent>(this); PP->bUnbound = true; FPostProcessSettings& P = PP->Settings; P.bOverride_AutoExposureMethod = true; P.AutoExposureMethod = AEM_Histogram; P.bOverride_AutoExposureMinBrightness = P.bOverride_AutoExposureMaxBrightness = true; P.AutoExposureMinBrightness = 13; P.AutoExposureMaxBrightness = 15.5; P.bOverride_AutoExposureBias = true; P.AutoExposureBias = .3;
