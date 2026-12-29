@@ -7,8 +7,11 @@ def imp(files):
     for f, d in files: t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = False; ts.append(t)
     AT.import_asset_tasks(ts)
 def under(p, c): return [a for a in (EL.load_asset(x) for x in EL.list_assets(p, True)) if isinstance(a, c)]
-def nanite(p, keep=0):
-    for m in under(p, unreal.StaticMesh): s = m.get_editor_property('nanite_settings'); s.enabled = True; s.fallback_percent_triangles = .02; s.set_editor_property('preserve_area', True) if keep else None; m.set_editor_property('nanite_settings', s)
+def nanite(p, keep=0, field=True):
+    LIB = unreal.EditorStaticMeshLibrary
+    for m in under(p, unreal.StaticMesh):
+        if not field: b = LIB.get_lod_build_settings(m, 0); b.set_editor_property('distance_field_resolution_scale', 0); LIB.set_lod_build_settings(m, 0, b)
+        s = m.get_editor_property('nanite_settings'); s.enabled = True; s.fallback_percent_triangles = .02; s.set_editor_property('preserve_area', True) if keep else None; m.set_editor_property('nanite_settings', s)
 def save(p): EL.save_directory(p, only_if_is_dirty=False, recursive=True)
 def tidy(): unreal.SystemLibrary.collect_garbage()
 if 'ground' in PARTS:
@@ -19,8 +22,8 @@ if 'ground' in PARTS:
 if 'pilot' in PARTS: imp([(R + '/Data/pilot.glb', '/Game/Pilot')]); nanite('/Game/Pilot'); save('/Game/Pilot'); say('pilot', EL.list_assets('/Game/Pilot', True)); tidy()
 if 'terrain' in PARTS:
     F = sorted(glob.glob(I + 'terrain/*.glb'))
-    for k in range(0, len(F), 16): imp([(f, '/Game/Terrain') for f in F[k:k + 16]]); tidy()
-    nanite('/Game/Terrain'); save('/Game/Terrain'); say('terrain', len(under('/Game/Terrain', unreal.StaticMesh)), 'of', len(F)); tidy()
+    for k in range(0, len(F), 16): imp([(f, '/Game/Terrain') for f in F[k:k + 16]]); say('land', k); tidy()
+    nanite('/Game/Terrain', 0, False); save('/Game/Terrain'); say('terrain', len(under('/Game/Terrain', unreal.StaticMesh)), 'of', len(F)); tidy()
 if 'scans' in PARTS:
     for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')): kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; imp([(f, d)]); nanite(d, kind in ('grass', 'shrub', 'tree')); save(d); say(kind, n, [(m.get_name(), round(m.get_bounding_box().max.z - m.get_bounding_box().min.z)) for m in under(d, unreal.StaticMesh)]); tidy()
 if 'mats' in PARTS:  # materials

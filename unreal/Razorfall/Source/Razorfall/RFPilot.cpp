@@ -28,7 +28,7 @@ FRFPoint ARFPilot::At(double A) const { int32 I = Idx; const auto& L = Land->Lin
 
 void ARFPilot::Start(ARFLand* L)
 {
-	Land = L; if (!Body->GetStaticMesh()) Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Pilot/pilot.pilot"))); Idx = 0; while (L->Line[Idx].S < L->From) Idx++; const FRFPoint P = L->Line[Idx], Q = L->Line[Idx + 6];
+	Land = L; if (!Body->GetStaticMesh()) Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Pilot/pilot/StaticMeshes/pilot.pilot"))); Idx = 0; while (L->Line[Idx].S < L->From) Idx++; const FRFPoint P = L->Line[Idx], Q = L->Line[Idx + 6];
 	X = P.X; Y = P.Y; Z = P.Z; Yaw = CamYaw = FMath::Atan2(Q.X - P.X, -(Q.Z - P.Z)); Gam = FMath::Atan2(Q.Y - P.Y, FMath::Sqrt(FMath::Square(Q.X - P.X) + FMath::Square(Q.Z - P.Z))); Bank = 0; V = 156; T = Burn = Boost = Clock = Dead = 0; State = 0; Hits = 0; Charge = RINGS; Eye = FVector::ZeroVector; Ring = 0; S = P.S;
 	while (Ring < L->Rings.Num() && [&] { double B = 1e18, A = 0; for (const FRFPoint& O : L->Line) { const double D = FMath::Square(O.X - L->Rings[Ring].X) + FMath::Square(O.Z - L->Rings[Ring].Z); if (D < B) { B = D; A = O.S; } } return A < S + 30; }()) Ring++;
 	const TCHAR* C = FCommandLine::Get(); bBot = FParse::Param(C, TEXT("RFBot")); FString Sh; if (Shots.IsEmpty() && FParse::Value(C, TEXT("RFShots="), Sh, false)) { TArray<FString> A; Sh.ParseIntoArray(A, TEXT(",")); for (const FString& E : A) Shots.Add(FCString::Atod(*E)); FParse::Value(C, TEXT("RFDir="), ShotDir); }
