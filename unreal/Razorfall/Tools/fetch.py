@@ -12,7 +12,7 @@ def save(job):
 jobs = []
 for kind, names in MODELS.items():
     for n in names:
-        g = json.loads(get('https://api.polyhaven.com/files/' + n))['gltf']['2k']['gltf']; d = f'{R}scans/{kind}/{n}/'; jobs.append((g['url'], g['md5'], d + n + '.gltf')); jobs += [(f['url'], f['md5'], d + p) for p, f in g['include'].items()]
+        al = json.loads(get('https://api.polyhaven.com/files/' + n)); g = al['gltf']['2k']['gltf']; jobs += [(q['url'], q['md5'], f'{R}scans/{kind}/{n}/alpha/{n}_alpha.jpg') for k, v in al.items() if k in ('Alpha', 'twigs_alpha') for q in [v['2k']['jpg']]]; d = f'{R}scans/{kind}/{n}/'; jobs.append((g['url'], g['md5'], d + n + '.gltf')); jobs += [(f['url'], f['md5'], d + p) for p, f in g['include'].items()]
 for n in GROUND:
     f = json.loads(get('https://api.polyhaven.com/files/' + n))
     for k, s in (('Diffuse', 'd'), ('nor_dx', 'n'), ('Rough', 'r'), ('Displacement', 'h')): q = f[k]['4k' if s in 'dn' else '2k']['jpg' if s != 'h' or 'jpg' in f[k]['2k'] else 'png']; jobs.append((q['url'], q['md5'], f'{R}ground/{n}_{s}.' + q['url'].rsplit('.', 1)[1]))

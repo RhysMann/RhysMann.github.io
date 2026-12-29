@@ -89,16 +89,16 @@ if 'skins' in PARTS:  # the scanner's own pictures on every plant and rock
         d = g.n('TextureSampleParameter2D', parameter_name='D', texture=d0, sampler_type=ST.SAMPLERTYPE_COLOR); n = g.n('TextureSampleParameter2D', parameter_name='N', texture=n0, sampler_type=ST.SAMPLERTYPE_NORMAL); r = g.n('TextureSampleParameter2D', parameter_name='R', texture=r0, sampler_type=ST.SAMPLERTYPE_MASKS); q = g.n('PerInstanceRandom')
         col = g.hlsl('float l=dot(D,float3(.3,.6,.1)); float3 c=D*(.75+.5*R);' + (' c*=lerp(float3(.75,1.05,.65),float3(1.45,1.02,.55),smoothstep(.45,.95,frac(R*7.3)));' if leaf else ' c=lerp(c,l*float3(1.04,1.,.93),.35)*1.15;') + ' return c;', dict(D=(d, 'RGB'), R=q)); g.out(col, P.MP_BASE_COLOR)
         g.out(g.hlsl('return normalize(float3(N.x,-N.y,N.z));', dict(N=(n, 'RGB'))), P.MP_NORMAL); g.out(g.hlsl('return clamp(R.g,.35,1.);', dict(R=(r, 'RGB')), 'CMOT_FLOAT1'), P.MP_ROUGHNESS); g.out(g.c(.3), P.MP_SPECULAR)
-        if leaf: g.out(d, P.MP_OPACITY_MASK, 'A'); g.out(g.hlsl('return C*float3(.75,.9,.35);', dict(C=col)), P.MP_SUBSURFACE_COLOR)
+        if leaf: al = g.n('TextureSampleParameter2D', parameter_name='A', texture=r0, sampler_type=ST.SAMPLERTYPE_MASKS); g.out(al, P.MP_OPACITY_MASK, 'R'); g.out(g.hlsl('return C*float3(.75,.9,.35);', dict(C=col)), P.MP_SUBSURFACE_COLOR)
         g.done()
     for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')):
-        kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; J = json.load(open(f)); made = {}; tex = {t.get_name(): t for t in under(d, unreal.Texture2D)}
+        kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; J = json.load(open(f)); made = {}; H = os.path.dirname(f); imp([(x, d + '/Pics') for x in sorted(glob.glob(H + '/textures/*') + glob.glob(H + '/alpha/*'))]); tex = {t.get_name(): t for t in under(d + '/Pics', unreal.Texture2D)}; cut = tex.get(n + '_alpha')
         pic = lambda t: tex.get(os.path.splitext(os.path.basename(J['images'][J['textures'][t['index']]['source']]['uri']))[0]) if t else None
         for k in J['materials']:
-            b = k.get('pbrMetallicRoughness', {}); x = dict(D=pic(b.get('baseColorTexture')), N=pic(k.get('normalTexture')), R=pic(b.get('metallicRoughnessTexture'))); leaf = k.get('alphaMode', 'OPAQUE') != 'OPAQUE' or kind == 'grass'; nm = 'MI_' + k['name'].replace('.', '_').replace(' ', '_')
+            b = k.get('pbrMetallicRoughness', {}); x = dict(D=pic(b.get('baseColorTexture')), N=pic(k.get('normalTexture')), R=pic(b.get('metallicRoughnessTexture'))); leaf = bool(cut) and 'branches' not in k['name']; x['A'] = cut if leaf else None; nm = 'MI_' + k['name'].replace('.', '_').replace(' ', '_')
             if EL.does_asset_exist(f'{d}/{nm}'): EL.delete_asset(f'{d}/{nm}')
             for key, t in x.items():
-                if t: t.set_editor_property('srgb', key == 'D'); t.set_editor_property('compression_settings', getattr(unreal.TextureCompressionSettings, dict(D='TC_DEFAULT', N='TC_NORMALMAP', R='TC_MASKS')[key]))
+                if t: t.set_editor_property('srgb', key == 'D'); t.set_editor_property('compression_settings', getattr(unreal.TextureCompressionSettings, dict(D='TC_DEFAULT', N='TC_NORMALMAP', R='TC_MASKS', A='TC_MASKS')[key]))
             i = AT.create_asset(nm, d, unreal.MaterialInstanceConstant, MI); ME.set_material_instance_parent(i, EL.load_asset('/Game/Mat/' + ('M_Leaf' if leaf else 'M_Rock'))); [ME.set_material_instance_texture_parameter_value(i, key, t) for key, t in x.items() if t]; ME.update_material_instance(i); made[k['name']] = i; say('skin', n, k['name'], k.get('alphaMode'), {a: t.get_name() if t else None for a, t in x.items()})
         for m in under(d, unreal.StaticMesh):
             for s, sm in enumerate(m.get_editor_property('static_materials')):
