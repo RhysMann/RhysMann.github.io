@@ -62,20 +62,20 @@ if 'mats' in PARTS:
     for k, n, s in (('g', 'sparse_grass', 2.6), ('m', 'aerial_grass_rock', 17), ('s', 'rocky_terrain_02', 5.5), ('w', 'snow_02', 4)): a[k + 'd'] = tx(n + '_d', uv('z', s)); a[k + 'n'] = tx(n + '_n', uv('z', s))
     a['big'] = tx('aerial_grass_rock_d', uv('z', 143)); a['mid'] = tx('rocky_terrain_02_h', uv('z', 47)); a['sh'] = tx('rocky_terrain_02_h', uv('z', 5.5))
     for ax in 'xy':
-        a['c' + ax] = tx('cliff_side_d', uv(ax, 61)); a['q' + ax] = tx('cliff_side_n', uv(ax, 61)); a['f' + ax] = tx('rock_face_03_d', uv(ax, 6)); a['e' + ax] = tx('rock_face_03_n', uv(ax, 6))
+        a['c' + ax] = tx('cliff_side_d', uv(ax, 61)); a['q' + ax] = tx('cliff_side_n', uv(ax, 61)); a['f' + ax] = tx('rock_face_03_d', uv(ax, 6)); a['e' + ax] = tx('rock_face_03_n', uv(ax, 6)); a['o' + ax] = tx('rock_face_03_d', uv(ax, 38)); a['u' + ax] = tx('cliff_side_d', uv(ax, 173))
     body = '''
 float3 n=normalize(N); float h=P.z/100.; float lum=dot(big,float3(.3,.6,.1)); float m1=mid.r-.5, far1=saturate(D/40000.);
 float2 b=abs(n.xy); b=b*b; b/=max(b.x+b.y,1e-4);
-float3 rock=(cx*b.x+cy*b.y); float rl=dot(rock,float3(.3,.6,.1)); float3 rf=(fx*b.x+fy*b.y); rock=lerp(rock*(rf/max(dot(rf,.333),.05)),rock,far1); rock=lerp(rock,rl*float3(1.05,1.,.92),.45)*(.8+.5*mid.r);
+float3 rock=(cx*b.x+cy*b.y); { float3 o1=ox*b.x+oy*b.y, u1=ux*b.x+uy*b.y; rock=lerp(rock,o1,smoothstep(.07,.19,lum)*.65); rock=lerp(rock,rock*(u1/max(dot(u1,.333),.05))*.5+u1*.5,.45); } float rl=dot(rock,float3(.3,.6,.1)); float3 rf=(fx*b.x+fy*b.y); rock=lerp(rock*(rf/max(dot(rf,.333),.05)),rock,far1); rock=lerp(rock,rl*float3(1.06,1.,.92),.62)*1.12*(.8+.5*mid.r);
 float3 turf=lerp(gd,dot(gd,float3(.3,.6,.1)),.35)*float3(.62,.98,.42); turf*=lerp(1.,md/max(dot(md,.333),.03)*.5+.5,.6); turf*=lerp(float3(.75,.95,.70),float3(1.25,1.12,.85),smoothstep(.02,.16,lum)); turf=lerp(turf,lerp(md,dot(md,float3(.3,.6,.1)),.4)*float3(.60,.88,.42),saturate(D/9000.));
-float steep=1.-n.z; float kc=smoothstep(.26,.40,steep+m1*.16+(rl-.2)*.25); float ks=smoothstep(.13,.27,steep+m1*.12+(sh.r-.5)*.20)*(1.-kc); ks=max(ks,smoothstep(.40,.50,mid.r*.6+lum*1.2-.12)*.35*(1.-kc));
-float ksn=smoothstep(-160.,160.,h-2620.+m1*700.)*smoothstep(.52,.72,n.z+m1*.2); ks=max(ks,smoothstep(2250.,2550.,h+m1*500.)*(1.-kc));
+float steep=1.-n.z; float kc=smoothstep(.26,.40,steep+m1*.16+(rl-.2)*.25); float ks=.75*smoothstep(.15,.40,steep+m1*.12+(sh.r-.5)*.20)*(1.-kc); ks=max(ks,smoothstep(.40,.50,mid.r*.6+lum*1.2-.12)*.35*(1.-kc));
+float ksn=smoothstep(-160.,160.,h-2620.+m1*700.)*smoothstep(.52,.72,n.z+m1*.2); ks=max(ks,smoothstep(2380.,2900.,h+m1*700.)*.8*(1.-kc));
 '''
-    alb = g.hlsl(body + 'float3 c=lerp(turf,sd*float3(.70,.69,.64),ks); c=lerp(c,rock,kc); c=lerp(c,wd,ksn); return c;', a); g.out(alb, P.MP_BASE_COLOR)
+    alb = g.hlsl(body + 'float3 c=lerp(turf,sd*float3(.60,.56,.45),ks); c=lerp(c,rock,kc); c=lerp(c,wd,ksn); return c;', a); g.out(alb, P.MP_BASE_COLOR)
     nrm = g.hlsl(body + 'float3 t=lerp(lerp(gn,mn,.45),sn,ks); t=lerp(t,wn*float3(.6,.6,1.),ksn*(1.-kc)); float3 flat_=normalize(float3(n.xy+t.xy*n.z*1.1,n.z)); float3 X=qx+float3(ex.xy,0)*(1.-far1), Y=qy+float3(ey.xy,0)*(1.-far1); float3 rx=float3(0,X.x,-X.y), ry=float3(Y.x,0,-Y.y); float3 r=normalize(n+(rx*b.x+ry*b.y)*1.2); return normalize(lerp(flat_,r,kc));', a); g.out(nrm, P.MP_NORMAL)
     g.out(g.hlsl(body + 'return lerp(lerp(.88,.78,max(kc,ks)),.62,ksn);', a, 'CMOT_FLOAT1'), P.MP_ROUGHNESS); g.out(g.c(.25), P.MP_SPECULAR); g.done(); say('land', ME.get_statistics(g.m).num_pixel_shader_instructions)
     for name, ro, sp in (('M_Cloth', .78, .3), ('M_Shell', .22, .5), ('M_Visor', .05, 1)): g = G(name); g.m.set_editor_property('used_with_nanite', True); g.out(g.hlsl('return pow(saturate(C),2.2);', dict(C=(g.n('VertexColor'), ''))), P.MP_BASE_COLOR); g.out(g.c(ro), P.MP_ROUGHNESS); g.out(g.c(sp), P.MP_SPECULAR); g.done()
-    for name, col in (('M_RingA', (.75, .11, .012)), ('M_RingB', (.8, .8, .78))): g = G(name); g.m.set_editor_property('used_with_instanced_static_meshes', True); g.out(g.c(col), P.MP_BASE_COLOR); g.out(g.c(.45), P.MP_ROUGHNESS); g.done()
+    for name, col in (('M_RingA', (.75, .11, .012)), ('M_RingB', (.8, .8, .78))): g = G(name); g.m.set_editor_property('used_with_instanced_static_meshes', True); g.out(g.c(col), P.MP_BASE_COLOR); g.out(g.c(tuple(15000 * v for v in col)), P.MP_EMISSIVE_COLOR); g.out(g.c(.45), P.MP_ROUGHNESS); g.done()
     for m in under('/Game/Pilot', unreal.StaticMesh):
         for k, s in enumerate(m.get_editor_property('static_materials')): m.set_material(k, EL.load_asset('/Game/Mat/' + dict(cloth='M_Cloth', shell='M_Shell', visor='M_Visor').get(str(s.get_editor_property('material_slot_name')).lower(), 'M_Cloth')))
     save('/Game/Pilot')
@@ -87,7 +87,7 @@ if 'skins' in PARTS:  # the scanner's own pictures on every plant and rock
         if leaf: m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED); m.set_editor_property('two_sided', True); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
         d0, n0, r0 = [T('rocky_terrain_02_' + k) for k in 'dnr']; ST = unreal.MaterialSamplerType
         d = g.n('TextureSampleParameter2D', parameter_name='D', texture=d0, sampler_type=ST.SAMPLERTYPE_COLOR); n = g.n('TextureSampleParameter2D', parameter_name='N', texture=n0, sampler_type=ST.SAMPLERTYPE_NORMAL); r = g.n('TextureSampleParameter2D', parameter_name='R', texture=r0, sampler_type=ST.SAMPLERTYPE_MASKS); q = g.n('PerInstanceRandom')
-        col = g.hlsl('float l=dot(D,float3(.3,.6,.1)); float3 c=D*(.75+.5*R);' + (' c*=lerp(float3(.75,1.05,.65),float3(1.45,1.02,.55),smoothstep(.45,.95,frac(R*7.3)));' if leaf else ' c=lerp(c,l*float3(1.04,1.,.93),.35)*1.15;') + ' return c;', dict(D=(d, 'RGB'), R=q)); g.out(col, P.MP_BASE_COLOR)
+        col = g.hlsl('float l=dot(D,float3(.3,.6,.1)); float3 c=D*(.75+.5*R);' + (' c*=lerp(float3(.75,1.05,.65),float3(1.45,1.02,.55),smoothstep(.55,.95,frac(R*7.3)))*1.45;' if leaf else ' c=lerp(c,l*float3(1.04,1.,.93),.35)*1.15;') + ' return c;', dict(D=(d, 'RGB'), R=q)); g.out(col, P.MP_BASE_COLOR)
         g.out(g.hlsl('return normalize(float3(N.x,-N.y,N.z));', dict(N=(n, 'RGB'))), P.MP_NORMAL); g.out(g.hlsl('return clamp(R.g,.35,1.);', dict(R=(r, 'RGB')), 'CMOT_FLOAT1'), P.MP_ROUGHNESS); g.out(g.c(.3), P.MP_SPECULAR)
         if leaf: al = g.n('TextureSampleParameter2D', parameter_name='A', texture=r0, sampler_type=ST.SAMPLERTYPE_MASKS); g.out(al, P.MP_OPACITY_MASK, 'R'); g.out(g.hlsl('return C*float3(.75,.9,.35);', dict(C=col)), P.MP_SUBSURFACE_COLOR)
         g.done()
