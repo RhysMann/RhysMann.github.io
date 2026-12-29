@@ -1,14 +1,14 @@
 // Things that stand in your way or rush past: scanned rocks, stone viaducts, crash barriers.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=60';
-import { W, height } from './world.js?v=60';
-import { picture, bytes } from './web.js?v=60';
+import * as S from './shaders.js?v=61';
+import { W, height } from './world.js?v=61';
+import { picture, bytes } from './web.js?v=61';
 
 const grab = async u => { const r = await fetch(u); if (!r.ok) throw new Error('Could not load ' + u); return r; };
 const tex = async u => { const b = await picture(u), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
 const HN = 12, AN = 24;
 export class Props {
-  static async load() { const [b, rd, rn, sd, sn, pl, pn] = await Promise.all([bytes('assets/rocks.bin?v=60'), ...['rocks_d', 'rocks_n', 'stone_d', 'stone_n', 'plants', 'plants_n'].map(n => tex(`assets/${n}.webp`))]); return { b, rd, rn, sd, sn, pl, pn }; }
+  static async load() { const [b, rd, rn, sd, sn, pl, pn] = await Promise.all([bytes('assets/rocks.bin?v=61'), ...['rocks_d', 'rocks_n', 'stone_d', 'stone_n', 'plants', 'plants_n'].map(n => tex(`assets/${n}.webp`))]); return { b, rd, rn, sd, sn, pl, pn }; }
   constructor(R, a) {
     this.R = R; const v = x => ({ value: x }), n = new Uint32Array(a.b, 0, 1)[0], cnt = new Uint32Array(a.b, 4, n * 2); let o = 4 + n * 8, q = o; for (let i = 0; i < n; i++) q += cnt[i * 2] * 32;
     const U = this.u = { uRD: v(a.rd), uRN: v(a.rn), uSnow: v(0), uKD: v(W.tex.kd), uKN: v(W.tex.kn), uSnowLine: R.terrU.uSnowLine }, big = W.firs ? { BIG: 1, FIRS: 1 } : { BIG: 1 }, mat = R.mat(S.ROCK_V, S.ROCK_F, U, { defines: big }), dep = R.mat(S.ROCK_V, S.DEPTH_F, U, { defines: { DEPTH: 1, BIG: 1 } });

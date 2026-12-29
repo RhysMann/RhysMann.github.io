@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=60';
-import { spruce, fir } from './spruce.js?v=60';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=60';
+import * as S from './shaders.js?v=61';
+import { spruce, fir } from './spruce.js?v=61';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=61';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
@@ -66,7 +66,7 @@ export class Renderer {
   setMood(name) {
     if (this.moodName === name) return; this.moodName = name; const m = this.mood = MOODS[name], U = this.U, R = Math.PI / 180, e = m.el * R, a = m.az * R;
     U.uSun.value.set(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)); const E = 22;
-    const T = transmittance(2200, Math.sin(e), m.turb); U.uSunCol.value.set(...T).multiplyScalar(E / Math.PI);
+    const T = transmittance(2200, Math.sin(e), m.turb); U.uSunCol.value.set(...T).multiplyScalar(E / Math.PI); this.sun0 = U.uSunCol.value.clone();
     if (!this.skyRT) { this.skyRT = this.rt(384, 192, { wrapS: THREE.RepeatWrapping, type: THREE.HalfFloatType }); this.skyMat = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.SKYLUT, uniforms: { uSun: U.uSun, uE: { value: E }, uTurb: { value: 1 }, uGrey: { value: 0 } }, depthTest: false }); }
     this.skyMat.uniforms.uTurb.value = m.turb; this.skyMat.uniforms.uGrey.value = m.storm ? .85 : 0; U.uStorm.value = m.storm ? 1 : 0; this.pass(this.skyMat, this.skyRT); U.uSky.value = this.skyRT.texture;
     // ambient = cosine-weighted average of the sky we just rendered
