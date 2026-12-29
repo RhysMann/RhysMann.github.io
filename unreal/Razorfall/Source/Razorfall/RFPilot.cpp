@@ -73,7 +73,7 @@ void ARFPilot::Tick(float Dt)
 	if (State == 0) { Clock += D; double L = D * PACE; bool b = bGo; while (L > 1e-9 && State == 0) { const double H = FMath::Min(L, 1. / 120); Step(H, Ix, b); b = false; L -= H; } } else { Dead += D; if (bGo || (bBot && Dead > 1 && Shots.IsEmpty())) { Start(Land); } }
 	See(D);
 	// pictures for checking: hold still at each mark until the light and detail have settled
-	if (Shot < Shots.Num() && (S >= Shots[Shot] || State)) { CustomTimeDilation = 1; if (Quit == 0) GetWorld()->GetWorldSettings()->SetTimeDilation(.0001f); Quit++; if (Quit == 90) FScreenshotRequest::RequestScreenshot(ShotDir / FString::Printf(TEXT("s%d.png"), Shot), false, false); if (Quit > 100) { UE_LOG(LogTemp, Display, TEXT("RF shot %d at %.0f"), Shot, S); Quit = 0; Shot++; GetWorld()->GetWorldSettings()->SetTimeDilation(1); if (Shot == Shots.Num()) FPlatformMisc::RequestExit(false); } }
+	if (Shot < Shots.Num() && (S >= Shots[Shot] || State)) { CustomTimeDilation = 1; if (Quit == 0) GetWorld()->GetWorldSettings()->SetTimeDilation(.0001f); Quit++; if (Quit == 90) FScreenshotRequest::RequestScreenshot(ShotDir / FString::Printf(TEXT("s%d.png"), Shot), false, false); if (Quit > 100) { UE_LOG(LogTemp, Display, TEXT("RF shot %d at %.0f, %.0f ms a frame"), Shot, S, Dt * 1000 / FMath::Max(.00001f, GetWorld()->GetWorldSettings()->TimeDilation)); Quit = 0; Shot++; GetWorld()->GetWorldSettings()->SetTimeDilation(1); if (Shot == Shots.Num()) FPlatformMisc::RequestExit(false); } }
 }
 
 void ARFHUD::DrawHUD()

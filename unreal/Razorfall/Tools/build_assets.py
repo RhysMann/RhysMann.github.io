@@ -26,8 +26,8 @@ if 'terrain' in PARTS:
     nanite('/Game/Terrain', 0, False); save('/Game/Terrain'); say('terrain', len(under('/Game/Terrain', unreal.StaticMesh)), 'of', len(F)); tidy()
 if 'scans' in PARTS:
     for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')): kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; imp([(f, d)]); nanite(d, kind in ('grass', 'shrub', 'tree')); save(d); say(kind, n, [(m.get_name(), round(m.get_bounding_box().max.z - m.get_bounding_box().min.z)) for m in under(d, unreal.StaticMesh)]); tidy()
-if 'mats' in PARTS:  # materials
-    P = unreal.MaterialProperty
+P = unreal.MaterialProperty
+if 1:
     class G:  # a few words for wiring a material
         def __init__(s, name):
             p = '/Game/Mat/' + name
@@ -47,7 +47,8 @@ if 'mats' in PARTS:  # materials
             for k, v in ins.items(): o = v if isinstance(v, tuple) else (v, ''); ME.connect_material_expressions(o[0], o[1], e, k)
             return e
         def done(s): ME.recompile_material(s.m); EL.save_loaded_asset(s.m)
-    T = lambda n: EL.load_asset('/Game/Ground/' + n)
+T = lambda n: EL.load_asset('/Game/Ground/' + n)
+if 'mats' in PARTS:
     g = G('M_Land'); g.m.set_editor_property('tangent_space_normal', False); g.m.set_editor_property('used_with_nanite', True)
     wp = g.n('WorldPosition'); nm = g.n('VertexNormalWS'); far = g.n('PixelDepth'); UV = {}
     def uv(axis, size):  # world position, in metres / size
@@ -67,7 +68,7 @@ float3 n=normalize(N); float h=P.z/100.; float lum=dot(big,float3(.3,.6,.1)); fl
 float2 b=abs(n.xy); b=b*b; b/=max(b.x+b.y,1e-4);
 float3 rock=(cx*b.x+cy*b.y); float rl=dot(rock,float3(.3,.6,.1)); float3 rf=(fx*b.x+fy*b.y); rock=lerp(rock*(rf/max(dot(rf,.333),.05)),rock,far1); rock=lerp(rock,rl*float3(1.05,1.,.92),.45)*(.8+.5*mid.r);
 float3 turf=lerp(gd,dot(gd,float3(.3,.6,.1)),.35)*float3(.62,.98,.42); turf*=lerp(1.,md/max(dot(md,.333),.03)*.5+.5,.6); turf*=lerp(float3(.75,.95,.70),float3(1.25,1.12,.85),smoothstep(.02,.16,lum)); turf=lerp(turf,lerp(md,dot(md,float3(.3,.6,.1)),.4)*float3(.60,.88,.42),saturate(D/9000.));
-float steep=1.-n.z; float kc=smoothstep(.26,.40,steep+m1*.16+(rl-.2)*.25); float ks=smoothstep(.13,.27,steep+m1*.30+(sh.r-.5)*.25)*(1.-kc); ks=max(ks,smoothstep(.36,.46,mid.r*.6+lum*1.2-.12)*.5*(1.-kc));
+float steep=1.-n.z; float kc=smoothstep(.26,.40,steep+m1*.16+(rl-.2)*.25); float ks=smoothstep(.13,.27,steep+m1*.12+(sh.r-.5)*.20)*(1.-kc); ks=max(ks,smoothstep(.40,.50,mid.r*.6+lum*1.2-.12)*.35*(1.-kc));
 float ksn=smoothstep(-160.,160.,h-2620.+m1*700.)*smoothstep(.52,.72,n.z+m1*.2); ks=max(ks,smoothstep(2250.,2550.,h+m1*500.)*(1.-kc));
 '''
     alb = g.hlsl(body + 'float3 c=lerp(turf,sd*float3(.70,.69,.64),ks); c=lerp(c,rock,kc); c=lerp(c,wd,ksn); return c;', a); g.out(alb, P.MP_BASE_COLOR)
@@ -78,4 +79,29 @@ float ksn=smoothstep(-160.,160.,h-2620.+m1*700.)*smoothstep(.52,.72,n.z+m1*.2); 
     for m in under('/Game/Pilot', unreal.StaticMesh):
         for k, s in enumerate(m.get_editor_property('static_materials')): m.set_material(k, EL.load_asset('/Game/Mat/' + dict(cloth='M_Cloth', shell='M_Shell', visor='M_Visor').get(str(s.get_editor_property('material_slot_name')).lower(), 'M_Cloth')))
     save('/Game/Pilot')
+if 'skins' in PARTS:  # the scanner's own pictures on every plant and rock
+    import json
+    MI = unreal.MaterialInstanceConstantFactoryNew()
+    for name, leaf in (('M_Rock', 0), ('M_Leaf', 1)):
+        g = G(name); m = g.m; [m.set_editor_property(k, True) for k in ('used_with_nanite', 'used_with_instanced_static_meshes')]
+        if leaf: m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED); m.set_editor_property('two_sided', True); m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+        d0, n0, r0 = [T('rocky_terrain_02_' + k) for k in 'dnr']; ST = unreal.MaterialSamplerType
+        d = g.n('TextureSampleParameter2D', parameter_name='D', texture=d0, sampler_type=ST.SAMPLERTYPE_COLOR); n = g.n('TextureSampleParameter2D', parameter_name='N', texture=n0, sampler_type=ST.SAMPLERTYPE_NORMAL); r = g.n('TextureSampleParameter2D', parameter_name='R', texture=r0, sampler_type=ST.SAMPLERTYPE_MASKS); q = g.n('PerInstanceRandom')
+        col = g.hlsl('float l=dot(D,float3(.3,.6,.1)); float3 c=D*(.75+.5*R);' + (' c*=lerp(float3(.75,1.05,.65),float3(1.45,1.02,.55),smoothstep(.45,.95,frac(R*7.3)));' if leaf else ' c=lerp(c,l*float3(1.04,1.,.93),.35)*1.15;') + ' return c;', dict(D=(d, 'RGB'), R=q)); g.out(col, P.MP_BASE_COLOR)
+        g.out(g.hlsl('return normalize(float3(N.x,-N.y,N.z));', dict(N=(n, 'RGB'))), P.MP_NORMAL); g.out(g.hlsl('return clamp(R.g,.35,1.);', dict(R=(r, 'RGB')), 'CMOT_FLOAT1'), P.MP_ROUGHNESS); g.out(g.c(.3), P.MP_SPECULAR)
+        if leaf: g.out(d, P.MP_OPACITY_MASK, 'A'); g.out(g.hlsl('return C*float3(.75,.9,.35);', dict(C=col)), P.MP_SUBSURFACE_COLOR)
+        g.done()
+    for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')):
+        kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; J = json.load(open(f)); made = {}; tex = {t.get_name(): t for t in under(d, unreal.Texture2D)}
+        pic = lambda t: tex.get(os.path.splitext(os.path.basename(J['images'][J['textures'][t['index']]['source']]['uri']))[0]) if t else None
+        for k in J['materials']:
+            b = k.get('pbrMetallicRoughness', {}); x = dict(D=pic(b.get('baseColorTexture')), N=pic(k.get('normalTexture')), R=pic(b.get('metallicRoughnessTexture'))); leaf = k.get('alphaMode', 'OPAQUE') != 'OPAQUE' or kind == 'grass'; nm = 'MI_' + k['name'].replace('.', '_').replace(' ', '_')
+            if EL.does_asset_exist(f'{d}/{nm}'): EL.delete_asset(f'{d}/{nm}')
+            for key, t in x.items():
+                if t: t.set_editor_property('srgb', key == 'D'); t.set_editor_property('compression_settings', getattr(unreal.TextureCompressionSettings, dict(D='TC_DEFAULT', N='TC_NORMALMAP', R='TC_MASKS')[key]))
+            i = AT.create_asset(nm, d, unreal.MaterialInstanceConstant, MI); ME.set_material_instance_parent(i, EL.load_asset('/Game/Mat/' + ('M_Leaf' if leaf else 'M_Rock'))); [ME.set_material_instance_texture_parameter_value(i, key, t) for key, t in x.items() if t]; ME.update_material_instance(i); made[k['name']] = i; say('skin', n, k['name'], k.get('alphaMode'), {a: t.get_name() if t else None for a, t in x.items()})
+        for m in under(d, unreal.StaticMesh):
+            for s, sm in enumerate(m.get_editor_property('static_materials')):
+                w = str(sm.get_editor_property('material_slot_name')); i = made.get(w) or next((v for a, v in made.items() if a.replace('.', '_') in w or w in a), None) or list(made.values())[0]; m.set_material(s, i)
+        save(d); tidy()
 say('done', *PARTS)

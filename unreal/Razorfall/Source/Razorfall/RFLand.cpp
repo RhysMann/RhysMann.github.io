@@ -85,7 +85,7 @@ static FTransform Stand(UStaticMesh* M, const FVector& P, const FVector& Up, dou
 
 void ARFLand::Strew()
 {
-	FRandomStream R(7); TArray<UStaticMesh*> Grass = Meshes(TEXT("/Game/Scans/grass")); Grass.RemoveAll([](UStaticMesh* M) { return M->GetBoundingBox().GetSize().Z < 11; }); const TArray<UStaticMesh*> Shrub = Meshes(TEXT("/Game/Scans/shrub")), Stone = Meshes(TEXT("/Game/Scans/stone")), Big = Meshes(TEXT("/Game/Scans/boulder")), Tree = Meshes(TEXT("/Game/Scans/tree"));
+	FRandomStream R(7); TArray<UStaticMesh*> Grass = Meshes(TEXT("/Game/Scans/grass")); Grass.RemoveAll([](UStaticMesh* M) { return M->GetBoundingBox().GetSize().Z < 11; }); if (Grass.Num() > 10) Grass.SetNum(10); const TArray<UStaticMesh*> Shrub = Meshes(TEXT("/Game/Scans/shrub")), Stone = Meshes(TEXT("/Game/Scans/stone")), Big = Meshes(TEXT("/Game/Scans/boulder")), Tree = Meshes(TEXT("/Game/Scans/tree"));
 	auto Lists = [](const TArray<UStaticMesh*>& M) { TArray<TArray<FTransform>> L; L.SetNum(M.Num()); return L; };
 	auto Tall = [](UStaticMesh* M) { return M->GetBoundingBox().GetSize().Z / 100.; }; auto Wide = [](UStaticMesh* M) { const FVector S = M->GetBoundingBox().GetSize(); return FMath::Max(S.X, S.Y) / 200.; };
 	auto Block = [this](double X, double Y, double Z, double Rad, double Tl) { Solid.FindOrAdd(FIntPoint(FMath::FloorToInt(X / 32), FMath::FloorToInt(Z / 32))).Add({ X, Y, Z, Rad, Tl }); };
@@ -97,9 +97,9 @@ void ARFLand::Strew()
 		auto Spot = [&](double Wd, double& X, double& Z, double& O) { const double F = R.FRandRange(0, L); O = R.FRandRange(-Wd, Wd); X = P.X + Dx * F - Dz * O; Z = P.Z + Dz * F + Dx * O; };
 		double X, Z, O;
 		if (Grass.Num()) for (int32 K = 0; K < 15000; K++) { Spot(44, X, Z, O); const FVector Nm = Normal(X, Z); if (Nm.Z < .78 || Patch(X, Z, 23) + .5 * Patch(X, Z, 7) < -.22) continue; const int32 M = R.RandHelper(Grass.Num()); G[M].Add(Stand(Grass[M], U(X, Height(X, Z) - .03, Z), Nm, R.FRand() * 6.283, R.FRandRange(1.5, 3.1), 0)); Count[0]++; }
-		if (Shrub.Num()) for (int32 K = 0; K < 5200; K++) { Spot(170, X, Z, O); if (FMath::Abs(O) < 9) continue; const FVector Nm = Normal(X, Z); const double D = Patch(X, Z, 60) + .7 * Patch(X, Z, 19); if (Nm.Z < .68 || D < R.FRandRange(-.55, .2)) continue; const int32 M = R.RandHelper(Shrub.Num()); B[M].Add(Stand(Shrub[M], U(X, Height(X, Z) - .08, Z), FMath::Lerp(Nm, FVector::UpVector, .5).GetSafeNormal(), R.FRand() * 6.283, (.5 + 1.3 * FMath::Square(R.FRand())) / FMath::Max(.2, Tall(Shrub[M])), 0)); Count[1]++; }
+		if (Shrub.Num()) for (int32 K = 0; K < 2400; K++) { Spot(130, X, Z, O); if (FMath::Abs(O) < 9) continue; const FVector Nm = Normal(X, Z); const double D = Patch(X, Z, 60) + .7 * Patch(X, Z, 19); if (Nm.Z < .68 || D < R.FRandRange(-.55, .2)) continue; const int32 M = R.RandHelper(Shrub.Num()); B[M].Add(Stand(Shrub[M], U(X, Height(X, Z) - .08, Z), FMath::Lerp(Nm, FVector::UpVector, .5).GetSafeNormal(), R.FRand() * 6.283, (.7 + 1.5 * FMath::Square(R.FRand())) / FMath::Max(.2, Tall(Shrub[M])), 0)); Count[1]++; }
 		if (Stone.Num()) for (int32 K = 0; K < 420; K++) { Spot(150, X, Z, O); if (Patch(X, Z, 40) < R.FRandRange(-.4, .5)) continue; const int32 M = R.RandHelper(Stone.Num()); const double Sz = .15 + 1.5 * FMath::Pow(R.FRand(), 5) * (FMath::Abs(O) > 14); T[M].Add(Stand(Stone[M], U(X, Height(X, Z), Z), Normal(X, Z), R.FRand() * 6.283, Sz / FMath::Max(.05, Wide(Stone[M])), .3)); Count[2]++; }
-		Put(Grass, G, 230, false); Put(Shrub, B, 900, true); Put(Stone, T, 700, true);
+		Put(Grass, G, 230, false); Put(Shrub, B, 520, true); Put(Stone, T, 450, true);
 	}
 	// the pines of the real forest map, never within reach of the line
 	if (Tree.Num())
