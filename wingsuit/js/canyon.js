@@ -1,7 +1,7 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=61';
-import { TREELINE } from './places.js?v=61';
+import { W, N, PX, HALF, height } from './world.js?v=62';
+import { TREELINE } from './places.js?v=62';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -58,6 +58,22 @@ function weave(S, kind, w, ab, L, starts, runs, tour) {
 export const RISE = 230;
 const tower = (a, b, x, z, Y) => { const q = Math.atan2(b, -a) * 9, rib = 13 * n1(q, 71) + 6 * n1(q * 2.7, 72) + 5 * n1((x + z) / 19, 73); return a > 0 ? Y - 22 - a * 6.2 - Math.max(0, b - 15 + rib * .5) * 2.6 + rib * .7 : Y - 2 - Math.max(0, Math.hypot(a * .8, b) - 20 + rib * .6) * (2.3 + .9 * n1(q * .6, 74)) - rib * .5; };
 
+// Downhill all the way. Real valley floors are flat or even climb, so each course gets a new long profile: never less than LEAST, and at least MEAN over
+// the whole flight. The land comes along: a slow swell under the course lifts its head and lowers its foot, mountains, valley and far country together
+const LEAST = .12, MEAN = .16;
+function fall(path, L) {
+  const n = path.length, S = path.map(p => p[3]), ds = S.map((s, i) => i ? s - S[i - 1] : 0), y = path.map(p => p[1]), body = S.map(s => s > 330 && s < L - 260), g = new Float32Array(n); let a = 0, b = 0;
+  for (let i = 0; i < n; i++) { while (S[a] < S[i] - 260) a++; while (b < n - 1 && S[b] < S[i] + 260) b++; g[i] = Math.max(0, (y[a] - y[b]) / Math.max(1, S[b] - S[a]) - LEAST); }
+  let len = 0, B = 0; for (let i = 1; i < n; i++) if (body[i]) { len += ds[i]; B += g[i] * ds[i]; } const i0 = body.indexOf(true), i1 = body.lastIndexOf(true), was = y[i0] - y[i1], T = Math.max(was, MEAN * len), A = LEAST * len, k = B > 0 ? Math.min(1, Math.max(0, T - A) / B) : 0, add = Math.max(0, T - A - B * k) / len;
+  const d = new Float32Array(n); for (let i = 1; i < n; i++) d[i] = d[i - 1] + (body[i] ? y[i - 1] - y[i] - (LEAST + g[i] * k + add) * ds[i] : 0);
+  const end = d[n - 1], up = Math.max(-end * .5, Math.min(y[n - 1], 60) - y[n - 1] - end); for (let i = 0; i < n; i++) d[i] += up; return d; // nothing sinks below the sea
+}
+// the swell itself, on a coarse grid 32 km across
+function swell(path, d) {
+  const M = 161, E = 16000, C = 2 * E / (M - 1), A = new Float32Array(M * M), P = path.map((p, i) => [p[0], p[2], d[i]]).filter((_, i) => i % 10 === 0);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const x = i * C - E, z = j * C - E; let w = 0, v = 0, m = 1e12; for (const q of P) { const r = (q[0] - x) ** 2 + (q[1] - z) ** 2, k = 1 / (1 + r / 62500) ** 2; w += k; v += k * q[2]; if (r < m) m = r; } A[j * M + i] = v / w * (1 - sm(3000, 9000, Math.sqrt(m))); }
+  return (x, z) => { const u = (x + E) / C, v = (z + E) / C; if (!(u > 0 && v > 0 && u < M - 1.01 && v < M - 1.01)) return 0; const i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * M + i; return (A[o] * (1 - a) + A[o + 1] * a) * (1 - b) + (A[o + M] * (1 - a) + A[o + M + 1] * a) * b; };
+}
 // def.gorge = { start, half: floor half-width, wall: height, sway, wave: metres }, def.mix = order of section kinds
 // spots, in metres down the course, where test flights showed a rock could not fairly be passed
 const DROP_AT = { jungfrau: [4722, 9079, 10014, 10262, 12684, 14575, 14912, 15170, 18462, 19200, 20804], table: [2612, 4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [1898, 11180, 11429, 11565], paine: [2229, 8678, 8919, 12907, 14079], matterhorn: [2149, 2664, 5110, 13510], dolomites: [7049], angel: [3756, 4424, 4611, 10228, 12895, 13263], trango: [4112, 8381], everest: [10563, 14678], trolltunga: [4609] };
@@ -77,6 +93,9 @@ export function carve(defs) {
     });
     if (plan) relax(path, ab, L, !d.level); return { d, path, L, turns };
   });
+  { const main = jobs.find(j => j.d.plan) || jobs[0], d = fall(main.path, main.L), f = swell(main.path, d); (W.fall ||= {})[main.d.id] = main.path.map((p, i) => [p[3], d[i]]);
+    for (const j of jobs) j.path.forEach((p, i) => { p[1] += j === main ? d[i] : f(p[0], p[2]); });
+    for (let j = 0, o = 0; j < N; j++) { const z = (j + .5) * PX - HALF; for (let i = 0; i < N; i++, o++) W.h[o] += f((i + .5) * PX - HALF, z); } const F = W.hf, m = Math.round(Math.sqrt(F.length)), q = 64000 / m; for (let j = 0, o = 0; j < m; j++) for (let i = 0; i < m; i++, o++) F[o] += f((i + .5) * q - 32000, (j + .5) * q - 32000); }
   const H = W.h, cut = new Uint8Array(N * N), D = new Float32Array(N * N), I = new Int32Array(N * N), at = c => (c + .5) * PX - HALF, idx = v => Math.round((v + HALF) / PX - .5);
   // nearest point of a flight line for every texel within R of it
   const near = (path, R, ok, fn) => {
@@ -94,15 +113,16 @@ export function carve(defs) {
     });
     W.lines[d.id] = path;
   }
+  const LONE = o => (Math.imul(o ^ o >>> 7, 2654435761) >>> 0) / 4294967296 < .035;
   // every line stays open, also where two courses cross; open sections get level ground to skim, trees either side or a road
   for (const { d, path, L, turns } of jobs) { near(path, d.plan ? 270 : 120, () => true, (o, i, r, side) => {
     const p = path[i], a = half(d.gorge, L, p, side) + BACK, b = back(L, p, side), F = foot(p) - 2.5 * p[4], can = sm(.3, .8, p[4]), s = p[3], k = p[6]; if (s < 9) return;
     if (can < 1 && k >= 4) { const t = (1 - sm(k === 5 ? 9 : 16, d.plan ? 135 : k === 4 ? 62 : 44, r)) * (1 - can); H[o] = lerp(H[o], F - (k === 5 ? 1.7 : 0), t); }
     const bowl = d.plan && s > 900 && k >= 4, roll = bowl ? (.75 + .6 * n1(s / 210, side + 61)) * (Math.max(0, r - lerp(26, 130, sm(L - 160, L - 10, s))) * .34 + Math.max(0, r - 120) * .55) : 0, open = F - 60 * sm(6, 40, s) * (1 - sm(90, 360, s)) + (bowl ? roll : Math.max(0, r - (s < 170 ? 34 + s * .1 : lerp(30, 150, sm(L - 160, L - 10, s)))) * (s < 170 ? 1.6 : k === 4 ? .5 : 1.15)), wall = F + 240 * sm(a, a + b * 1.25, r) + (r > a + b * 1.25 ? 200 : 0), lim = lerp(open, wall, can); if (H[o] > lim) H[o] = lim;
     if (d.plan && k >= 4 && p[4] < .2 && p[1] < TREELINE - 90) { // woods, clearings and single firs
-      const fresh = 75 * sm(L - 120, L - 10, s) + (d.starts.some(q => s > q - 60 && s < q + 330) ? 12 : 0), gap = fresh + (d.level ? lerp(11, 8, s / L) : 15) + (k === 4 ? 22 + 5 * n1(s / 38, side + 31) : k === 5 ? 19 : 23 + 9 * n1(s / 60, side + 33)), x = at(o % N), z = at(o / N | 0), clump = n1(x / 34 + 7 * n1(z / 41, 71), 72) * .55 + n1(z / 29 + 5 * n1(x / 37, 73), 74) * .45, want = k === 4 ? r < 75 || clump > .34 : clump > (r < 60 ? .53 : .50);
-      if (r < gap) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else W.forest[o] = want ? 255 : 0;
-    } else if (k === 4 && p[4] < .2) { const gap = 18 + 7 * n1(s / 38, side + 31) + 5 * (1 - s / L); W.forest[o] = r < gap ? 0 : 255; } else if (r < (k === 5 ? 26 : 29)) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else if (k === 5 && r < 95 && p[1] < TREELINE - 200 && n1(s / 160, side + 41) > .38) W.forest[o] = Math.max(W.forest[o], 210);
+      const fresh = 75 * sm(L - 120, L - 10, s) + (d.starts.some(q => s > q - 60 && s < q + 330) ? 12 : 0), gap = fresh + (d.level ? lerp(11, 8, s / L) : 15) + (k === 4 ? 11 + 9 * n1(s / 38, side + 31) : k === 5 ? 19 : 15 + 14 * n1(s / 60, side + 33)), x = at(o % N), z = at(o / N | 0), clump = n1(x / 34 + 7 * n1(z / 41, 71), 72) * .55 + n1(z / 29 + 5 * n1(x / 37, 73), 74) * .45, want = k === 4 ? r < 75 || clump > .34 : clump > (r < 60 ? .53 : .50);
+      if (r < gap) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else W.forest[o] = want ? 255 : 0; if (k !== 5 && r > 16 && r < 36 && fresh < 1 && LONE(o)) W.forest[o] = 255; /* lone pines you pass within an arm's length */
+    } else if (k === 4 && p[4] < .2) { const gap = 16 + 8 * n1(s / 38, side + 31) + 4 * (1 - s / L); W.forest[o] = r < gap && !(r > 16 && LONE(o)) ? 0 : 255; } else if (r < (k === 5 ? 26 : 29)) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else if (k === 5 && r < 95 && p[1] < TREELINE - 200 && n1(s / 160, side + 41) > .38) W.forest[o] = Math.max(W.forest[o], 210);
   });
     // a knot of firs at every other turn, right where a straight line would take you
     for (const [q, t] of turns.entries()) { const p = path[t.i]; if (p[1] > TREELINE - 120 || p[6] === 5 || !(q % 2) === (p[6] === 4)) { t.rock = p[6] !== 5; continue; } const a = path[t.i - 2], b = path[t.i + 2], l = Math.hypot(b[0] - a[0], b[2] - a[2]), e = -t.sd * (d.level ? 30 : 31), x = p[0] - (b[2] - a[2]) / l * e, z = p[2] + (b[0] - a[0]) / l * e, ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let c = -1; c < 2; c++) if (Math.hypot(at(ci + c) - p[0], at(cj + j) - p[2]) > 27) { W.forest[(cj + j) * N + ci + c] = 255; cut[(cj + j) * N + ci + c] = 0; } }

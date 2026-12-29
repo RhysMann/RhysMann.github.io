@@ -1,9 +1,9 @@
 // Two other pilots race the same line. They fly the course itself, so they never cheat through rock;
 // they pace themselves against you, so there is always somebody to chase or hold off.
 import * as THREE from '../vendor/three.module.min.js';
-import { pointAt, laneAt, PACE } from './game.js?v=61';
-import { Flyer } from './flyer.js?v=61';
-import { TRAIL_V, TRAIL_F } from './shaders.js?v=61';
+import { pointAt, laneAt, PACE } from './game.js?v=62';
+import { Flyer } from './flyer.js?v=62';
+import { TRAIL_V, TRAIL_F } from './shaders.js?v=62';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V3 = (...a) => new THREE.Vector3(...a);
 export const PLACES = ['', '1st', '2nd', '3rd'];
@@ -21,7 +21,7 @@ class Smoke {
     for (const p of this.pts) p.t += dt; while (this.pts.length && this.pts[this.pts.length - 1].t > 1.5) this.pts.pop(); this.t += dt;
     if (on && dt && this.t > .034) { this.t = 0; this.pts.unshift({ p: V3(0, -.05, 1.2).applyQuaternion(o.quaternion).add(o.position), t: 0 }); if (this.pts.length > SN - 1) this.pts.pop(); }
     const n = this.pts.length; this.m.visible = n > 2; if (n < 3) return; const head = this.head ||= V3(); head.set(0, -.05, 1.2).applyQuaternion(o.quaternion).add(o.position);
-    for (let i = 0; i < SN; i++) { const j = Math.min(i - 1, n - 1), q = j < 0 ? head : this.pts[j].p, t = j < 0 ? 0 : this.pts[j].t, a = this.pts[Math.min(j + 1, n - 1)].p, b = j < 1 ? head : this.pts[j - 1].p; this.d.subVectors(b, a); if (this.d.lengthSq() < 1e-6) this.d.set(0, 0, 1); this.c.subVectors(cam, q).cross(this.d).normalize().multiplyScalar(.10 + .62 * Math.sqrt(t)); this.P.setXYZ(i * 2, q.x + this.c.x, q.y + this.c.y, q.z + this.c.z); this.P.setXYZ(i * 2 + 1, q.x - this.c.x, q.y - this.c.y, q.z - this.c.z); const al = i - 1 >= n - 1 ? 0 : (1 - t / 1.5) ** 1.3; this.A.setX(i * 2, al); this.A.setX(i * 2 + 1, al); }
+    for (let i = 0; i < SN; i++) { const j = Math.min(i - 1, n - 1), q = j < 0 ? head : this.pts[j].p, t = j < 0 ? 0 : this.pts[j].t, a = this.pts[Math.min(j + 1, n - 1)].p, b = j < 1 ? head : this.pts[j - 1].p; this.d.subVectors(b, a); if (this.d.lengthSq() < 1e-6) this.d.set(0, 0, 1); this.c.subVectors(cam, q).cross(this.d).normalize().multiplyScalar(.05 + .17 * Math.sqrt(t)); this.P.setXYZ(i * 2, q.x + this.c.x, q.y + this.c.y, q.z + this.c.z); this.P.setXYZ(i * 2 + 1, q.x - this.c.x, q.y - this.c.y, q.z - this.c.z); const al = i - 1 >= n - 1 ? 0 : (1 - t / 1.5) ** 1.3; this.A.setX(i * 2, al); this.A.setX(i * 2 + 1, al); }
     this.P.needsUpdate = this.A.needsUpdate = true;
   }
 }
