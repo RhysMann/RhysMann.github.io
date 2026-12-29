@@ -22,11 +22,11 @@ def light(f):
     im = Image.open(f); normal = '_n' in os.path.basename(f) or '_fn' in f; q = 62 if normal else 66; b = io.BytesIO(); im.save(b, 'webp', quality=q, method=6, exact=True, alpha_quality=80)
     if len(b.getvalue()) > .85 * os.path.getsize(f): return None
     o = 'm/' + f.rsplit('.', 1)[0] + '.webp'; os.makedirs(os.path.dirname(o), exist_ok=True); open(o, 'wb').write(b.getvalue()); return f
-PICS = ['assets/' + n for n in 'sat.jpg sat_far.jpg snow.jpg spruce.webp road.webp grain.webp bark.webp cloth.webp ledge_d.webp ledge_n.webp rocks_d.webp rocks_n.webp stone_d.webp stone_n.webp plants.webp plants_n.webp k0_d.webp k0_n.webp k1_d.webp k1_n.webp sky0.webp sky1.webp sky2.webp sky3.webp'.split()] + [f'{d}/m{i}_{k}.webp' for d in ('assets', 'hd') for i in range(6) for k in 'dn'] + ['hd/fir_f.webp', 'hd/fir_fn.webp', 'hd/fir_d.webp', 'hd/fir_n.webp', 'hd/fir_b.webp'] + sorted(glob.glob('hd/*[dnt]2.webp')) + sorted(glob.glob('worlds/*/sat*.jpg'))
+PICS = ['assets/' + n for n in 'sat.jpg sat_far.jpg snow.jpg spruce.webp road.webp grain.webp bark.webp cloth.webp ledge_d.webp ledge_n.webp rocks_d.webp rocks_n.webp stone_d.webp stone_n.webp plants.webp plants_n.webp k0_d.webp k0_n.webp k1_d.webp k1_n.webp sky0.webp sky1.webp sky2.webp sky3.webp'.split()] + [f'{d}/m{i}_{k}.webp' for d in ('assets', 'hd') for i in range(6) for k in 'dn'] + ['hd/pine_f.webp', 'hd/pine_fn.webp', 'hd/pine_d.webp', 'hd/pine_n.webp', 'hd/pine_b.webp'] + sorted(glob.glob('hd/*[dnt]2.webp')) + sorted(glob.glob('worlds/*/sat*.jpg'))
 if __name__ == '__main__':
     with ProcessPoolExecutor() as P:
         list(P.map(heights, glob.glob('assets/height*.png') + glob.glob('worlds/*/height*.png')))
-        list(P.map(geometry, [f'assets/{n}.bin' for n in ('flyer', 'flyer_s', 'pilot', 'ledge', 'rocks')] + ['hd/firs.bin']))
+        list(P.map(geometry, [f'assets/{n}.bin' for n in ('flyer', 'flyer_s', 'pilot', 'ledge', 'rocks')] + ['hd/pines.bin']))
         coarse()
         done = [f for f in P.map(light, [f for f in PICS if os.path.exists(f)]) if f]
     open('js/small.js', 'w').write('// pictures with a lighter copy under m/ for phones (made by tools/pack.py)\nexport const LIGHT = new Set(' + json.dumps(done) + ');\n')

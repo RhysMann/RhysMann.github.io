@@ -10,7 +10,7 @@
 <link rel="preload" as="font" type="font/woff2" href="assets/archivo_i.woff2" crossorigin>
 <link rel="preload" as="image" href="assets/load_t.webp" media="(max-aspect-ratio:1/1)">
 <link rel="preload" as="image" href="assets/load_w.webp" media="(min-aspect-ratio:1001/1000)">
-<link rel="stylesheet" href="style.css?v=61">
+<link rel="stylesheet" href="style.css?v=62">
 </head>
 <body class="loading">
 <canvas id="gl" tabindex="0" aria-label="Wingsuit flight view"></canvas>
@@ -39,11 +39,12 @@
   <div id="multi"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle id="ring" cx="50" cy="50" r="44" pathLength="100"/></svg><strong id="mult">×1</strong></div>
   <div id="call"></div><div id="pop"></div>
   <div class="bl"><strong id="spd">0</strong><small>km/h</small></div>
-  <div class="bc"><div id="boostbar"><i></i></div><small id="boosttxt">Boost</small></div>
+  <div class="bc"><div id="boostbar"><svg viewBox="0 0 400 72" aria-hidden="true"><defs><linearGradient id="fg"><stop stop-color="#ff2d2d"/><stop offset=".22" stop-color="#ff8a1f"/><stop offset=".5" stop-color="#ffd21f"/><stop offset=".78" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ff2d2d"/></linearGradient></defs><path class="tr0" d="M10 8Q200 96 390 8"/><path class="tk" d="M73 19l2.5 26.0M137 34l1.3 26.0M263 34l-1.3 26.0M327 19l-2.5 26.0"/></svg><svg class="fl" viewBox="0 0 400 72" aria-hidden="true"><path fill="url(#fg)" d="M10 -0.1L15 1.8L23 5.7L28 7.9L39 11.4L44 14.1L55 17.8L60 18.8L68 22.4L73 22.8L81 25.1L86 27.8L94 28.9L105 30.6L113 34.5L124 36.0L132 36.8L137 38.4L145 40.0L156 38.6L161 38.8L172 40.3L180 40.1L191 43.1L199 41.3L207 42.0L212 42.5L217 43.3L225 40.7L233 40.7L244 40.0L252 40.2L263 38.5L271 35.1L282 34.0L290 33.6L298 30.5L306 28.9L311 27.0L316 25.9L327 23.9L338 19.8L343 18.9L348 16.9L353 15.4L364 11.1L372 7.3L380 4.5L388 0.7L390 5.0L390 11.0L384 18.8L373 23.9L365 27.2L360 29.3L352 32.0L344 35.3L333 38.8L325 41.2L314 44.6L303 47.4L298 49.3L287 51.0L279 52.9L271 54.9L260 56.6L249 57.7L238 59.2L230 59.5L225 60.8L217 61.1L212 60.3L204 60.1L199 61.0L194 61.7L183 60.5L175 59.3L167 59.4L162 59.0L157 58.8L149 57.3L138 55.5L133 55.0L128 54.3L117 52.3L112 51.3L107 49.5L102 48.4L97 47.5L92 45.9L81 43.6L73 40.5L65 38.1L60 36.3L55 34.8L47 31.5L39 28.9L34 26.5L29 24.6L18 19.9L10 16.2Z"/></svg></div><small id="boosttxt">Boost</small></div>
   <div class="br"><strong id="agl">0</strong><small>m to rock</small></div>
   <div id="mark" aria-hidden="true"><b id="markd"></b><i></i></div>
   <div id="arrow" aria-hidden="true"><i></i><b id="arrowd"></b></div>
   <div id="place"><b>1st</b><small>of 3</small></div><ol id="board" aria-label="Race order"><li></li><li></li><li></li></ol><div id="riv0" class="riv" aria-hidden="true"></div><div id="riv1" class="riv" aria-hidden="true"></div>
+  <div id="split" aria-hidden="true"></div>
   <div id="hint"></div>
   <button id="pausebtn" aria-label="Pause"></button>
   <button id="viewbtn" aria-label="Goggles view" aria-pressed="false"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M5 2h22q4 0 4 5v4q0 7-7 7h-2q-3 0-4-3-2-3-4 0-1 3-4 3H8q-7 0-7-7V7q0-5 4-5z"/></svg></button>
@@ -79,6 +80,6 @@
   </div></section>
 <script nomodule>document.getElementById('loadtxt').textContent='This browser is too old for the game. Please update it, or open the game in a recent Chrome, Edge, Firefox or Safari.'</script>
 <script>window.NW_HD=1</script>
-<script type="module" src="js/main.js?v=61"></script>
+<script type="module" src="js/main.js?v=62"></script>
 </body>
 </html>

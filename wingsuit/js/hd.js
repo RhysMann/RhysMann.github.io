@@ -1,9 +1,9 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=61';
-import { W, height } from './world.js?v=61';
-import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=61';
+import * as S from './shaders.js?v=62';
+import { W, height } from './world.js?v=62';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=62';
 
 const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
@@ -20,6 +20,7 @@ export const TIMES = {
   noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], ice: [[.9, 1.02, 1.42], [.84, .98, 2.9], .64], e: .74, open: .40, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, open: .30, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
+  late: { name: 'Golden hour', mood: 'gLate', bake: 'set', sun: [62, 41, 21], sky: [3.0, 4.3, 7.0], ice: [[.92, 1, 1.12], [.92, 1, 1.5], .66], e: .56, open: .40, dim: .9, lo: [1.0, .97, .90], hi: [.62, .84, 1.15] },
   storm: { name: 'Storm', mood: 'gStorm', bake: 'noon', storm: 1, pw: .09, sun: [5.6, 6.2, 7.0], sky: [6.4, 7.6, 9.2], bnc: [6.2, 6.6, 7.0], ice: [[.92, 1, 1.08], [.92, 1, 1.12], .78], e: .62, open: .21 },
   moon: { name: 'Night', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
@@ -187,7 +188,7 @@ export const STAGES = { all: ['Summit', '21.6 km', 0], ice: ['Crevasse', '19.5 k
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }
   async load(time) {
-    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=9').then(r => r.json())).models; this.now = TIMES[time] ? time : 'sunset'; this.secs = {};
+    const R = this.R, M = this.models = (await fetch('hd/hd.json?v=9').then(r => r.json())).models; this.now = TIMES[time] ? time : 'late'; this.secs = {};
     const det = await img(R, 'det' + small(R.quality) + '.webp');
     this.det = det; this.uK = v(1); this.uSL = v(new THREE.Vector3(...TIMES[this.now].sun)); const c = this.c = { uCourse: v(null), uS0: v(0), uSN: v(2), uK: this.uK, uSL: this.uSL, uLight: v(null), uTH: v(1), uWL: v(null), uWA: v(new THREE.Vector2(0, 1)), uSE: v(0), uTint: v(new THREE.Vector3(1, 1, 1)), uDry: v(0), uFrost: v(new THREE.Vector3(0, 1, 0)) }, most = 400;
     this.cliff = async (m, buf, d, nr, sat, val, ice) => {
@@ -207,7 +208,7 @@ export class HD {
     })().catch(e => { delete this.scans[+ice]; throw e; });
   }
   // the downloads the first canyon needs, before there is anything to draw them with
-  static early(quality, time) { const z = small(quality), k = ORDER[0], ice = kind(k) === 'ice'; warm([...(ice ? ['i0', 'i1'] : ['a', 'b']).flatMap(n => [n + part(quality), n + '_d' + z + '.webp', n + '_n' + z + '.webp']), 'det' + z + '.webp', ...(ice ? ['s0', 's1'] : []).flatMap(n => [n + '_d' + z + '.webp', n + '_n' + z + '.webp']), ...['path.bin', 'room.bin', 'water.bin', 'air.bin', 'sky.webp', (TIMES[time] || TIMES.sunset).bake + '.webp'].map(f => k + '/' + f)].map(f => 'hd/' + f + '?v=7')); }
+  static early(quality, time) { const z = small(quality), k = ORDER[0], ice = kind(k) === 'ice'; warm([...(ice ? ['i0', 'i1'] : ['a', 'b']).flatMap(n => [n + part(quality), n + '_d' + z + '.webp', n + '_n' + z + '.webp']), 'det' + z + '.webp', ...(ice ? ['s0', 's1'] : []).flatMap(n => [n + '_d' + z + '.webp', n + '_n' + z + '.webp']), ...['path.bin', 'room.bin', 'water.bin', 'air.bin', 'sky.webp', (TIMES[time] || TIMES.late).bake + '.webp'].map(f => k + '/' + f)].map(f => 'hd/' + f + '?v=7')); }
   // what only dry canyons or only ice need, fetched with the first of them
   ground(kd) {
     return (this.grounds ||= {})[kd] ||= (async () => {
@@ -227,7 +228,8 @@ export class HD {
   // one gorge: where its pieces stand, the river, the room to fly in
   section(id) {
     return (this.fetching ||= {})[id] ||= (async () => {
-      const [M, path, room, water, air, F] = await Promise.all([fetch('hd/' + id + '/sec.json?v=7').then(r => r.json()), get(id + '/path.bin', Float32Array), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), kind(id) !== 'river' && this.ground(kind(id)), this.cliffs(kind(id) === 'ice')]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      const [M, path, room, water, air, F] = await Promise.all([fetch('hd/' + id + '/sec.json?v=7').then(r => r.json()), get(id + '/path.bin', Float32Array).then(a => a.slice()), get(id + '/room.bin', Float32Array), get(id + '/water.bin', Uint8Array), get(id + '/air.bin', Uint8Array), kind(id) !== 'river' && this.ground(kind(id)), this.cliffs(kind(id) === 'ice')]), tex = (d, w, h, ty, f) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, ty); t.minFilter = t.magFilter = f; return t; };
+      { const f = W.fall?.jungfrau; if (f) for (let i = 0, k = 0; i < M.n; i++) { const s = M.s0 + i; while (k < f.length - 2 && f[k + 1][0] < s) k++; const a = f[k], b = f[k + 1], t = Math.min(1, Math.max(0, (s - a[0]) / (b[0] - a[0]))); path[i * 4 + 1] += a[1] + (b[1] - a[1]) * t; } } // the gorge follows the course down
       const o = { id, F, M, path, room, water, air, course: tex(path, M.n, 2, THREE.FloatType, THREE.NearestFilter), wt: tex(new Uint8Array(M.wn * 56 * 4), M.wn, 56, THREE.UnsignedByteType, THREE.LinearFilter), P: M.pieces.map(p => ({ k: p[0], sd: p[1], s: p[2], h: p[3], sc: p[4], m: p[5], o: p[6], b: p[7] })) }; o.course.needsUpdate = true;
       const s = o.P.map(p => p.s); o.s0 = Math.min(...s) - 14; o.s1 = Math.max(...s) + 14;
       for (const p of o.P) { const i = Math.min(M.n - 1, Math.max(0, Math.round(p.s - M.s0))) * 4, j = i + M.n * 4, g = p.sd * 2 - 1, q = (p.sd ? path[j + 2] : path[i + 3]) + 8, e = Math.hypot(path[j], path[j + 1]), m = this.models[p.k]; p.c = new THREE.Vector3(path[i] + path[j] / e * q * g, path[i + 1] + p.h + 5 * p.sc, path[i + 2] + path[j + 1] / e * q * g); p.r = m.w * .55 * p.sc + 6; p.lean = 3.4 + 15 * (1 - Math.exp(-Math.max(0, p.h + 4) / 75)) + p.o; 

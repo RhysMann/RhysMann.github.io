@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=61';
-import { spruce, fir } from './spruce.js?v=61';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=61';
+import * as S from './shaders.js?v=62';
+import { spruce, fir } from './spruce.js?v=62';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=62';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
@@ -20,6 +20,7 @@ export const MOODS = {
   // the detailed gorge's own hours: the sun stands where its light was baked
   gRise: { sk: 1.5, el: 24, sky: 2, src: 12.9, az: 75, turb: 1.7, haze: 6.5e-5, cl: [.54, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.1, con: 0, ts: [0, .06, .25], th: [.35, .14, -.12] },
   gSet: { sk: 1.9, el: 17, sky: 2, src: 12.9, az: 248, turb: 2.2, haze: 8.5e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: 1, exp: .33, sat: 1.1, con: 0, ts: [.05, 0, .30], th: [.55, .12, -.30] },
+  gLate: { side: 1, sk: 1.15, el: 17, sky: 1, src: 34, az: 248, turb: .9, haze: 3.0e-5, cl: [.60, .9], cy: [2900, 3700], cirrus: .35, exp: .31, sat: 1.12, con: 0, ts: [0, .03, .10], th: [.10, .04, -.06] },
   gDusk: { sk: 1.5, el: 17, sky: 3, src: 7.8, az: 248, turb: 1.8, haze: 7e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .42, sat: 1.1, con: 0, ts: [.12, 0, .45], th: [.45, 0, .12] },
   gStorm: { storm: 1, el: 47, sky: 3, src: 7.8, az: 212, turb: 2, haze: 1.5e-4, cl: [.5, .9], cy: [1900, 2700], cirrus: 0, exp: .34, sat: 1.12, con: 0, ts: [-.05, .02, .16], th: [-.02, .04, .10] },
   gNight: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 3e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1, con: 0, ts: [0, 0, 0], th: [0, 0, 0] },
@@ -64,7 +65,7 @@ export class Renderer {
     this.U.uBase.value = a.texture; this.U.uBaseF.value = b.texture; m.dispose();
   }
   setMood(name) {
-    if (this.moodName === name) return; this.moodName = name; const m = this.mood = MOODS[name], U = this.U, R = Math.PI / 180, e = m.el * R, a = m.az * R;
+    if (this.moodName === name) return; this.moodName = name; const m = this.mood = MOODS[name], U = this.U, R = Math.PI / 180, own = m.side && this.face != null, e = (own ? 42 : m.el) * R, a = (own ? this.face : m.az) * R;
     U.uSun.value.set(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a)); const E = 22;
     const T = transmittance(2200, Math.sin(e), m.turb); U.uSunCol.value.set(...T).multiplyScalar(E / Math.PI); this.sun0 = U.uSunCol.value.clone();
     if (!this.skyRT) { this.skyRT = this.rt(384, 192, { wrapS: THREE.RepeatWrapping, type: THREE.HalfFloatType }); this.skyMat = new THREE.ShaderMaterial({ vertexShader: S.FSV, fragmentShader: S.SKYLUT, uniforms: { uSun: U.uSun, uE: { value: E }, uTurb: { value: 1 }, uGrey: { value: 0 } }, depthTest: false }); }
@@ -203,7 +204,7 @@ export class Renderer {
     this.invVP = new THREE.Matrix4(); this.prevVP = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.sp = new THREE.Vector2();
     this.cloudMat = this.mat(S.FSV, S.CLOUD_F, { uDepth: v(null), uVol: v(W.tex.vol), uInvVP: v(this.invVP), uCl: v(V3()), uCloudY: v(new THREE.Vector2()), uFrame: v(0), uSteps: v(this.q.cloud) }, { depthTest: false, depthWrite: false });
     this.beamMat = fsm(S.BEAM_F, { ...this.U, uDepth: v(null), uInvVP: v(this.invVP), uFrame: v(0), uBeam: v(.00042) }); this.compMat = fsm(S.COMP_F, { uScene: v(null), uCloud: v(null), uDepth: v(null), uCR: v(new THREE.Vector2()), uOn: v(1), uNF: v(new THREE.Vector2(1, 90000)), uAO: v(0), uAR: v(new THREE.Vector2()), uSS: v(null) });
-    this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uRain: v(new THREE.Vector4(0, .5, .5, 0)), uRT: v(0), uAsp: v(1), uDrop: v(0), uIce: v(new THREE.Vector4()), uSmall: v(null), uWet: v(null), uWetOn: v(new THREE.Vector3()), uGlint: v(new THREE.Vector3()), uGlow: v(0), uDip: v(0), uNz: v(W.tex.noise), uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
+    this.relVP = new THREE.Matrix4(); this.aoMat = fsm(S.SSAO_F, { uDepth: v(null), uInvVP: v(this.relVP), uCam: v(V3()), uAsp: v(1), uTan: v(1), uPx: v(new THREE.Vector2()) }); this.taaMat = fsm(S.TAA_F, { uCur: v(null), uHist: v(null), uDepth: v(null), uRel: v(this.relVP), uPrev: v(new THREE.Matrix4()), uIn: v(new THREE.Vector2()), uOut: v(new THREE.Vector2()), uJit: v(new THREE.Vector2()), uPD: v(new THREE.Vector2()), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uReset: v(1), uK: v(.25) }); this.lensMat = fsm(S.LENS_F, { uRain: v(new THREE.Vector4(0, .5, .5, 0)), uRT: v(0), uAsp: v(1), uDrop: v(0), uIce: v(new THREE.Vector4()), uWarp: v(0), uSmall: v(null), uWet: v(null), uWetOn: v(new THREE.Vector3()), uGlint: v(new THREE.Vector3()), uGlow: v(0), uDip: v(0), uNz: v(W.tex.noise), uT: v(null), uPx: v(new THREE.Vector2()), uTime: v(0) });
     this.downMat = fsm(S.DOWN_F, { uT: v(null), uPx: v(new THREE.Vector2()), uFirst: v(0) }); this.upMat = fsm(S.UP_F, { uT: v(null), uPx: v(new THREE.Vector2()) }); this.upMat.blending = THREE.AdditiveBlending;
     this.adaptMat = fsm(S.ADAPT_F, { uT: v(null), uPrev: v(null), uK: v(1) }); this.adapt = [0, 1].map(() => this.rt(1, 1)); this.raysMat = fsm(S.RAYS_F, { uDepth: v(null), uCloud: v(null), uSP: v(this.sp), uOn: v(1) });
     this.finalMat = fsm(S.FINAL_F, { uFilm: v(new THREE.Vector2()), uNightG: v(0), uGog: v(0), uGS: v(new THREE.Vector2()), uScene: v(null), uBloom: v(null), uRays: v(null), uDepth: v(null), uInvVP: v(this.invVP), uPrevVP: v(this.prevVP), uExp: v(.15), uMB: v(1), uTime: v(0), uFlash: v(0), uHurt: v(0), uSat: v(1), uCon: v(.3), uCA: v(.01), uDof: v(0), uFoc: v(3), uFear: v(0), uCamP: this.U.uCam, uAdapt: v(null), uLoc: v(null), uPil: v(new THREE.Vector4(0, 0, -99, 0)), uAsp: v(1), uSunVis: v(0), uSP: v(this.sp), uSunCol: this.U.uSunCol, uTintS: v(V3()), uTintH: v(V3()) });

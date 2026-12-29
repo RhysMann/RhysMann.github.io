@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=61';
-import { lean } from './canyon.js?v=61';
-import { here } from './places.js?v=61';
-import { reach } from './props.js?v=61';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=62';
+import { lean } from './canyon.js?v=62';
+import { here } from './places.js?v=62';
+import { reach } from './props.js?v=62';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -19,6 +19,11 @@ export const COURSES = here ? [here] : [
 export function buildCourse(def, gateR = 26) {
   const pts = W.lines[def.id].map(p => p.slice()); let s = 0;
   s = pts[pts.length - 1][3];
+  // in the open the line hugs the hillside: about five metres off the grass. Canyons, the jump and the landing keep their height
+  { const n = pts.length, lo = pts.map((p, i) => { let w = 0; for (let k = Math.max(0, i - 14); k <= Math.min(n - 1, i + 14); k++) w = Math.max(w, pts[k][4]); return Math.max(0, 1 - w * 6) * clamp((p[3] - 1000) / 300, 0, 1) * clamp((s - 500 - p[3]) / 300, 0, 1); }), dy = pts.map((p, i) => { let h = -1e9; for (let k = -1; k <= 1; k++) { const q = pts[clamp(i + k, 0, n - 1)]; h = Math.max(h, height(q[0], q[2])); } return Math.min(0, Math.max(-7, h + 5 - p[1])); }), R = 6;
+    const y = pts.map((p, i) => { let a = 0, b = 0; for (let k = -R; k <= R; k++) { const j = clamp(i + k, 0, n - 1), w = R + 1 - Math.abs(k); a += dy[j] * lo[j] * w; b += w; } return a / b; }); pts.forEach((p, i) => { p[1] += y[i]; });
+    for (let i = n - 2; i > 0; i--) if (pts[i][3] > 300) pts[i][1] = Math.max(pts[i][1], pts[i + 1][1] + .07 * (pts[i + 1][3] - pts[i][3])); } // and never climbs
+
   // held corners: long steady arcs where the pilot does the turning (6th value, signed: + is right)
   const curv = pts.map((p, i) => { const a = pts[Math.max(0, i - 9)], b = pts[Math.min(pts.length - 1, i + 9)], h = Math.atan2(b[0] - p[0], p[2] - b[2]) - Math.atan2(p[0] - a[0], a[2] - p[2]); return Math.atan2(Math.sin(h), Math.cos(h)) / Math.max(20, (b[3] - a[3]) / 2); });
   for (let i = 0; i < pts.length;) { let j = i; const sg = Math.sign(curv[i]); while (j < pts.length && Math.sign(curv[j]) === sg && Math.abs(curv[j]) > .0024) j++; const long = pts[Math.min(j, pts.length - 1)][3] - pts[i][3] > 420; for (let k = i; k < Math.max(j, i + 1) && k < pts.length; k++) pts[k][5] = long && j > i ? sg * clamp(Math.min(k - i, j - k) / 8, 0, 1) : 0; i = Math.max(j, i + 1); }
@@ -102,7 +107,7 @@ export class Sim {
     const cg = Math.cos(this.gam) * this.v * dt, px = this.x, py = this.y, pz = this.z; this.x += Math.sin(this.yaw) * cg; this.z -= Math.cos(this.yaw) * cg; this.y += Math.sin(this.gam) * this.v * dt;
     this.x = clamp(this.x, -HALF - 6e3, HALF + 6e3); this.z = clamp(this.z, -HALF - 6e3, HALF + 6e3);
     // height is not yours to control, so the ground is not yours to hit: slopes are skimmed. Cliffs, walls, trees and rocks still count
-    if (this.auto && this.C.pts[this.idx][4] < .5) { const h = height(this.x, this.z), e = 6, st = Math.hypot(height(this.x + e, this.z) - height(this.x - e, this.z), height(this.x, this.z + e) - height(this.x, this.z - e)) / (2 * e); if (this.y < h + 5 && this.y > h - 6 && st < 4) { this.y += Math.min(h + 5 - this.y, 90 * dt); if (this.y < h + 1.6) this.y = h + 1.6; this.gam = Math.max(this.gam, 0); } }
+    if (this.auto && this.C.pts[this.idx][4] < .5) { const h = height(this.x, this.z), e = 6, st = Math.hypot(height(this.x + e, this.z) - height(this.x - e, this.z), height(this.x, this.z + e) - height(this.x, this.z - e)) / (2 * e); if (this.y < h + 3.2 && this.y > h - 6 && st < 4) { this.y += Math.min(h + 3.2 - this.y, 90 * dt); if (this.y < h + 1.6) this.y = h + 1.6; this.gam = Math.max(this.gam, 0); } }
     this.clearance(); const safe = this.t < 1.2;
     if (safe && this.agl < 2) this.y = height(this.x, this.z) + 2;
     else if (this.agl < 1.0 || (this.tree && !safe)) { this.state = 'crash'; this.ev.push(['crash']); return; }
