@@ -79,6 +79,6 @@ void ARFPilot::Tick(float Dt)
 void ARFHUD::DrawHUD()
 {
 	Super::DrawHUD(); const ARFPilot* P = Cast<ARFPilot>(GetOwningPawn()); if (!P || !Canvas) return; UFont* F = GEngine->GetLargeFont(); const float H = Canvas->SizeY, K = H / 540;
-	DrawText(FString::Printf(TEXT("%d km/h"), FMath::RoundToInt(P->V * 1.9 * 3.6)), FLinearColor::White, 24 * K, H - 46 * K, F, 1.4 * K); DrawText(FString::Printf(TEXT("%d   %.2f"), P->Hits, P->Clock), FLinearColor(1, .8, .1), Canvas->SizeX - 130 * K, 20 * K, F, 1.2 * K);
+	DrawText(FString::Printf(TEXT("%d km/h"), (int32)FMath::RoundToInt32(P->V * 1.9 * 3.6)), FLinearColor::White, 24 * K, H - 46 * K, F, 1.4 * K); DrawText(FString::Printf(TEXT("%d   %.2f"), P->Hits, P->Clock), FLinearColor(1, .8, .1), Canvas->SizeX - 130 * K, 20 * K, F, 1.2 * K);
 	const TCHAR* M = P->State == 1 ? TEXT("CRASHED   press space") : P->State == 2 ? TEXT("FINISH   press space") : P->Charge >= 3 ? TEXT("BOOST  space") : TEXT(""); DrawText(M, FLinearColor(.8, 1, .1), Canvas->SizeX / 2 - 80 * K, H - 46 * K, F, 1.2 * K);
 }

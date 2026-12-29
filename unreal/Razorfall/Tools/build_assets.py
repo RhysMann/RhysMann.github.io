@@ -1,14 +1,14 @@
 """Runs inside Unreal: imports land, scans and pilot, and builds the materials.  Parts: ground terrain scans pilot mats (all if none given in RF_PARTS)"""
 import unreal, os, glob
 R = os.path.abspath(unreal.Paths.project_dir()); I = R + '/Import/'; PARTS = (os.environ.get('RF_PARTS') or 'ground terrain scans pilot mats').split(); say = lambda *a: unreal.log('RF ' + ' '.join(map(str, a)))
-AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ME = unreal.MaterialEditingLibrary; SM = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+AT = unreal.AssetToolsHelpers.get_asset_tools(); EL = unreal.EditorAssetLibrary; ME = unreal.MaterialEditingLibrary
 def imp(files):
     ts = []
     for f, d in files: t = unreal.AssetImportTask(); t.filename = f; t.destination_path = d; t.automated = True; t.replace_existing = True; t.save = False; ts.append(t)
     AT.import_asset_tasks(ts)
 def under(p, c): return [a for a in (EL.load_asset(x) for x in EL.list_assets(p, True)) if isinstance(a, c)]
 def nanite(p, keep=0):
-    for m in under(p, unreal.StaticMesh): s = SM.get_nanite_settings(m); s.enabled = True; s.fallback_percent_triangles = .02; s.set_editor_property('preserve_area', True) if keep else None; SM.set_nanite_settings(m, s, True)
+    for m in under(p, unreal.StaticMesh): s = m.get_editor_property('nanite_settings'); s.enabled = True; s.fallback_percent_triangles = .02; s.set_editor_property('preserve_area', True) if keep else None; m.set_editor_property('nanite_settings', s)
 def save(p): EL.save_directory(p, only_if_is_dirty=False, recursive=True)
 def tidy(): unreal.SystemLibrary.collect_garbage()
 if 'ground' in PARTS:
@@ -23,7 +23,7 @@ if 'terrain' in PARTS:
     nanite('/Game/Terrain'); save('/Game/Terrain'); say('terrain', len(under('/Game/Terrain', unreal.StaticMesh)), 'of', len(F)); tidy()
 if 'scans' in PARTS:
     for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')): kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; imp([(f, d)]); nanite(d, kind in ('grass', 'shrub', 'tree')); save(d); say(kind, n, [(m.get_name(), round(m.get_bounding_box().max.z - m.get_bounding_box().min.z)) for m in under(d, unreal.StaticMesh)]); tidy()
-if 'mats' in PARTS:
+if 'mats' in PARTS:  # materials
     P = unreal.MaterialProperty
     class G:  # a few words for wiring a material
         def __init__(s, name):
