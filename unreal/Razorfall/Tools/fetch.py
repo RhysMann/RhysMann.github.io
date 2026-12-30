@@ -2,7 +2,7 @@
 import os, json, hashlib, urllib.request as u
 from concurrent.futures import ThreadPoolExecutor as TP
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/Import/'
-MODELS = dict(grass=['grass_medium_01', 'grass_bermuda_01'], shrub=['shrub_02', 'shrub_03', 'shrub_04', 'searsia_lucida'], stone=['rock_moss_set_01', 'stone_01', 'rock_07', 'rock_09', 'namaqualand_stones_01'], boulder=['boulder_01', 'namaqualand_boulder_02', 'namaqualand_boulder_04'], tree=['fir_sapling_medium', 'fir_tree_01'])
+MODELS = dict(grass=['grass_medium_01', 'grass_bermuda_01'], shrub=['shrub_02', 'shrub_03', 'shrub_04', 'searsia_lucida'], stone=['rock_moss_set_01', 'stone_01', 'rock_07', 'rock_09', 'namaqualand_stones_01'], boulder=['boulder_01', 'namaqualand_boulder_02', 'namaqualand_boulder_04'], tree=['fir_sapling_medium'])
 GROUND = ['sparse_grass', 'aerial_grass_rock', 'rocky_terrain_02', 'rock_face_03', 'cliff_side', 'snow_02']
 def get(url): return u.urlopen(u.Request(url, headers={'User-Agent': 'asset-fetch'}), timeout=60).read()
 def save(job):
