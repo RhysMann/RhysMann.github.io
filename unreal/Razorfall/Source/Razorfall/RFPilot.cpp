@@ -60,7 +60,7 @@ void ARFPilot::See(double Dt)
 {
 	const FVector P = ARFLand::U(X, Y, Z), F(FMath::Sin(Yaw) * FMath::Cos(Gam), -FMath::Cos(Yaw) * FMath::Cos(Gam), FMath::Sin(Gam)); SetActorLocation(P);
 	// the pilot model lies nose forward along its own -Y after import, belly down
-	const FQuat Q = FRotationMatrix::MakeFromXZ(F, FVector::UpVector).ToQuat() * FQuat(FVector::ForwardVector, -Bank * .9) * FQuat(FVector::UpVector, HALF_PI); Body->SetWorldRotation(Q); Body->SetWorldLocation(P);
+	const FQuat Q = FRotationMatrix::MakeFromXZ(F, FVector::UpVector).ToQuat() * FQuat(FVector::ForwardVector, -Bank * .9 + .022 * FMath::Sin(Clock * 5.1) + .012 * FMath::Sin(Clock * 11.7)) * FQuat(FVector::RightVector, .014 * FMath::Sin(Clock * 6.7 + 1)) * FQuat(FVector::UpVector, HALF_PI); Body->SetWorldRotation(Q); Body->SetWorldLocation(P);
 	CamYaw += Wrap(Yaw - CamYaw) * (1 - FMath::Exp(-Dt * 9)); const FVector B(FMath::Sin(CamYaw), -FMath::Cos(CamYaw), 0); FVector E = P - B * (212 + 40 * Boost) + FVector::UpVector * 92; const FVector M = E / 100; E.Z = FMath::Max(E.Z, (Land->Height(M.X, M.Y) + 1.1) * 100); Cam->SetWorldLocation(E);
 	FRotator R = (P + F * 900 + FVector::UpVector * 10 - E).Rotation(); R.Roll = FMath::RadiansToDegrees(Bank) * .28; Cam->SetWorldRotation(R); Cam->SetFieldOfView(94 + 12 * Boost);
 }
