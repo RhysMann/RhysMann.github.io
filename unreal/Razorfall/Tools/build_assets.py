@@ -27,7 +27,7 @@ if 'terrain' in PARTS:
     for k in range(0, len(F), 16): imp([(f, '/Game/Terrain') for f in F[k:k + 16]]); say('land', k); tidy()
     nanite('/Game/Terrain', 0, False); save('/Game/Terrain'); say('terrain', len(under('/Game/Terrain', unreal.StaticMesh)), 'of', len(F)); tidy()
 if 'scans' in PARTS:
-    for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')): kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; imp([(f, d)]); nanite(d, kind in ('grass', 'shrub', 'tree')); save(d); say(kind, n, [(m.get_name(), round(m.get_bounding_box().max.z - m.get_bounding_box().min.z)) for m in under(d, unreal.StaticMesh)]); tidy()
+    for f in sorted(glob.glob(I + 'scans/*/' + (os.environ.get('RF_ONLY') or '*') + '/*.gltf')): kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; imp([(f, d)]); nanite(d, kind in ('grass', 'shrub', 'tree')); save(d); say(kind, n, [(m.get_name(), round(m.get_bounding_box().max.z - m.get_bounding_box().min.z)) for m in under(d, unreal.StaticMesh)]); tidy()
 P = unreal.MaterialProperty
 if 1:
     class G:  # a few words for wiring a material
@@ -94,11 +94,11 @@ if 'skins' in PARTS:  # the scanner's own pictures on every plant and rock
         g.out(g.hlsl('return normalize(float3(N.x,-N.y,N.z));', dict(N=(n, 'RGB'))), P.MP_NORMAL); g.out(g.hlsl('return clamp(R.g,.35,1.);', dict(R=(r, 'RGB')), 'CMOT_FLOAT1'), P.MP_ROUGHNESS); g.out(g.c(.3), P.MP_SPECULAR)
         if leaf: al = g.n('TextureSampleParameter2D', parameter_name='A', texture=r0, sampler_type=ST.SAMPLERTYPE_MASKS); g.out(g.hlsl('return A.r*saturate((F-D/100.)/(F*.4));', dict(A=(al, 'RGB'), D=g.n('PixelDepth'), F=g.n('ScalarParameter', parameter_name='F', default_value=1e6)), 'CMOT_FLOAT1'), P.MP_OPACITY_MASK); m.set_editor_property('opacity_mask_clip_value', .22); g.out(g.hlsl('return C*float3(.75,.9,.35);', dict(C=col)), P.MP_SUBSURFACE_COLOR)
         g.done()
-    for f in sorted(glob.glob(I + 'scans/*/*/*.gltf')):
+    for f in sorted(glob.glob(I + 'scans/*/' + (os.environ.get('RF_ONLY') or '*') + '/*.gltf')):
         kind, n = f.split('/')[-3:-1]; d = f'/Game/Scans/{kind}/{n}'; J = json.load(open(f)); made = {}; H = os.path.dirname(f); imp([(x, d + '/Pics') for x in sorted(glob.glob(H + '/textures/*') + glob.glob(H + '/alpha/*'))]); tex = {t.get_name(): t for t in under(d + '/Pics', unreal.Texture2D)}; cut = tex.get(n + '_alpha')
         pic = lambda t: tex.get(os.path.splitext(os.path.basename(J['images'][J['textures'][t['index']]['source']]['uri']))[0]) if t else None
         for k in J['materials']:
-            b = k.get('pbrMetallicRoughness', {}); x = dict(D=pic(b.get('baseColorTexture')), N=pic(k.get('normalTexture')), R=pic(b.get('metallicRoughnessTexture'))); leaf = bool(cut) and 'branches' not in k['name']; x['A'] = cut if leaf else None; nm = 'MI_' + k['name'].replace('.', '_').replace(' ', '_')
+            b = k.get('pbrMetallicRoughness', {}); x = dict(D=pic(b.get('baseColorTexture')), N=pic(k.get('normalTexture')), R=pic(b.get('metallicRoughnessTexture'))); leaf = bool(cut) and not any(w in k['name'] for w in ('branch', 'trunk', 'bark')); x['A'] = cut if leaf else None; nm = 'MI_' + k['name'].replace('.', '_').replace(' ', '_')
             if EL.does_asset_exist(f'{d}/{nm}'): EL.delete_asset(f'{d}/{nm}')
             for key, t in x.items():
                 if t: t.set_editor_property('srgb', key == 'D'); t.set_editor_property('compression_settings', getattr(unreal.TextureCompressionSettings, dict(D='TC_DEFAULT', N='TC_NORMALMAP', R='TC_MASKS', A='TC_MASKS')[key])); key == 'A' and [t.set_editor_property('do_scale_mips_for_alpha_coverage', True), t.set_editor_property('alpha_coverage_thresholds', unreal.Vector4(.3, 0, 0, 0))]
