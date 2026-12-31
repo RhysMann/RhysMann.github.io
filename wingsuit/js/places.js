@@ -17,8 +17,10 @@ const L = [
   ['trango', 'Trango Towers', 'Pakistan', { rock: [1.274, 1.026, 0.799], bands: 0.05, soil: [1.1, 0.98, 0.8], arid: 0.9, snow: 5000, ice: 3400, mix: ['rock', 'ice', 'rock', 'stones', 'ice'] }],
   ['everest', 'Everest', 'Nepal', { rock: [1.04, 0.892, 0.708], bands: 0.5, soil: [1.09, 0.99, 0.84], arid: 0.95, snow: 5900, ice: 4700, mix: ['ice', 'rock', 'ice', 'stones', 'ice'] }],
 ];
+// the course is steeper than the real mountain (canyon.js, fall): where the snow and the trees end once the land has been lifted
+const LIFT = { table: [9000, 1774], wadirum: [9000, -10000], trolltunga: [4417, 2733], grandcanyon: [9000, -10000], dolomites: [4223, 1883], zion: [9000, 4115], milford: [4217, 2854], yosemite: [9000, 6306], chamonix: [4368, 2372], tianmen: [9000, 4551], paine: [4576, 2462], matterhorn: [3272, 749], angel: [9000, 6210], trango: [5551, -10000], everest: [3836, -10000] };
 const lerp = (a, b, t) => a + (b - a) * t;
-export const PLACES = L.map(([id, name, land, o], i) => { const t = i / (L.length - 1); return { id, name, sub: land, land, level: i + 1, tree: -1e4, snow: 9e3, ice: 9e4, ...o,
+export const PLACES = L.map(([id, name, land, o], i) => { const t = i / (L.length - 1); return { id, name, sub: land, land, level: i + 1, tree: -1e4, snow: 9e3, ice: 9e4, ...o, snowUp: LIFT[id][0], treeUp: LIFT[id][1],
   // harder as you go: narrower, taller, more winding, quicker rivals, smaller rings
   plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(14, 10.2, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1340, 1020, t) }, ring: lerp(29, 21, t), rival: lerp(156, 176, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
 const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('w'); if (id === null) try { id = localStorage.getItem(KEY); } catch { /* private mode */ } if (!id && typeof window !== 'undefined' && window.name.startsWith('nw:')) id = window.name.slice(3);
@@ -33,4 +35,4 @@ export const GROUND = here ? `const float TOUR=1.,SNOWH=${here.snow.toFixed(1)},
 vec3 stone(vec3 c,vec3 p){ float l=dot(c,vec3(.3,.6,.1)),w=p.y+4.*sin(p.x*.011)+4.*sin(p.z*.013),b=.5+.5*sin(w*.19+2.*sin(w*.043)),e=.5+.5*sin(w*.031+1.7*sin(w*.012)); vec3 t=${v3(here.rock)}; t*=mix(vec3(1.),mix(vec3(.80,.74,.70),vec3(1.16,1.22,1.24),b*.45+e*.55),${(here.bands || 0).toFixed(2)}); return mix(c,l*t,.86); }
 vec3 soil(vec3 c){ ${here.soil ? `float l=dot(c,vec3(.3,.6,.1)); return mix(c,(l*.8+.035)*${v3(here.soil)}*1.12,${(here.arid * .92).toFixed(3)});` : 'return c;'} }
 ` : 'const float TOUR=0.,SNOWH=0.,ARID=0.; vec3 stone(vec3 c,vec3 p){ return c; } vec3 soil(vec3 c){ return c; }\n';
-export const TREELINE = here ? here.tree + 150 : 2350;
+export const TREELINE = here ? here.treeUp + 150 : 2350;

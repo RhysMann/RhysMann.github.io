@@ -1,9 +1,9 @@
 // The cliff edge: a photo-scanned rock ledge, a standing pilot, and the cameras that watch them decide.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=64';
-import { W, height } from './world.js?v=64';
-import { here } from './places.js?v=64';
-import { picture, bytes } from './web.js?v=64';
+import * as S from './shaders.js?v=65';
+import { W, height } from './world.js?v=65';
+import { here } from './places.js?v=65';
+import { picture, bytes } from './web.js?v=65';
 
 const V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const tex = async (u, srgb) => { const b = await picture(u), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
@@ -13,7 +13,7 @@ const c105 = (c, v) => { c.fov = Math.min(112, v); c.updateProjectionMatrix(); }
 
 export class Intro {
   static async load() {
-    const [lb, pb, d, n] = await Promise.all([bytes('assets/ledge.bin?v=64'), bytes('assets/pilot.bin?v=64'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
+    const [lb, pb, d, n] = await Promise.all([bytes('assets/ledge.bin?v=65'), bytes('assets/pilot.bin?v=65'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
     const ledge = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(lb, 0, 2), P = new Int16Array(lb, 8, nv * 3), o = 8 + nv * 6, N = new Int8Array(lb, o, nv * 3), u = o + nv * 3, a = u + (-(nv * 9 + 8) & 3); ledge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 2000), 3)); ledge.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); ledge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(lb, a, nv * 2), 2, true)); ledge.setIndex(new THREE.BufferAttribute(new Uint32Array(lb.slice(a + nv * 4, a + nv * 4 + ni * 4)), 1)); }
     const pilot = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(pb, 0, 2); let o = 8; const f = k => Float32Array.from(new Int16Array(pb, o, nv * 3), v => v / 16000), at = (k, a, c) => pilot.setAttribute(k, new THREE.BufferAttribute(a, c)); at('position', f(), 3); o += nv * 6; at('aL', f(), 3); o += nv * 6; pilot.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(pb, o, nv * 3), 3, true)); o += nv * 3; at('mat', Float32Array.from(new Uint8Array(pb, o, nv)), 1); o += nv; at('aAo', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; at('aW', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; o += -o & 3; pilot.setIndex(new THREE.BufferAttribute(new Uint32Array(pb.slice(o, o + ni * 4)), 1)); }
     return { ledge, pilot, d, n };
@@ -32,7 +32,7 @@ export class Intro {
     this.falls = new THREE.InstancedMesh(g, R.mat(S.ROCK_V, S.ROCK_F, this.lu), 26); this.falls.frustumCulled = false; this.falls.count = 0; R.scene.add(this.falls); this.rocks = [];
   }
   set(course, first) {
-    const L = W.ledges[course.def.id]; this.L = L; this.yaw = L[3]; this.f = V3(Math.sin(L[3]), 0, -Math.cos(L[3])); this.sd = V3(-this.f.z, 0, this.f.x); this.P = V3(L[0], L[1], L[2]); this.lu.uSnow.value = ss(here ? here.snow - 700 : 2100, here ? here.snow + 300 : 3300, L[1]);
+    const L = W.ledges[course.def.id]; this.L = L; this.yaw = L[3]; this.f = V3(Math.sin(L[3]), 0, -Math.cos(L[3])); this.sd = V3(-this.f.z, 0, this.f.x); this.P = V3(L[0], L[1], L[2]); this.lu.uSnow.value = ss(here ? here.snowUp - 700 : 2100, here ? here.snowUp + 300 : 3300, L[1]);
     for (const m of [this.rock, this.shR]) { m.position.copy(this.P); m.rotation.set(0, -L[3], 0); m.visible = true; }
     this.course = course; this.t = 0; this.lt = -1; this.shot = first ? -1 : 0; this.first = first; this.storm = !!this.R.mood?.storm; this.veil = 0; this.strike = null; this.jolt = 0; this.st = 0; this.rocks.length = 0; this.falls.count = 0; for (const p of this.pilots) { p.u.uCrouch.value = p.u.uArm.value = p.u.uLean.value = 0; p.u.uHide.value = 0; p.m.visible = p.sh.visible = true; p.P = V3().copy(this.P).addScaledVector(this.sd, p.x).addScaledVector(this.f, -p.z); p.P.y += p.y - .035; } this.next();
   }

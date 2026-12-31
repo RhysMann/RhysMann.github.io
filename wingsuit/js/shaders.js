@@ -1,5 +1,5 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=64';
-import { TREELINE, GROUND } from './places.js?v=64';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=65';
+import { TREELINE, GROUND } from './places.js?v=65';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------
@@ -140,7 +140,7 @@ void main(){ vec3 P=vP; dX=dFdx(P); dY=dFdy(P); float D=length(P-uCam); vec3 V=(
   float r=smoothstep(.22,.62,rk+(mac2.g-.5)*.35);
   vec3 alb=vec3(0.),Nn=N; float hh=0.; vec3 big=vec3(0.); float bh=0.;
 #ifdef LITE
-  r=clamp((r-.07)/.86,0.,1.);
+  r=clamp((r-.24)/.52,0.,1.); // on a phone a slope is one material wherever it can be: the steeper courses would otherwise mix three everywhere
 #endif
   float fo=smoothstep(.25,.6,mk.g)*(1.-r);
   // --- open ground: meadow, alpine rock garden, scree, chosen by satellite greenness, slope and altitude
@@ -150,7 +150,7 @@ void main(){ vec3 P=vP; dX=dFdx(P); dY=dFdy(P); float D=length(P-uCam); vec3 V=(
 #endif
     M g; g.c=vec3(0.); g.n=vec2(0.); g.h=0.; float wg=(1.-bare)*(1.-high),wa=(1.-bare)*high,ws=bare;
 #ifdef LITE
-    { vec3 q=max(vec3(wg,wa,ws)-.13,0.); q/=q.x+q.y+q.z+1e-5; wg=q.x; wa=q.y; ws=q.z; }
+    { vec3 q=max(vec3(wg,wa,ws)-.27,0.); q/=q.x+q.y+q.z+1e-5; wg=q.x; wa=q.y; ws=q.z; }
 #endif
     if(wg>.02){ M m=ground(4.,P,1./38.,k1); if(near>.01){ M f=ground(0.,P,1./15.,k2); float cl=1.-smoothstep(45.,130.,D); if(cl>.01){ M e=ground(1.,P,1./2.3,k1); 
 #ifdef FIRS
@@ -709,6 +709,7 @@ vec3 at(float c,float v,float sd,float bump,out vec4 q){
     o+=10.*hdIn(c); if(v>2.){ float t=v-2.; o+=t*20.; vec2 p=A.xz+R*o*sg; float g=terrainH(p,2.); y=mix(max(A.y+H,g+.3),g-1.2,t)-gone*6.*t; } }
   if(v<=1.) y-=5.*hdIn(c);
   if(v>1.) y-=(1.-smoothstep(3.,20.,top-A.y))*24.*smoothstep(1.,1.06,v); // the hill falls away here: no wall to stand up
+  if(v>1.) y-=(1.-smoothstep(.10,.38,w))*(h+9.); // and where a canyon starts or ends its walls come up out of the ground, never as a loose slab standing in a meadow
   if(v<=1.) H=mix((E.z+E.w)*.5-A.y,H,v*v);
   if(v<=1.) y-=gone*3.4*(1.-M.x)*step(.0301,w);
   if(v>.5&&v<=1.&&gone>0.&&w>.03&&bump>0.){ float g=terrainH(A.xz+R*o*sg,2.)-.4; y=mix(y,min(y,g),smoothstep(.55,.95,v)*gone); } // the shoulder sinks into the hill instead of ending in a kerb
@@ -742,7 +743,7 @@ float spot(out vec3 P,out vec3 r1,out vec3 r2,out vec4 M,out float up){ float c=
   return k*(1.-smoothstep(uRows*.72,uRows*.98,slot.x)); }
 `;
 export const PLANT_V = COMMON + GORGE_C + GORGE_AT + STREW + /* glsl */`uniform float uSnowLine; varying vec2 vU; varying vec3 vT,vC; varying float vY,vK;
-void main(){ vec3 P,a,b; vec4 M; float up; float k=spot(P,a,b,M,up); gl_Position=vec4(2.,2.,2.,1.); vP=P; vU=vec2(0.); vT=vec3(1.); vC=vec3(1.); vY=0.; vK=0.; if(k<=0.||M.z>.2) return; float n=textureLod(uNoise,P.xz/70.,0.).g; if(P.y>uSnowLine-420.+n*500.) return; if(a.z>(smoothstep(.22,.55,n)*.9+.22)*(up<.5?1.:.38)) return; // the floor kept fairly clear
+void main(){ vec3 P,a,b; vec4 M; float up; float k=spot(P,a,b,M,up); gl_Position=vec4(2.,2.,2.,1.); vP=P; vU=vec2(0.); vT=vec3(1.); vC=vec3(1.); vY=0.; vK=0.; if(k<=0.||M.z>.2) return; float n=textureLod(uNoise,P.xz/70.,0.).g; if(P.y>uSnowLine-420.+n*500.) return; if(up>.5||a.z>smoothstep(.22,.55,n)*.9+.22) return; // only on the cliffs: the floor is bare
   float alp=smoothstep(1500.,2200.,P.y); float kd=up<.5?(b.z<.34?0.:b.z<.60?6.:b.z<.86?4.:2.):b.z<.36?0.:b.z<.60?1.:b.z<.72?6.:b.z<.82?7.:b.z<.90?3.:b.z<.95?4.:mix(2.,0.,step(.4,alp)); float big=kd==3.||kd==4.||kd==5.?1.35:kd==2.?1.15:1.; float S=(1.1+1.5*b.y)*big*k*(up<.5?.75+.8*a.y:1.)*(1.-.35*alp);
 #ifdef DEPTH
   vec3 v=uSun;

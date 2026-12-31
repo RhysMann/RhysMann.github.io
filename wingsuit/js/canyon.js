@@ -1,7 +1,7 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=64';
-import { TREELINE } from './places.js?v=64';
+import { W, N, PX, HALF, height } from './world.js?v=65';
+import { TREELINE } from './places.js?v=65';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -60,12 +60,13 @@ const tower = (a, b, x, z, Y) => { const q = Math.atan2(b, -a) * 9, rib = 13 * n
 
 // Downhill all the way. Real valley floors are flat or even climb, so each course gets a new long profile: never less than LEAST, and at least MEAN over
 // the whole flight. The land comes along: a slow swell under the course lifts its head and lowers its foot, mountains, valley and far country together
-const LEAST = .12, MEAN = .16;
+const LEAST = .34, MEAN = .42, ROLL = .17; // about 23 degrees over the whole flight; it rolls over from 13 to 32, so the ground keeps dropping away and the valley opens up below
+const roll = (s, L) => sm(420, 700, s) * (1 - sm(L - 700, L - 400, s)) * Math.sin(s / 108 + 1.3 * Math.sin(s / 610));
 function fall(path, L) {
   const n = path.length, S = path.map(p => p[3]), ds = S.map((s, i) => i ? s - S[i - 1] : 0), y = path.map(p => p[1]), body = S.map(s => s > 330 && s < L - 260), g = new Float32Array(n); let a = 0, b = 0;
   for (let i = 0; i < n; i++) { while (S[a] < S[i] - 260) a++; while (b < n - 1 && S[b] < S[i] + 260) b++; g[i] = Math.max(0, (y[a] - y[b]) / Math.max(1, S[b] - S[a]) - LEAST); }
   let len = 0, B = 0; for (let i = 1; i < n; i++) if (body[i]) { len += ds[i]; B += g[i] * ds[i]; } const i0 = body.indexOf(true), i1 = body.lastIndexOf(true), was = y[i0] - y[i1], T = Math.max(was, MEAN * len), A = LEAST * len, k = B > 0 ? Math.min(1, Math.max(0, T - A) / B) : 0, add = Math.max(0, T - A - B * k) / len;
-  const d = new Float32Array(n); for (let i = 1; i < n; i++) d[i] = d[i - 1] + (body[i] ? y[i - 1] - y[i] - (LEAST + g[i] * k + add) * ds[i] : 0);
+  const d = new Float32Array(n); for (let i = 1; i < n; i++) d[i] = d[i - 1] + (body[i] ? y[i - 1] - y[i] - (LEAST + g[i] * k + add) * ds[i] - ROLL * roll(S[i], L) * ds[i] : 0);
   const end = d[n - 1], up = Math.max(-end * .5, Math.min(y[n - 1], 60) - y[n - 1] - end); for (let i = 0; i < n; i++) d[i] += up; return d; // nothing sinks below the sea
 }
 // the swell itself, on a coarse grid 32 km across
@@ -170,6 +171,8 @@ export function carve(defs) {
   }
   const c = W.chalets, keep = []; for (let i = 0; i < c.length; i += 3) if (!jobs.some(({ path }) => path.some((q, j) => j % 5 === 0 && Math.hypot(q[0] - c[i], q[2] - c[i + 1]) < (q[4] > .01 ? 140 : 34)))) keep.push(c[i], c[i + 1], c[i + 2]);
   // hamlets beside the road
+  // every flight ends over an open meadow, so the canopy and its pilot are seen coming down
+  for (const { path } of jobs) { const e = path[path.length - 1], b = path[path.length - 9], l = Math.hypot(e[0] - b[0], e[2] - b[2]) || 1, dx = (e[0] - b[0]) / l, dz = (e[2] - b[2]) / l, ci = idx(e[0]), cj = idx(e[2]), k = Math.ceil(320 / PX); for (let j = Math.max(0, cj - k); j <= Math.min(N - 1, cj + k); j++) for (let c = Math.max(0, ci - k); c <= Math.min(N - 1, ci + k); c++) { const x = at(c) - e[0], z = at(j) - e[2], f = x * dx + z * dz, r = Math.hypot(f - Math.max(-90, Math.min(210, f)), x * dz - z * dx); if (r < 58 + 14 * n1(f / 40, 61)) W.forest[j * N + c] = 0; } }
   for (const { d, path } of jobs) if (!d.level || d.huts) path.forEach((p, i) => { if (!(p[6] === 5 || p[6] === 6 && p[10]) || p[4] > .05 || i % 7 || p[1] > TREELINE - 190 || n1(p[3] / 150, 51) < .45) return; const sd = i % 2 ? 1 : -1, q = path[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, o = sd * (36 + 18 * n1(i, 52)), x = p[0] - (q[2] - p[2]) / l * o, z = p[2] + (q[0] - p[0]) / l * o; keep.push(x, z, Math.round((Math.atan2(q[2] - p[2], q[0] - p[0]) + (n1(i, 53) - .5) * .5) * 100)); const ci = idx(x), cj = idx(z); for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) W.forest[(cj + j) * N + ci + k] = 0; });
   W.chalets = keep;
 }

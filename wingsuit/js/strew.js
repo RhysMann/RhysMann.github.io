@@ -1,9 +1,9 @@
-// Grass, bushes and broken rock along the flight line. The GPU places everything from the path texture; nothing here moves per frame
+// Broken rock and dead wood along the flight line, and plants on the canyon walls. The floor itself stays bare: no grass, no bushes. The GPU places everything from the path texture; nothing here moves per frame
 // but one number, the path point you are at.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=64';
-import { W } from './world.js?v=64';
-import { here } from './places.js?v=64';
+import * as S from './shaders.js?v=65';
+import { W } from './world.js?v=65';
+import { here } from './places.js?v=65';
 
 export class Strew {
   constructor(R, G, a) {
@@ -13,11 +13,6 @@ export class Strew {
     const quad = new THREE.BufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
     const U = { ...G.u, uIdx: this.idx, uRows: v(ROWS), uStones: v(0), uPl: v(a.pl), uPlN: v(a.pn) }, a2c = q.msaa > 0;
     add(inst(quad, hi ? 90 : q.shadow ? 60 : 26), R.mat(S.PLANT_V, S.PLANT_F, U, { side: THREE.DoubleSide, defines: a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c }), R.mat(S.PLANT_V, S.PLANT_F, U, { side: THREE.DoubleSide, defines: { DEPTH: 1 } }));
-    { const u = { ...U, uStones: v(40), uPl: v(a.bd), uPlN: v(a.bn) }; add(inst(quad, hi ? 190 : q.shadow ? 125 : 60), R.mat(S.BUSH_V, S.PLANT_F, u, { side: THREE.DoubleSide, defines: a2c ? { A2C: 1 } : {}, alphaToCoverage: a2c }), R.mat(S.BUSH_V, S.PLANT_F, u, { side: THREE.DoubleSide, defines: { DEPTH: 1 } })); }
-    // grass: tufts of blades, each blade a bent strip of three triangles
-    const nb = hi ? 18 : q.shadow ? 14 : 9, br = hi ? 15 : q.shadow ? 12 : 8, bp = [], bi = []; for (let i = 0; i < nb; i++) { const o = i * 5; bp.push(-1, 0, i, 1, 0, i, -1, .5, i, 1, .5, i, 0, 1, i); bi.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
-    const bl = new THREE.BufferGeometry(); bl.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bl.setIndex(bi);
-    if (!here || !(here.arid > .5)) add(inst(bl, hi ? 460 : q.shadow ? 280 : 120, br), R.mat(S.BLADE_V, S.BLADE_F, { ...G.u, uIdx: this.idx, uRows: v(br), uStones: v(5) }, { side: THREE.DoubleSide }));
     // scanned stones, fallen trunks and dead branches, all on one picture (tools/scans/debris.py)
     const D = a.deb, n = new Uint32Array(D, 0, 1)[0], head = new Uint32Array(D, 4, n * 3); let o = 4 + n * 12, x = o; for (let i = 0; i < n; i++) x += head[i * 3] * 32;
     for (let k = 0; k < n; k++) {

@@ -1,23 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=64';
-import { W, loadWorld, height } from './world.js?v=64';
-import { carve } from './canyon.js?v=64';
-import { Renderer, QUALITY, MOODS } from './render.js?v=64';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=64';
-import { Audio } from './audio.js?v=64';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=64';
-import { Wet } from './wet.js?v=64';
-import { Intro } from './intro.js?v=64';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=64';
-import { Gorge } from './gorge.js?v=64';
-import { HD, TIMES, STAGES } from './hd.js?v=64';
-import { Props } from './props.js?v=64';
-import { Strew } from './strew.js?v=64';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=64';
-import { Open } from './open.js?v=64';
-import * as gear from './gear.js?v=64';
-import * as board from './board.js?v=64';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=64';
+import * as S from './shaders.js?v=65';
+import { W, loadWorld, height } from './world.js?v=65';
+import { carve } from './canyon.js?v=65';
+import { Renderer, QUALITY, MOODS } from './render.js?v=65';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=65';
+import { Audio } from './audio.js?v=65';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=65';
+import { Wet } from './wet.js?v=65';
+import { Intro } from './intro.js?v=65';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=65';
+import { Gorge } from './gorge.js?v=65';
+import { HD, TIMES, STAGES } from './hd.js?v=65';
+import { Props } from './props.js?v=65';
+import { Strew } from './strew.js?v=65';
+import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=65';
+import { Open } from './open.js?v=65';
+import * as gear from './gear.js?v=65';
+import * as board from './board.js?v=65';
+import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=65';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -73,7 +73,7 @@ class FX {
 // ------------------------------------------------------------------ flow
 function load(id, daily) {
   dailyRun = daily || null; const def = COURSES.find(c => c.id === id); if (here) R.face = sunSide(W.lines[id]); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint(); amb0 = R.U.uAmb.value.clone();
-  course = buildCourse(def, daily ? 17 : def.ring || 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = here ? here.snow : R.moodName === 'noon' ? 2850 : 2950;
+  course = buildCourse(def, daily ? 17 : def.ring || 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = here ? here.snowUp : R.moodName === 'noon' ? 2850 : 2950;
 }
 function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
@@ -112,7 +112,7 @@ let amb0 = V3(), bolt = { t: 9, next: 2.5, k: 0 }, ice = 0, iced = null, wet = 0
 // how cold it is here: 1 in the snow and in the blue ice, 0 down in the valley
 // away from Switzerland: where the ice walls begin and end, so the bare rock behind them is plastered with snow
 let ends = null; const iceEnds = () => { const L = here && sim && W.lines[here.id]; if (!L) return; if (ends?.L !== L) { ends = { L, at: [] }; for (let i = 1; i < L.length; i++) if ((L[i][6] === 2) !== (L[i - 1][6] === 2)) ends.at.push(L[i]); } const a = sim.along + 120, m = R.U.uMouth.value, near = [...ends.at].sort((p, q) => Math.abs(p[3] - a) - Math.abs(q[3] - a)); for (const k of [0, 1]) near[k] ? m[k].set(near[k][0], near[k][2], 1) : m[k].set(0, 0, 0); };
-const chill = () => { const line = here ? Math.min(here.snow, here.ice) : 2600, y = sim ? sim.y : 0, i = hd?.on && hd.inside > .5 && 'hijk'.includes(hd.cur?.id || '-') ? 1 : 0; return Math.max(i, clamp((y - line + 260) / 420, 0, 1)); };
+const chill = () => { const line = here ? Math.min(here.snowUp, here.ice + here.snowUp - here.snow) : 2600, y = sim ? sim.y : 0, i = hd?.on && hd.inside > .5 && 'hijk'.includes(hd.cur?.id || '-') ? 1 : 0; return Math.max(i, clamp((y - line + 260) / 420, 0, 1)); };
 function weather(dt) {
   const on = !!R.mood.storm, L = R.lensMat.uniforms, sky = R.sky.material.uniforms, cold = chill(), gog = sim.state === 'fly' && (fpOn() || mode === 'ready' && !$('gog').hidden);
   // the goggles freeze over from the rim in a few seconds of cold and clear again in the valley; the middle always stays open
@@ -278,7 +278,7 @@ function goggles(dt) {
 function chase(dt) {
   const s = sim, o = me.obj, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), sp = clamp((s.v - 35) / 60, 0, 1.3), narrow = R.cam.aspect < 1 ? 1.15 : 1; let dist = (1.80 + sp * .12 - s.boosting * .10) * narrow;
   const want = V3().copy(o.position).addScaledVector(f, -dist).add(V3(0, .80 + .2 * (narrow - 1) * 4, 0)); const side = V3(Math.cos(s.yaw), 0, Math.sin(s.yaw)); want.addScaledVector(side, -Math.sin(s.bank) * .7);
-  const k = 1 - Math.exp(-dt * 13), vel = V3().copy(f).multiplyScalar(s.v * dt * slow * PACE); camP.add(vel).lerp(want, k); const g = height(camP.x, camP.z) + 1.3; if (camP.y < g) camP.y = g;
+  const k = 1 - Math.exp(-dt * 13), vel = V3().copy(f).multiplyScalar(s.v * over(s.gam) / Math.cos(s.gam) * dt * slow * PACE); camP.add(vel).lerp(want, k); const g = height(camP.x, camP.z) + 1.3; if (camP.y < g) camP.y = g;
   const tgt = V3().copy(o.position).addScaledVector(f, 16).add(V3(0, -.6, 0)).addScaledVector(side, Math.sin(s.bank) * 1.8); const m = new THREE.Matrix4().lookAt(camP, tgt, V3(0, 1, 0)); q1.setFromRotationMatrix(m); q1.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), -s.bank * .36)); camQ.slerp(q1, R.cut ? 1 : 1 - Math.exp(-dt * 12));
   const F = narrow > 1 ? Math.min(118, 88 + sp * 20 + s.boosting * 16) : 82 + sp * 9 + s.boosting * 16; fov += (F - fov) * (1 - Math.exp(-dt * 5)); const sh = calm ? 0 : shake * .5 + clamp((s.v - 60) / 50, 0, 1) * .08 + s.prox * .045 + s.boosting * .05, t = time * 43; R.cam.position.copy(camP).add(V3(Math.sin(t) * sh * .13, Math.sin(t * 1.37 + 1) * sh * .13, Math.sin(t * .83 + 2) * sh * .13)); R.cam.quaternion.copy(camQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.1) * sh * .012, Math.sin(t * .9 + 4) * sh * .012, Math.sin(t * 1.3 + 2) * sh * .02))); setFov(fov);
 }
