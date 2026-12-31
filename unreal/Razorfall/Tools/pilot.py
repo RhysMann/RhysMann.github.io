@@ -7,6 +7,8 @@ from skimage.measure import marching_cubes
 from matplotlib.path import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import glb
 CELL = float(sys.argv[1]) if len(sys.argv) > 1 else .004
+WEB = sys.argv[2] if len(sys.argv) > 2 else ''  # out.npz triangles: the same pilot, light enough for the browser game
+CUT = int(sys.argv[3]) / 385000 if WEB else 1; TOP = {}
 sm=lambda a,b,v:(lambda t:t*t*(3-2*t))(np.clip((v-a)/(b-a),0,1))
 def su(a,b,k): h=np.clip(.5+.5*(b-a)/k,0,1);return b+(a-b)*h-k*h*(1-h)
 def cone(p,a,b,ra,rb,sy=1): # round cone, sy<1 flattens it in y
@@ -88,6 +90,8 @@ def mesh(f, lo, hi, r, mats, blur=.5, keep=0):
         D = np.concatenate(a); D = gaussian_filter(D, blur) if blur else D
         if D.min() >= 0: continue
         D = np.pad(D, 1, constant_values=.05); V, F, N, _ = marching_cubes(D, 0, spacing=(r,) * 3)
+        if WEB and mt == 0: ys = lo[1] + (np.arange(D.shape[1]) - 1) * r; ins = D < 0; j = D.shape[1] - 1 - ins[:, ::-1].argmax(1); any_ = ins.any(1); a, b_ = [np.take_along_axis(D, np.clip(j + q, 0, D.shape[1] - 1)[:, None], 1)[:, 0] for q in (0, 1)]; TOP.update(h=np.where(any_, ys[j] + r * a / (a - b_ - 1e-9), -9), lo=lo - r, r=r)
+        keep = int((keep or 40000) * CUT) if WEB else keep
         if keep and len(F) > keep: import fast_simplification as fs; V, F = fs.simplify(V.astype('f4'), F.astype('i4'), target_count=keep)
         V = V + lo - r
         N = np.stack([map_coordinates(g_, ((V - lo + r) / r).T, order=1, mode='nearest') for g_ in np.gradient(D)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; t = V[F]; fn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
@@ -100,8 +104,11 @@ def boot(p0):  # tread cut into the soles, which face the camera
 def straps(p0):
     p = fold(p0); b = body(p0) - .016; leg = np.maximum(np.abs(b - .004) - .0045, np.abs(p[..., 2] - .215 - .55 * (p[..., 0] - .10)) - .021); leg = np.maximum(leg, p[..., 0] - .21); bk = np.maximum(np.abs(b - .010) - .005, box(p, (.120, .10, .226), (.024, .10, .026), .006)); hole = box(p, (.120, .10, .226), (.012, .2, .013), .004); return [leg, np.maximum(bk, -hole)]
 mesh(suit, (-.98, -.16, -.70), (.98, .20, 1.00), CELL, [0], .45, 260000)
-f = min(1, CELL / .004); mesh(helmet, (-.17, -.13, -1.0), (.15, .27, -.60), .0028 * f, [1, 2, 4, 4, 2], .5, 26000); mesh(pack, (-.30, -.17, -.66), (.30, .27, .26), .0040 * f, [3, 3, 3, 6, 5, 6, 8], .6, 26000); mesh(straps, (-.24, -.16, .08), (.24, .20, .34), .0036 * f, [5, 8], .5, 9000)
+f = min(1, CELL / .004); WEB or mesh(helmet, (-.17, -.13, -1.0), (.15, .27, -.60), .0028 * f, [1, 2, 4, 4, 2], .5, 26000); mesh(pack, (-.30, -.17, -.66), (.30, .27, .26), .0040 * f, [3, 3, 3, 6, 5, 6, 8], .6, 26000); mesh(straps, (-.24, -.16, .08), (.24, .20, .34), .0036 * f, [5, 8], .5, 9000)
 for s in (-1, 1): mesh(glove, (.78 if s > 0 else -1.06, -.07, -.40), (1.06 if s > 0 else -.78, .08, -.20), .0030 * f, [4, 7], .5, 14000); mesh(boot, (.15 if s > 0 else -.33, -.14, .85), (.33 if s > 0 else -.15, .12, 1.17), .0026 * f, [9, 7], .5, 24000)
+if WEB:
+    MAP = {0: 0, 3: 3, 4: 4, 5: 5, 6: 6, 7: 6, 8: 7, 9: 4}; q = [a for a in parts if a[3] in MAP]; o = np.cumsum([0] + [len(a[0]) for a in q]); V, N = [np.concatenate([a[i] for a in q]) for i in (0, 2)]; M = np.concatenate([np.full(len(a[0]), MAP[a[3]]) for a in q]); x, z = np.abs(V[:, 0]), V[:, 2]; tail = z > .27; w = (x - .20 + .10 * (z + .5)) / .118; t = x / .070
+    S = np.minimum(np.abs(w - np.round(w)) * .118 + (tail | (x < .19)) * 9, np.abs(t - np.round(t)) * .070 + (~tail | (x > .22)) * 9); np.savez(WEB, V=V, N=N, F=np.concatenate([a[1] + k for a, k in zip(q, o)]), M=M, L=V[:, [0, 2]], S=np.where(M == 0, S, 9), **TOP); print('web', len(V), o); sys.exit()
 flat = {1: (.72, .72, .70), 2: (.02, .02, .025), 3: (.020, .021, .024), 4: (.016, .016, .018), 5: (.045, .047, .052), 6: (.75, .20, .01), 7: (.65, .17, .012), 8: (.42, .43, .45), 9: (.050, .048, .046)}
 out = {'suit': [], 'cloth': [], 'shell': [], 'visor': []}
 for V, F, N, mt in parts:

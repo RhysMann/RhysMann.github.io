@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=63';
-import { spruce, fir } from './spruce.js?v=63';
-import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=63';
+import * as S from './shaders.js?v=64';
+import { spruce, fir } from './spruce.js?v=64';
+import { W, HALF, N, PX, FN, FPX, TREE_CELL, height, treeAt, hash3 } from './world.js?v=64';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 // mp: millions of pixels drawn each frame, out: millions shown after the frames are combined
@@ -15,12 +15,12 @@ const HAL = (i, b) => { let f = 1, r = 0; while (i) { f /= b; r += f * (i % b); 
 export const MOODS = {
   morning: { sk: 1.25, el: 30, sky: 1, src: 34, az: 112, turb: 1.3, haze: 4.5e-5, cl: [.53, .85], cy: [2750, 3500], cirrus: .7, exp: .27, sat: 1.10, con: 0, ts: [0, .1, .25], th: [.3, .1, -.15] },
   afternoon: { sk: 1.35, el: 47, sky: 0, src: 47.9, az: 238, turb: .8, haze: 2.6e-5, cl: [.55, .9], cy: [3000, 4100], cirrus: .5, exp: .24, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.15, .06, -.08] },
-  noon: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
+  noon: { el: 47, sky: 0, src: 47.9, lift: .36, az: 212, turb: .7, haze: 2.0e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1.10, con: 0, ts: [0, .08, .18], th: [.1, .05, -.05] },
   golden: { sk: 1.6, el: 24, sky: 2, src: 12.9, az: 252, turb: 1.5, haze: 4.2e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.10, con: 0, ts: [0, .08, .28], th: [.42, .12, -.22] },
   // the detailed gorge's own hours: the sun stands where its light was baked
   gRise: { sk: 1.5, el: 24, sky: 2, src: 12.9, az: 75, turb: 1.7, haze: 6.5e-5, cl: [.54, .9], cy: [2700, 3500], cirrus: .9, exp: .31, sat: 1.1, con: 0, ts: [0, .06, .25], th: [.35, .14, -.12] },
   gSet: { sk: 1.9, el: 17, sky: 2, src: 12.9, az: 248, turb: 2.2, haze: 8.5e-5, cl: [.53, .9], cy: [2700, 3500], cirrus: 1, exp: .33, sat: 1.1, con: 0, ts: [.05, 0, .30], th: [.55, .12, -.30] },
-  gLate: { side: 1, sk: 1.5, el: 17, sky: 0, src: 47.9, az: 248, turb: .9, haze: 3.0e-5, cl: [.55, .88], cy: [2900, 3900], cirrus: 0, exp: .31, sat: 1.0, con: 0, ts: [0, .03, .10], th: [.10, .04, -.06] },
+  gLate: { side: 1, sk: 1.7, el: 17, sky: 0, src: 47.9, lift: .36, az: 248, turb: .9, haze: 3.0e-5, cl: [.55, .88], cy: [2900, 3900], cirrus: 0, exp: .31, sat: 1.0, con: 0, ts: [0, .03, .10], th: [.10, .04, -.06] },
   gDusk: { sk: 1.5, el: 17, sky: 3, src: 7.8, az: 248, turb: 1.8, haze: 7e-5, cl: [.54, .85], cy: [1900, 2500], cirrus: 1.1, exp: .42, sat: 1.1, con: 0, ts: [.12, 0, .45], th: [.45, 0, .12] },
   gStorm: { storm: 1, el: 47, sky: 3, src: 7.8, az: 212, turb: 2, haze: 1.5e-4, cl: [.5, .9], cy: [1900, 2700], cirrus: 0, exp: .34, sat: 1.12, con: 0, ts: [-.05, .02, .16], th: [-.02, .04, .10] },
   gNight: { el: 47, sky: 1, src: 34, az: 212, turb: .7, haze: 3e-5, cl: [.56, .9], cy: [2900, 3700], cirrus: .45, exp: .19, sat: 1, con: 0, ts: [0, 0, 0], th: [0, 0, 0] },
@@ -78,7 +78,7 @@ export class Renderer {
     U.uBounce.value.set(s.x * .17 * Math.sin(e) + A.x * .3, s.y * .17 * Math.sin(e) + A.y * .3, s.z * .15 * Math.sin(e) + A.z * .3);
     // skylight in photographs is far less blue than single scattering predicts
     for (const k of [U.uAmb.value, U.uBounce.value]) { const l = k.x * .2126 + k.y * .7152 + k.z * .0722; k.lerp(V3(l * 1.02, l, l * .95), .60); }
-    U.uHazeK.value = m.haze; U.uCloudShadow.value = m.storm ? 0 : .55; { const u = this.sky.material.uniforms; u.uSkyT.value = W.tex.sky[m.sky]; u.uSkyA.value.set(a > Math.PI ? a - 2 * Math.PI : a, e, m.src * R, 0); let t = [0, 0, 0], n = 0; for (let y = 140; y < 170; y += 5) for (let x = 0; x < 384; x += 16) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) t[c] += Math.min(6, THREE.DataUtils.fromHalfFloat(buf[o + c])); n++; } const l = (t[0] * .2126 + t[1] * .7152 + t[2] * .0722) / n; u.uSkyK.value.setScalar(l * (m.sk || 1.15)); }
+    U.uHazeK.value = m.haze; U.uCloudShadow.value = m.storm ? 0 : .55; { const u = this.sky.material.uniforms; u.uSkyT.value = W.tex.sky[m.sky]; u.uSkyA.value.set(a > Math.PI ? a - 2 * Math.PI : a, e, m.src * R, m.lift || 0); let t = [0, 0, 0], n = 0; for (let y = 140; y < 170; y += 5) for (let x = 0; x < 384; x += 16) { const o = (y * 384 + x) * 4; for (let c = 0; c < 3; c++) t[c] += Math.min(6, THREE.DataUtils.fromHalfFloat(buf[o + c])); n++; } const l = (t[0] * .2126 + t[1] * .7152 + t[2] * .0722) / n; u.uSkyK.value.setScalar(l * (m.sk || 1.15)); }
     this.cloudMat.uniforms.uCl.value.set(m.cl[0], m.cl[1], 0); this.cloudMat.uniforms.uCloudY.value.set(...m.cy);
     if (!this.shadeRT) { this.shadeRT = this.rt(this.q.shade, this.q.shade); this.shadeMat = this.mat(S.FSV, S.BAKE_SHADE, {}, { depthTest: false }); }
     U.uShade.value = null; this.pass(this.shadeMat, this.shadeRT); U.uShade.value = this.shadeRT.texture;
