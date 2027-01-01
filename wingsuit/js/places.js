@@ -22,7 +22,7 @@ const LIFT = { table: [9000, 1774], wadirum: [9000, -10000], trolltunga: [4417, 
 const lerp = (a, b, t) => a + (b - a) * t;
 export const PLACES = L.map(([id, name, land, o], i) => { const t = i / (L.length - 1); return { id, name, sub: land, land, level: i + 1, tree: -1e4, snow: 9e3, ice: 9e4, ...o, snowUp: LIFT[id][0], treeUp: LIFT[id][1],
   // harder as you go: narrower, taller, more winding, quicker rivals, smaller rings
-  plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(14, 10.2, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1340, 1020, t) }, ring: lerp(29, 21, t), rival: lerp(156, 176, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
+  plan: true, starts: [], grade: ['First flight', 'Intermediate', 'Advanced', 'Expert', 'Extreme'][Math.min(4, i / 3 | 0)], mood: 'noon', gorge: { start: 740, half: lerp(14, 10.2, t), room: lerp(1.6, 1.4, t), wall: lerp(80, 130, t), sway: lerp(7, 15, t), wave: lerp(1340, 1020, t) }, ring: lerp(29, 21, t), rival: lerp(156, 176, t), medals: [1e5, 25e4, 45e4], par: 100 }; });
 const KEY = 'nordwand1place'; let id = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('w'); if (id === null) try { id = localStorage.getItem(KEY); } catch { /* private mode */ } if (!id && typeof window !== 'undefined' && window.name.startsWith('nw:')) id = window.name.slice(3).split('|')[0];
 export const here = PLACES.find(p => p.id === id) || null; // null: the Bernese Alps
 // one place and one hour of the day for everyone, new at midnight

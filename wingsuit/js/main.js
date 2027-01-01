@@ -1,23 +1,24 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=67';
-import { W, loadWorld, height } from './world.js?v=67';
-import { carve } from './canyon.js?v=67';
-import { Renderer, QUALITY, MOODS } from './render.js?v=67';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=67';
-import { Audio } from './audio.js?v=67';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=67';
-import { Wet } from './wet.js?v=67';
-import { Intro } from './intro.js?v=67';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=67';
-import { Gorge } from './gorge.js?v=67';
-import { HD, TIMES, STAGES } from './hd.js?v=67';
-import { Props } from './props.js?v=67';
-import { Strew } from './strew.js?v=67';
-import { PLACES as TOUR, here, travel, daily, DAY, bag } from './places.js?v=67';
-import { Open } from './open.js?v=67';
-import * as gear from './gear.js?v=67';
-import * as board from './board.js?v=67';
-import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=67';
+import * as S from './shaders.js?v=68';
+import { W, loadWorld, height } from './world.js?v=68';
+import { carve } from './canyon.js?v=68';
+import { Renderer, QUALITY, MOODS } from './render.js?v=68';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=68';
+import { Audio } from './audio.js?v=68';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=68';
+import { Wet } from './wet.js?v=68';
+import { Intro } from './intro.js?v=68';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=68';
+import { Gorge } from './gorge.js?v=68';
+import { HD, TIMES, STAGES } from './hd.js?v=68';
+import { Props } from './props.js?v=68';
+import { Strew } from './strew.js?v=68';
+import { PLACES as TOUR, here, travel, daily, DAY, bag } from './places.js?v=68';
+import { Open } from './open.js?v=68';
+import * as gear from './gear.js?v=68';
+import * as goals from './goals.js?v=68';
+import * as board from './board.js?v=68';
+import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=68';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -78,11 +79,22 @@ function load(id, daily) {
 function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
 function start(id, daily) {
-  snd.init(); const again = mode === 'over' || mode === 'play'; load(id, daily); newSim(); mode = 'ready'; show('ready'); save.plays++; persist();
+  snd.init(); const again = mode === 'over' || mode === 'play'; load(id, daily); newSim(); mode = 'ready'; show('ready'); save.plays++; toasts.length = 0; goals.begin(save); goal('jump'); led = 0; flown = 0; beat = !(save.far?.[here ? here.id : 'jungfrau'] > 900); persist();
   riv.on = false; /* nobody flies until you jump */ riv.set(course); for (const r of riv.all) { const F = riv.frame(r.s); r.f.goal = V3(F.a[0] - F.dz * r.x, F.a[1] + .3, F.a[2] + F.dx * r.x); } rank = 2; draft = 0; intro.set(course, !again); const L = W.ledges[id], end = course.pts[course.pts.length - 1]; $('rname').textContent = daily ? 'Daily jump' : course.def.name; $('rsub').textContent = `${fmt(L[1])} m up. ${fmt(L[1] - end[1])} m of air below you. Three jump, one wins.`; $('ready').classList.toggle('quick', again); $('ready').classList.remove('leapt'); $('rline').textContent = ''; line = -1; fear = 0; fallAt = 900; canyon = false; gaps = 0; $('gl').focus({ preventScroll: true });
   const key = daily ? 'd' + daily.key : id; gRun = ghosts[key] || null; if (!save.ghost) gRun = null; ghost.obj.visible = !!gRun; const b = daily ? save.daily[daily.key] : save.best[id]; $('best').textContent = b ? 'Best ' + fmt(b) : daily ? 'Daily jump: tighter gates' : 'Set your first score';
   hintT = 0; camP.set(sim.x, sim.y + 4, sim.z).add(V3(-Math.sin(sim.yaw) * 9, 1, Math.cos(sim.yaw) * 9)); R.post.flash = calm ? 0 : .7; inp.mx = inp.my = 0; inp.useMouse = false;
 }
+// three goals at a time: whatever happens in the air is told to goals.js, and what it finishes is called out in one short line
+let led = 0, flown = 0, beat = false, toasts = [], toastT = 0;
+function goal(k, v, add) { for (const t of goals.hit(save, k, v, add)) toasts.push(['Goal done', t]); }
+function toast(dt) { if ((toastT -= dt) > 0 || !toasts.length) return; const [a, b] = toasts.shift(); $('toast').innerHTML = `<b>${a}</b><span>${b}</span>`; restart($('toast'), 'a'); toastT = 2.3; snd.goal(); }
+function tell(dt) { // how long in front, how far down, and the moment you pass your own furthest point
+  if (sim.state !== 'fly') return; if (rank === 1 && sim.t > 4) led += dt; goal('lead', led, false); const pc = sim.progress() * 100; if (pc > flown + 1) { flown = pc; goal('far', pc, false); }
+  const f = beat ? 0 : save.far[here ? here.id : 'jungfrau']; if (f && sim.along > f && f < course.len) { beat = true; toasts.push(['New ground', 'Further than ever']); } toast(dt);
+}
+function trail() { const c = goals.TRAILS[save.trail || 0]?.c, s = SUITS[save.suit].c[0]; fx.trails.forEach(t => { const u = t.m.material.uniforms.uCol.value; c ? u.set(...c).multiplyScalar(1.5) : u.set(...s).multiplyScalar(1.1).addScalar(.02); }); }
+function drawGoals(id) { const L = goals.state(save), n = goals.nextTrail(save); $(id).innerHTML = `<h3>Level ${goals.level(save)}</h3><ul>${L.map(g => `<li class="${g.done ? 'on' : ''}"><span>${g.text}</span><em>${g.done ? 'Done' : `${Math.floor(g.at)} of ${g.n}`}</em><i style="--p:${g.at / g.n}"></i></li>`).join('')}</ul>${n ? `<p>${n.name} trail at level ${n.lv}</p>` : ''}`; }
+function trailList() { const S = $('strail'); S.innerHTML = goals.TRAILS.map((t, i) => t.lv <= goals.level(save) ? `<option value="${i}">${t.name}</option>` : '').join(''); S.value = save.trail || 0; }
 // one press and the pilot is gone
 function jump() { if (mode !== 'ready') return; snd.init(); const again = intro.lt >= 0; if (!again) snd.gasp(); intro.leap(); if (again) return; snd.rise(intro.span(sim)); $('ready').classList.add('leapt'); $('gl').focus({ preventScroll: true }); }
 // wherever the mouse rests when flying starts is straight ahead: it was just on a button. Moving it slides that point back to the middle of the screen
@@ -158,6 +170,7 @@ function finish(crashed) {
   $('osub').textContent = (dailyRun ? 'Daily jump, ' : '') + (hd ? spot() : course.def.name) + (crashed ? hd && !hd.all ? '.' : `. ${pct}% of the way down.${near}` : '. Canopy open, heart still going.') + (crashed && near ? '' : full ? had?.t ? secs < had.t ? ` New best time, ${(had.t - secs).toFixed(1)} s faster.` : ` Best time ${board.clock(had.t)}.` : '' : st > prev && prev ? ` New best, up ${fmt(st - prev)}.` : prev ? ` Best is ${fmt(Math.max(prev, st))}.` : '');
   $('ranks').hidden = $('next').hidden = !full; { const last = nextAt > TOUR.length, on = last || isOpen(nextAt); $('next').setAttribute('aria-disabled', !on); $('next').textContent = last ? 'Jungfrau' : !on ? `Win to open ${placeName(nextAt)}` : `${wasOpen ? 'Next' : 'Unlocked'}: ${placeName(nextAt)}`; $('next').classList.toggle('fresh', on && !last && !wasOpen); } $('omedals').innerHTML = dailyRun || hd ? '' : M.map((m, i) => `<span class="${i < md ? 'on' : ''}"><i></i>${fmt(m)}</span>`).join(''); $('ostats').innerHTML = [...(hd && !hd.all ? [] : [['Place', pl ? PLACES[pl] + ' of 3' : 'Did not finish']]), ['Time', board.clock(secs) + (nth ? `<span id="oworld">${board.online ? '' : `, no. ${nth}`}</span>` : '')], ['Top speed', Math.round(s.top * 3.6 * PACE) + ' km/h'], ['Closest pass', s.close > 90 ? 'none' : s.close.toFixed(1) + ' m']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
   const un = SUITS.filter(u => u.need > before && u.need <= stars()), nx = SUITS.find(u => u.need > stars()); $('ounlock').textContent = hd ? prizes(day) : un.length ? `${un.map(u => u.name).join(' and ')} suit unlocked.` : crashed && s.score >= M[0] && !dailyRun ? 'That score was good for a medal. You have to land it.' : !crashed && !dailyRun && md < 3 ? `${fmt(M[md] - s.score)} more for ${['bronze', 'silver', 'gold'][md]}.` : nx && !dailyRun ? `${nx.need - stars()} more medal${nx.need - stars() > 1 ? 's' : ''} unlocks the ${nx.name} suit.` : '';
+  if (!crashed) { goal('far', 100, false); goal('land'); if (pl === 1) goal('win'); } toasts.length = 0; { const u = goals.up(save); if (u?.trail > 0) { save.trail = u.trail; trail(); } drawGoals('goals'); $('goals').classList.toggle('up', !!u); if (u) { $('goals').insertAdjacentHTML('afterbegin', `<strong>Level up${u.trail > 0 ? `. ${goals.TRAILS[u.trail].name} trail won` : ''}</strong>`); setTimeout(() => mode === 'over' && snd.goal(), 600); } persist(); }
   mode = 'over'; show('over'); countUp(st); if (!crashed) snd.medal(md);
 }
 // what this flight won, or how near the next prize is
@@ -174,7 +187,7 @@ let chal = null; const streak = () => { const y = new Date(); y.setDate(y.getDat
 async function challenge() { const d = onDay(); if (d.id !== (here ? here.id : '')) { try { sessionStorage.setItem('nwday', d.key); } catch { /* private mode: it waits on the menu */ } $('daily').textContent = 'Loading'; return travel(d.id); } if (hd.busy) return; hd.busy = true; try { await hd.time(d.when); } catch { /* the light stays */ } hd.busy = false; hd.stage = 'all'; chal = d; start(sel); }
 const retry = () => { snd.click(); start(course.def.id, dailyRun); };
 function sizeNote() { $('snote').textContent = `Now ${quality}, ${R.rw} × ${R.rh}`; }
-function pause() { if (mode !== 'play') return; mode = 'pause'; $('ptitle').textContent = 'Paused'; $('quit').hidden = false; $('resume').textContent = 'Resume'; sizeNote(); show('pause'); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; $('ptitle').textContent = 'Paused'; $('quit').hidden = false; $('resume').textContent = 'Resume'; sizeNote(); trailList(); drawGoals('pgoals'); show('pause'); }
 function unpause() { level(); if ($('ptitle').textContent === 'Settings') { mode = 'menu'; show('menu'); } else { mode = 'play'; show('hud'); } }
 function drawMenu() {
   $('pick').hidden = true; $('pkwhen').hidden = !hd; $('pwhere').textContent = spot(); if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name; $('phelmet').textContent = gear.list('helmet')[0] && gear.list('helmet').find(p => p.i === (save.helmet || 0)).name;
@@ -204,16 +217,17 @@ async function choose(b) {
   if (hd) { hd.busy = true; b.querySelector('b').textContent = 'Loading'; try { if (picking === 'when') { await hd.time(k); save.tod = hd.now; } else { await hd.go(k); save.stage = hd.pick; newSim(); drop(true); } persist(); } catch { /* stays as it was */ } hd.busy = false; } else sel = k;
   if (mode === 'menu') { R.post.flash = calm ? 0 : .5; menu(); shut(); }
 }
-function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t => t.m.material.uniforms.uCol.value.set(...SUITS[i].c[0]).multiplyScalar(1.1).addScalar(.02)); }
+function setSuit(i) { save.suit = i; persist(); me.suit(i); trail(); }
 
 // ------------------------------------------------------------------ input
 function bind() {
   document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').addEventListener('wheel', e => { const q = $('slabs'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && q.scrollWidth > q.clientWidth) { q.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1); e.preventDefault(); } }, { passive: false }); /* a mouse wheel sweeps the cards along too */ $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
   $('fly').onclick = () => start(sel); $('daily').onclick = () => { if (hd) { snd.init(); snd.click(); return challenge(); } const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { if ($('next').getAttribute('aria-disabled') === 'true') return; snd.click(); travel(here ? TOUR[here.level]?.id || '' : TOUR[0].id); }; const ranks = async id => { mode === 'over' || (mode = 'pause'); $('lbs').value = id; $('lbn').value = save.name || ''; $('lb').hidden = false; $('lbl').innerHTML = ''; $('lbt').textContent = 'Loading'; const { rows, shared } = await board.table(id); if ($('lbs').value !== id) return; $('lbl').replaceChildren(...rows.map(r => { const li = document.createElement('li'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = r.n; c.textContent = board.clock(r.t); li.append(a, c); return li; })); $('lbt').textContent = rows.length ? shared ? 'Fastest in the world' : 'Fastest on this device' : 'Nobody has landed this one yet. Be the first.'; };
   $('lbs').innerHTML = [['jungfrau', 'Jungfrau'], ...TOUR.map(p => [p.id, `${p.level}. ${p.name}`])].map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); $('lbs').onchange = e => ranks(e.target.value); $('lbn').onchange = e => { save.name = e.target.value = board.clean(e.target.value); persist(); board.rename(save.name).then(() => { if (!$('lb').hidden) ranks($('lbs').value); }); }; $('lbx').onclick = () => { $('lb').hidden = true; if (mode === 'pause') { mode = 'menu'; show('menu'); } }; $('best10').onclick = $('ranks').onclick = () => { snd.init(); snd.click(); ranks(here ? here.id : 'jungfrau'); }
-  $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); show('pause'); };
+  $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); trailList(); drawGoals('pgoals'); show('pause'); };
   const full = () => document.body.classList.toggle('full', !!save.full); full(); $('sfull').checked = save.full; $('sfull').onchange = e => { save.full = e.target.checked; full(); persist(); };
   $('sq').value = save.q; $('sinv').checked = save.inv; $('smus').checked = save.mus; $('ssnd').checked = save.snd; $('sline').checked = save.line; $('sghost').checked = save.ghost; $('sghost').onchange = e => { save.ghost = e.target.checked; persist(); }; $('sman').checked = save.manual; const inv = () => { $('sinv').hidden = $('linv').hidden = !save.manual; }; inv(); $('sman').onchange = e => { save.manual = e.target.checked; sim.auto = !save.manual; inv(); persist(); }; $('sview').onchange = e => setView(e.target.value === '1'); $('viewbtn').onclick = e => { setView(!save.fp); e.currentTarget.blur(); $('gl').focus({ preventScroll: true }); }; setView(save.fp);
+  $('strail').onchange = e => { save.trail = +e.target.value; persist(); trail(); };
   $('sq').onchange = e => { delete save.tier; delete save.sc; save.q = e.target.value; persist(); location.reload(); }; $('sinv').onchange = e => { save.inv = e.target.checked; persist(); }; $('smus').onchange = e => { snd.music = save.mus = e.target.checked; persist(); }; $('ssnd').onchange = e => { save.snd = e.target.checked; snd.setOn(save.snd); persist(); }; $('sline').onchange = e => { save.line = e.target.checked; persist(); };
   addEventListener('keydown', e => { if (e.target.closest?.('select,input')) return; const k = e.code; if (/^(Arrow|Space)/.test(k) && (mode === 'play' || mode === 'ready')) e.preventDefault(); if (e.repeat) return; if (/^(Space|Shift)/.test(k)) burst(); inp.keys[k] = 1; if (k === 'KeyV' && mode !== 'menu') setView(!save.fp); if (/Arrow|Key[WASD]$/.test(k)) inp.useMouse = false;
     if (!$('lb').hidden) { if (k === 'Escape') $('lbx').click(); return; }
@@ -229,7 +243,7 @@ function bind() {
 // phones held upright are asked to turn; anyone with rotation locked can carry on
 let upright = false; function turned() { const ask = mobile && !upright && innerHeight > innerWidth && innerWidth < 600; if (ask && mode === 'play') pause(); $('turn').hidden = !ask; }
 let padWas = false;
-function burst() { if (mode !== 'play') return; if (!sim.fire()) { if (sim.burn <= 0) restart($('tboost'), 'no'); return; } $('tboost').classList.remove('no'); snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
+function burst() { if (mode !== 'play') return; if (!sim.fire()) { if (sim.burn <= 0) restart($('tboost'), 'no'); return; } $('tboost').classList.remove('no'); goal('boost'); snd.burst(); R.post.kick = Math.max(R.post.kick || 0, .7); restart($('tboost'), 'hit'); }
 const WARP = .20;
 // where a projected point lands once the wide lens has bent the picture
 function bend(c) { const w = R.lensMat.uniforms.uWarp.value; if (!w) return c; const A = R.cam.aspect, k = w / (A * A + 1); let x = c.x, y = c.y; for (let i = 0; i < 6; i++) { const m = 1 - w + k * (Math.min(2, Math.abs(x)) ** 2 * A * A + Math.min(2, Math.abs(y)) ** 2); x = c.x / m; y = c.y / m; } c.x = x; c.y = y; return c; }
@@ -252,8 +266,8 @@ function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.cl
 function call(t, p) { $('call').textContent = t; $('pop').textContent = p; restart($('call'), 'a'); restart($('pop'), 'a'); }
 function events() {
   const live = mode === 'play'; for (const [k, a, b, c] of sim.ev) {
-    if (k === 'gate') { fx.gates[a].burst = 1; if (live) { (save.got ||= {}).rings = (save.got.rings || 0) + 1; snd.gate(c - 1); if (save.full) { $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); } else if (riv.on) { const t = sim.t / PACE; $('split').innerHTML = `<b>${rank}</b><span>${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}</span>`; restart($('split'), 'a'); } R.post.kick = 1; } }
-    else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); if (save.full) call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss' && save.full) { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
+    if (k === 'gate') { fx.gates[a].burst = 1; if (live) { (save.got ||= {}).rings = (save.got.rings || 0) + 1; goal('rings'); goal('chain', c, false); snd.gate(c - 1); if (save.full) { $('pop').textContent = `Gate +${fmt(b)}` + (c > 2 ? `, ${c} in a row` : ''); restart($('pop'), 'a'); } else if (riv.on) { const t = sim.t / PACE; $('split').innerHTML = `<b>${rank}</b><span>${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}</span>`; restart($('split'), 'a'); } R.post.kick = 1; } }
+    else if (!live) { /* demo flight stays quiet */ } else if (k === 'tier') { snd.tier(a); if (a > 1) goal('close'); if (save.full) call(['', 'Close', 'Skimming', 'Insane'][a], '+' + fmt(b)); shake = Math.max(shake, a * .16); } else if (k === 'mult') { snd.mult(a); restart($('multi'), 'bump'); } else if (k === 'stray') call('Turn back', 'Off course'); else if (k === 'miss' && save.full) { $('pop').textContent = 'Gate missed'; restart($('pop'), 'a'); }
     if (k === 'ready' && live) { snd.ready(); restart($('tboost'), 'hit'); }
     if (k === 'crash') { const p = V3(sim.x, sim.y, sim.z), h = height(sim.x, sim.z), sn = h > 2700, d = V3(Math.sin(sim.yaw), .2, -Math.cos(sim.yaw)).multiplyScalar(sim.v * .3), A = R.U.uAmb.value, su = R.U.uSunCol.value; fx.puff(p, 170, 17, 1.7, (sn ? V3(.9, .92, .96) : V3(.26, .21, .15)).multiply(V3().copy(A).addScaledVector(su, .3)), 1, d); fx.puff(p, 60, 26, .35, V3(.12, .1, .08).multiply(su), 5, d); stateT = 0; slow = .16; if (live) { snd.crash(); shake = 1.6; } }
     if (k === 'done') { if (live) { meS = riv.sAt(sim); rank = 1 + riv.all.filter(r => r.done || r.s >= course.len - 14).length; sim.placeBonus = [0, 20000, 8000, 0][rank]; sim.score += sim.placeBonus; } stateT = 0; slow = .45; me.canopy.visible = true; me.canopy.scale.setScalar(.05); if (live) { snd.canopy(); fx.gates[sim.C.gates.length - 1].burst = 1; } }
@@ -345,7 +359,7 @@ export function frame(ms, forced) {
     acc -= h; for (const k in pv) pv[k] = sim[k]; if (sim.state === 'fly') { const b = demo ? sim.bot() : I; sim.step(h, b[0], b[1], b[2]); if (live && rec.length < sim.t * 10) rec.push([sim.x, sim.y, sim.z, sim.yaw * 100, sim.gam * 100, sim.bank * 100].map(v => Math.round(v * 10) / 10)); }
     else if (sim.state === 'done') sim.land(h);
   }
-  if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); restart($('board'), 'bump'); boardT = 0; if (save.full) call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
+  if (riv.on && dt && !paused) { const h2 = dt * slow * PACE; meS = riv.sAt(sim); for (const [k, r] of riv.step(Math.min(.12, h2), sim, meS)) if (live && sim.state === 'fly') { snd.pass(k === 'pass'); if (k === 'pass') goal('pass'); restart($('board'), 'bump'); boardT = 0; if (save.full) call(k === 'pass' ? `Past ${r.d.name}` : `${r.d.name} is through`, PLACES[riv.place(meS)] + ' of 3'); if (k !== 'pass') shake = Math.max(shake, calm ? 0 : .45); }
     riv.pose(dt, time, R.cam.position); if (sim.state === 'fly') { rank = riv.place(meS); draft = Math.max(0, draft - dt); for (const r of riv.all) { const g = r.s - meS; if (g > 6 && g < 60) { draft = .3; } } } }
   if (sim.ev.length) events(); if (!rdy) place(acc / h);
   if (hd?.on && mode === 'menu' && !qs.has('full') && sim.along > show0() + 2600) drop(true); if (hd?.on && (mode === 'ready' || mode === 'play' && (hd.all || sim.along > hd.end - 260))) hd.ahead(); if (hd?.on && mode === 'play') { const cl = hd.relay(sim.along); if (cl) R.post.flash = Math.max(R.post.flash, cl * .92); if (!whole() && sim.state === 'fly' && sim.along > hd.end) { const n = hd.ready(); if (n) hd.use(n); drop(); } }
@@ -360,7 +374,7 @@ export function frame(ms, forced) {
   const su = fx.streak.material.uniforms, vf = clamp((sim.v - 38) / 55, 0, 1); su.uVel.value.set(Math.sin(sim.yaw), Math.tan(sim.gam), -Math.cos(sim.yaw)); su.uLen.value = .5 + vf * 6 + sim.boosting * 9; su.uA.value = demo || rdy || sim.state !== 'fly' ? 0 : vf * .05 + sim.boosting * .08; su.uCol.value.setScalar(.5 / R.mood.exp / 3);
   R.tight = mode === 'ready' && intro.lt < .8; const hot = mode === 'ready' ? Math.min(1, intro.t / 16) : 0; dread(dt); intro.tick(dt); const pulse = snd.dread(dt, mode === 'ready' ? (intro.lt < 0 ? .45 + hot * .55 : .2) : mode === 'over' || sim.state === 'crash' ? .3 : fear, mode === 'ready' && intro.lt < 0 ? 1 : 0, paused || mode === 'menu' ? 0 : 1); { const to = calm ? fear * .4 : mode === 'ready' ? .30 + hot * .25 + pulse * .22 : fear * (.72 + pulse * .28), was = R.post.fear || 0; R.post.fear = mode === 'play' && to < was ? was + (to - was) * (1 - Math.exp(-dt * 2.2)) : to; } // the dark edges of the ledge lift slowly once you fly
   { const w = mode === 'ready' && intro.lt > 0 && hd?.on && hd.from && !qs.has('full') && intro.pilots[0].way, near = w ? 1 - (w.end - intro.lt) / .45 : mode === 'play' && hd?.on && !whole() && sim.state === 'fly' ? 1 - (hd.end - sim.along) / 110 : 0; dip = Math.max(dip * Math.exp(-dt * 4.5), clamp(near, 0, 1)); if (dip < .004) dip = 0; R.lensMat.uniforms.uDip.value = dip; }
-  fx.update(dt, sim, live && sim.state === 'fly'); if (mode === 'ready') me.sh.visible = me.obj.visible; else me.sh.visible = true; me.sync(); if (live) hud(dt);
+  fx.update(dt, sim, live && sim.state === 'fly'); if (mode === 'ready') me.sh.visible = me.obj.visible; else me.sh.visible = true; me.sync(); if (live) { hud(dt); if (!paused) tell(dt); }
   snd.flight(rdy ? intro.speed || 0 : sim.v, sim.prox, .4 + .6 * sim.boosting, paused ? 0 : sim.state === 'fly' ? (rdy ? (intro.lt > 0 ? 1 : 0) : demo ? .25 : 1) : .12); snd.tick(mode === 'pause' ? 'pause' : rdy ? 'ledge' : mode === 'over' ? 'over' : live ? sim.state === 'crash' ? 'crash' : sim.state === 'done' ? 'done' : 'race' : 'menu', live ? 1 - Math.min(1, fear * 1.6) : 1, clamp(sim.boosting * .6 + sim.prox * .4 + sim.heat / 14, 0, 1), dt || .016);
   { const c = R.cam.position; const at = Math.min(sim ? sim.idx : 0, gorge.find(c.x, c.z)); gorge.update(at); if (hd) { hdF = hd.on && !R.tight && hd.inside > 0 ? me.obj.position.clone().add(V3(Math.sin(sim.yaw), 0, -Math.cos(sim.yaw)).multiplyScalar(70)) : null; hd.update(R.cam, hdF, sim ? sim.along || 0 : 0); props.stone.uniforms.uGK.value = hd.uK.value; if (sim) { hd.lightUp(me.u, me.obj.position, mode === 'play' || demo ? sim.along || 0 : 0); for (const r of riv.all) hd.lightUp(r.f.u, r.f.obj.position, r.f.obj.visible && mode === 'play' ? r.s : 0); } } strew.update(at); strew.thin(R.scale < .7 ? .45 : R.scale < .85 ? .7 : 1); props.update(c.x, c.z); }
   R.lensMat.uniforms.uWarp.value = sim.state === 'fly' && !fpOn() && mode !== 'ready' ? WARP : 0; weather(paused ? 0 : dt); water(paused ? 0 : dt); iceEnds(); R.render(time, R.tight ? intro.P : hdF || me.obj.position);

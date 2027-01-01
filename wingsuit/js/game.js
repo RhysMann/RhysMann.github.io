@@ -1,8 +1,9 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=67';
-import { lean } from './canyon.js?v=67';
-import { here } from './places.js?v=67';
-import { reach } from './props.js?v=67';
+import { KIND_TO } from './canyon.js?v=68';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=68';
+import { lean } from './canyon.js?v=68';
+import { here } from './places.js?v=68';
+import { reach } from './props.js?v=68';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -10,7 +11,7 @@ export const PACE = 1.9;
 export const COURSES = here ? [here] : [
   { id: 'mannlichen', name: 'Männlichen', sub: 'Ridge to Lauterbrunnen', grade: 'First flight', mood: 'afternoon', par: 116, medals: [90000, 230000, 420000], gorge: { start: 740, half: 9.6, wall: 85, sway: 9, wave: 1000 }, mix: ['stones', 'rock', 'road', 'river', 'forest', 'stones', 'ice', 'forest', 'road'], rival: 160 },
   { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 126, medals: [100000, 260000, 460000], gorge: { start: 760, half: 9.4, wall: 95, sway: 11, wave: 950 }, mix: ['rock', 'stones', 'forest', 'river', 'road', 'forest', 'rock', 'road'], rival: 166 },
-  { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 142, medals: [120000, 310000, 560000], gorge: { start: 740, half: 9.1, wall: 105, sway: 13, wave: 900 }, mix: ['ice', 'stones', 'rock', 'stones', 'river', 'forest', 'road', 'forest'], rival: 171,
+  { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 142, medals: [120000, 310000, 560000], gorge: { start: 740, half: 9.1, first: 2.1, /* the first canyon of all is a wide one */ wall: 105, sway: 13, wave: 900 }, mix: ['ice', 'stones', 'rock', 'stones', 'river', 'forest', 'road', 'forest'], rival: 171,
     // what the way down is made of, from which metre: canyons are moments between open country
     plan: [[742, 'stones'], [3700, 'ice'], [4420, 'stones'], [5061, 'road'], [5807, 'stones'], [7844, 'river'], [8984, 'stones'], [9500, 'forest'], [10300, 'stones'], [11062, 'road'], [11512, 'forest'], [12600, 'stones'], [14018, 'rock'], [14816, 'stones'], [15500, 'forest'], [16452, 'stones'], [17077, 'road'], [17699, 'forest'], [18333, 'rock'], [19103, 'stones'], [19734, 'forest'], [20447, 'stones']], starts: [5120, 9540, 12640, 17120] },
   { id: 'eiger', name: 'Eiger', sub: 'Summit to Grindelwald', grade: 'Pro', mood: 'alpenglow', par: 134, medals: [120000, 300000, 540000], gorge: { start: 700, half: 8.4, wall: 115, sway: 14, wave: 850 }, mix: ['rock', 'stones', 'ice', 'stones', 'river', 'forest', 'road', 'forest'], rival: 176 },
@@ -53,7 +54,7 @@ export const RINGS = 3, BURN = 2 * PACE; // rings to a boost; its length, two se
 export const over = g => Math.max(Math.cos(g), Math.min(.987, Math.cos(g) * 1.35));
 export class Sim {
   constructor(course) {
-    this.C = course; const p = course.pts[course.i0], q = course.pts[course.i0 + 6]; this.x = p[0]; this.y = p[1]; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = course.def.plan ? Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) : -.8; this.bank = 0; this.v = 156; this.t = 0;
+    this.C = course; this.brush = -.6 - (course.def.level ? 1.1 : 1.6) * KIND_TO(course.def); const p = course.pts[course.i0], q = course.pts[course.i0 + 6]; this.x = p[0]; this.y = p[1]; this.z = p[2]; this.yaw = Math.atan2(q[0] - p[0], -(q[2] - p[2])); this.gam = course.def.plan ? Math.atan2(q[1] - p[1], Math.hypot(q[0] - p[0], q[2] - p[2])) : -.8; this.bank = 0; this.v = 156; this.t = 0;
     this.score = 0; this.heat = 0; this.mult = 1; this.cool = 0; this.charge = RINGS; this.boosting = 0; this.burn = 0; this.gate = 0; this.hits = 0; this.chain = 0; this.idx = course.i0; this.prox = 0; this.d = 99; this.agl = 5; this.state = 'fly'; this.top = 0; this.close = 99; this.maxMult = 1; this.tier = 0; this.tierT = 0; this.ev = []; this.air = 0; this.lead = 0; this.auto = true; this.lost = 0; this.stray = false;
   }
   clearance() {
@@ -63,7 +64,7 @@ export class Sim {
     if (this.agl < 14) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const q of this.houses?.get((Math.floor(x / 32) + i) + ',' + (Math.floor(z / 32) + j)) || []) { const r = Math.hypot(q[0] - x, q[2] - z), top = q[1] + 8 * q[3]; if (r < 5.2 && y < top) this.tree = 1; else if (y < top + 10) d = Math.min(d, Math.max(1, Math.hypot(Math.max(0, r - 5), Math.max(0, y - top)))); }
     // the cliffs themselves, stone viaducts and standing rocks
     const G = W.gorge[this.C.def.id], P = this.C.pts, i = Math.min(this.idx, G.n - 2), p = P[i], q = P[i + 1], l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1, f = clamp(((x - p[0]) * (q[0] - p[0]) + (z - p[2]) * (q[2] - p[2])) / l / l, 0, 1), off = ((x - p[0]) * -(q[2] - p[2]) + (z - p[2]) * (q[0] - p[0])) / l, w = lerp(p[4], q[4], f), F = lerp(G.F[i], G.F[i + 1], f), s = lerp(p[3], q[3], f), hf = y - F; this.off = off; this.along = s;
-    if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); const up = clamp((w - .10) / .28, 0, 1), sunk = (1 - up * up * (3 - 2 * up)) * (Math.max(2, top - F) + 9); /* where a canyon begins its walls are still in the ground (shaders.js, at) */ if (y > top + 3 - sunk) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < -.6) this.tree = 1; /* a brush of the sleeve is let go */ } if (w > .5 && hf < 1) this.tree = 1;
+    if (w > .12) for (const sd of [0, 1]) { const top = lerp(G.top[i * 2 + sd], G.top[i * 2 + 2 + sd], f); const up = clamp((w - .10) / .28, 0, 1), sunk = (1 - up * up * (3 - 2 * up)) * (Math.max(2, top - F) + 9); /* where a canyon begins its walls are still in the ground (shaders.js, at) */ if (y > top + 3 - sunk) continue; const a = lerp(G.a[i * 2 + sd], G.a[i * 2 + 2 + sd], f) + (G.room && s > G.room.a && s < G.room.b ? roomAt(G.room, s, hf, sd) : lean(s, hf, sd)) + .3 + 13 * (1 - clamp((w - .4) / .45, 0, 1) ** 2 * (3 - 2 * clamp((w - .4) / .45, 0, 1))) - (sd ? off : -off); d = Math.min(d, Math.max(0, a), Math.max(0, hf)); if (a < this.brush) this.tree = 1; /* a brush of the sleeve is let go, a little more of it on the first mountains */ } if (w > .5 && hf < 1) this.tree = 1;
     const T = W.things[this.C.def.id]; for (const a of T.arches) { const e = Math.abs(s - a.s); if (e > 14) continue; const T2 = a.span * 2 + 5, o = Math.abs(off - Math.round(off / T2) * T2), k = Math.max(0, Math.min(1, o / a.span)), crown = a.top - 2 - a.span * (1 - Math.sqrt(1 - k * k)); const gap = y > a.top + 9 ? 99 : Math.min(a.span - o, Math.max(0, crown - y) + (o < a.span ? 1 : 0)); if (e < 3.6 && y < a.top + 7 && (o > a.span + 2.6 || y > crown + 2.5) && Math.abs(off) < 115) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e - 3.6), Math.max(0, gap))); }
     for (const r of T.rocks) { if (Math.abs(r.x - x) > 60 || Math.abs(r.z - z) > 60) continue; const dy = y - r.y; if (dy > r.h + 12) continue; const k = reach(r, dy, x, z) * (r.big ? .72 : .85), e = Math.hypot(x - r.x, z - r.z) - k; if (dy < r.h && e < -.6) this.tree = 1; d = Math.min(d, Math.hypot(Math.max(0, e), Math.max(0, dy - r.h))); }
     this.d = d;

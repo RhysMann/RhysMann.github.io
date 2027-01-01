@@ -1,7 +1,7 @@
 // Slot canyons, carved into the real elevation data along each flight line before anything reads it,
 // so collision, lighting, shadows, trees and rock materials all follow the new shape.
-import { W, N, PX, HALF, height } from './world.js?v=67';
-import { TREELINE } from './places.js?v=67';
+import { W, N, PX, HALF, height } from './world.js?v=68';
+import { TREELINE } from './places.js?v=68';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const n1 = (x, k) => { const i = Math.floor(x), f = x - i, h = j => { const s = Math.sin(j * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }; return lerp(h(i), h(i + 1), f * f * (3 - 2 * f)); };
 
@@ -79,7 +79,9 @@ function swell(path, d) {
 }
 // def.gorge = { start, half: floor half-width, wall: height, sway, wave: metres }, def.mix = order of section kinds
 // spots, in metres down the course, where test flights showed a rock could not fairly be passed
-const DROP_AT = { jungfrau: [2209, 12897, 4722, 9079, 10014, 10262, 12684, 14575, 14912, 15170, 18462, 19200, 20804], table: [2612, 4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [1898, 11180, 11429, 11565], paine: [2229, 8678, 8919, 12907, 14079], matterhorn: [2149, 2664, 5110, 13510], dolomites: [7049], angel: [3756, 4424, 4611, 10228, 12895, 13263], trango: [4112, 8381], everest: [10563, 14678], trolltunga: [4609] };
+// how much room a mountain gives: all of it on the first ones, a little on the last
+export const KIND_TO = d => d.level ? 1 - .6 * (d.level - 1) / 14 : 1;
+const DROP_AT = { jungfrau: [3273, 14150, 2209, 12897, 4722, 9079, 10014, 10262, 12684, 14575, 14912, 15170, 18462, 19200, 20804], table: [2612, 4518], zion: [1793, 11271], milford: [11134], chamonix: [5317], tianmen: [1898, 11180, 11429, 11565], paine: [2229, 8678, 8919, 12907, 14079], matterhorn: [2149, 2664, 5110, 13510], dolomites: [7049], angel: [3756, 4424, 4611, 10228, 12895, 13263], trango: [4112, 8381], everest: [10563, 14678], trolltunga: [4609] };
 export function carve(defs) {
   const jobs = defs.map(d => {
     const g = d.gorge, src = W.courses[d.id], flat = src.path || src, arcs = src.corners || [], p = densePath(flat), n = p.length; let S;
@@ -108,7 +110,7 @@ export function carve(defs) {
     for (const o of list) { const i = I[o], p = path[i], q = path[Math.max(0, i - 1)], n = path[Math.min(path.length - 1, i + 1)]; fn(o, i, Math.sqrt(D[o]), (n[0] - q[0]) * (at(o / N | 0) - p[2]) - (n[2] - q[2]) * (at(o % N) - p[0]) > 0 ? 1 : 2); } for (const o of list) D[o] = 0;
   };
   // the elevation map keeps BACK metres behind the cliff mesh that is drawn and collided with
-  const BACK = 11, half = (g, L, p, side) => { const s = p[3], tight = lerp(1.26, .98, s / L) + .45 * (1 - sm(900, 3200, s)); return lerp(70, g.half * tight * (1 + .16 * (p[5] || 0)) * (.82 + .45 * n1(s / 70, side)), sm(0, .75, p[4])); }, foot = p => p[1] - p[7] + (p[4] > .1 ? 1.5 * n1(p[3] / 22, 9) * p[4] : 0), back = (L, p, side) => (10 + 6 * n1(p[3] / 45, side + 4)) * lerp(1.05, .9, p[3] / L);
+  const BACK = 11, half = (g, L, p, side) => { const s = p[3], tight = lerp(1.26, .98, s / L) + .45 * (1 - sm(900, 3200, s)); return lerp(70, g.half * (g.room || lerp(g.first || 1, 1, sm(4600, 5000, s))) * tight * (1 + .16 * (p[5] || 0)) * (.82 + .45 * n1(s / 70, side)), sm(0, .75, p[4])); }, foot = p => p[1] - p[7] + (p[4] > .1 ? 1.5 * n1(p[3] / 22, 9) * p[4] : 0), back = (L, p, side) => (10 + 6 * n1(p[3] / 45, side + 4)) * lerp(1.05, .9, p[3] / L);
   for (const { d, path, L } of jobs) {
     const g = d.gorge;
     near(path, 150, p => p[4] > .01, (o, i, r, side) => {
@@ -119,13 +121,13 @@ export function carve(defs) {
   }
   const LONE = o => (Math.imul(o ^ o >>> 7, 2654435761) >>> 0) / 4294967296 < .035;
   // every line stays open, also where two courses cross; open sections get level ground to skim, trees either side or a road
-  for (const { d, path, L, turns } of jobs) { near(path, d.plan ? 270 : 120, () => true, (o, i, r, side) => {
+  for (const { d, path, L, turns } of [...jobs].sort((a, b) => !!a.d.plan - !!b.d.plan)) /* the big run is cleared last: nothing another line raises is left standing beside it */ { near(path, d.plan ? 270 : 120, () => true, (o, i, r, side) => {
     const p = path[i], a = half(d.gorge, L, p, side) + BACK, b = back(L, p, side), F = foot(p) - 2.5 * p[4], can = sm(.3, .8, p[4]), s = p[3], k = p[6]; if (s < 9) return;
     if (can < 1 && k >= 4) { const t = (1 - sm(k === 5 ? 9 : 16, d.plan ? 135 : k === 4 ? 62 : 44, r)) * (1 - can); H[o] = lerp(H[o], F - (k === 5 ? 1.7 : 0), t); }
     const bowl = d.plan && s > 900 && k >= 4, roll = bowl ? (.75 + .6 * n1(s / 210, side + 61)) * (Math.max(0, r - lerp(26, 130, sm(L - 160, L - 10, s))) * .34 + Math.max(0, r - 120) * .55) : 0, open = F - 60 * sm(6, 40, s) * (1 - sm(90, 360, s)) + (bowl ? roll : Math.max(0, r - (s < 170 ? 34 + s * .1 : lerp(30, 150, sm(L - 160, L - 10, s)))) * (s < 170 ? 1.6 : k === 4 ? .5 : 1.15)), wall = F + 240 * sm(a, a + b * 1.25, r) + (r > a + b * 1.25 ? 200 : 0), lim = lerp(open, wall, can); if (H[o] > lim) H[o] = lim;
     if (d.plan && k >= 4 && p[4] < .2 && p[1] < TREELINE - 90) { // woods, clearings and single firs
       const fresh = 75 * sm(L - 120, L - 10, s) + (d.starts.some(q => s > q - 60 && s < q + 330) ? 12 : 0), gap = fresh + (d.level ? lerp(11, 8, s / L) : 15) + (k === 4 ? 11 + 9 * n1(s / 38, side + 31) : k === 5 ? 19 : 15 + 14 * n1(s / 60, side + 33)), x = at(o % N), z = at(o / N | 0), clump = n1(x / 34 + 7 * n1(z / 41, 71), 72) * .55 + n1(z / 29 + 5 * n1(x / 37, 73), 74) * .45, want = k === 4 ? r < 75 || clump > .34 : clump > (r < 60 ? .53 : .50);
-      if (r < gap) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else W.forest[o] = want ? 255 : 0; if (k !== 5 && r > 16 && r < 36 && fresh < 1 && LONE(o)) W.forest[o] = 255; /* lone pines you pass within an arm's length */
+      if (r < gap) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else W.forest[o] = want ? 255 : 0; if (k !== 5 && r > 16 + 9 * KIND_TO(d) && r < 40 && fresh < 1 && LONE(o)) W.forest[o] = 255; /* lone pines you pass within an arm's length */
     } else if (k === 4 && p[4] < .2) { const gap = 16 + 8 * n1(s / 38, side + 31) + 4 * (1 - s / L); W.forest[o] = r < gap && !(r > 16 && LONE(o)) ? 0 : 255; } else if (r < (k === 5 ? 26 : 29)) { W.forest[o] = 0; if (k !== 5) cut[o] = 1; } else if (k === 5 && r < 95 && p[1] < TREELINE - 200 && n1(s / 160, side + 41) > .38) W.forest[o] = Math.max(W.forest[o], 210);
   });
     // a knot of firs at every other turn, right where a straight line would take you
@@ -134,7 +136,7 @@ export function carve(defs) {
   // the launch: a plateau behind the scanned ledge, then nothing
   W.ledges = {};
   for (const { d, path } of jobs) {
-    const p = path[0], q = path[8], l = Math.hypot(q[0] - p[0], q[2] - p[2]), dx = (q[0] - p[0]) / l, dz = (q[2] - p[2]) / l, up = d.plan ? RISE : 0, Y = p[1], k = up ? 125 : 13, far = up ? path.filter((v, i) => v[3] > 330 && i % 5 === 0 && Math.hypot(v[0] - p[0], v[2] - p[2]) < 1460) : [], ci = idx(p[0]), cj = idx(p[2]); W.ledges[d.id] = [p[0] + dx * 5, Y + up, p[2] + dz * 5, Math.atan2(dx, -dz)];
+    const p = path[0], q = path[8], l = Math.hypot(q[0] - p[0], q[2] - p[2]), dx = (q[0] - p[0]) / l, dz = (q[2] - p[2]) / l, up = d.plan ? RISE : 0, Y = p[1], k = up ? 125 : 13, far = up ? path.filter((v, i) => v[3] > 330 && i % 5 === 0 && Math.hypot(v[0] - p[0], v[2] - p[2]) < 1460) : [], ci = idx(p[0]), cj = idx(p[2]); W.ledges[d.id] = [p[0] + dx * 5, Y + up, p[2] + dz * 5, Math.atan2(dx, -dz)]; if (!up && jobs.some(j => j.d.plan && j.path.some(v => Math.hypot(v[0] - p[0], v[2] - p[2]) < 330))) continue; /* a launch of its own never stands in the way of the big run */
     for (let j = Math.max(1, cj - k); j <= Math.min(N - 2, cj + k); j++) for (let c = Math.max(1, ci - k); c <= Math.min(N - 2, ci + k); c++) { const x = at(c) - p[0], z = at(j) - p[2], a = x * dx + z * dz, e = x * dz - z * dx, b = Math.abs(e), o = j * N + c; let T = -1e9; if (up && Y + up - Math.max(0, b - 15) * .72 > H[o]) { T = tower(a, e, x, z, Y + up); if (T > H[o]) { let m = 1e9; for (const v of far) m = Math.min(m, (v[0] - at(c)) ** 2 + (v[2] - at(j)) ** 2); T -= Math.max(0, 230 - Math.sqrt(m)) * 6; } } /* the mountain keeps off the course if that comes back past it */ if (a > 0) { if (a < 60 && b < 89) H[o] = Math.min(H[o], Y - 40 - a * 1.6 + Math.max(0, b - 34) * 1.6); if (up) H[o] = Math.max(H[o], T); } else { const r = Math.hypot(a * .8, b), t = 1 - (up ? sm(9, 24, r) : sm(9, 52, r)); if (up) H[o] = Math.max(H[o], T); H[o] = lerp(H[o], Y + up - 1.9 + 2.2 * n1(c * .9 + j * 1.3, 2) + Math.min(9, r * .16), t); } if (Math.hypot(a, b) < 34) { W.forest[o] = 0; cut[o] = 1; } }
   }
   W.cut = cut; W.gorge = {}; W.things = {};
@@ -148,7 +150,7 @@ export function carve(defs) {
     W.gorge[d.id] = G;
     // things to dodge: standing rocks, stone viaducts, road furniture
     const T = W.things[d.id] = { rocks: [], arches: [], posts: [], lamps: [] }; let last = 0, sd = 1, seed = 0;
-    for (let i = 40; i < n - 90; i++) { const p = path[i], k = p[6], s = p[3], rx = G.R[i * 2], rz = G.R[i * 2 + 1], put = (off, r, tall) => { const x = p[0] + rx * off, z = p[2] + rz * off; let y = 1e9; for (let q = 0; q < 6; q++) y = Math.min(y, height(x + Math.cos(q * 1.047) * r * .62, z + Math.sin(q * 1.047) * r * .62)); T.rocks.push({ x, z, y: Math.max(y, height(x, z) - r * .7), r, h: r * tall, m: seed % 7, a: n1(seed * 1.7, 5) * 6.28 }); seed++; };
+    for (let i = 40; i < n - 90; i++) { const p = path[i], k = p[6], s = p[3], rx = G.R[i * 2], rz = G.R[i * 2 + 1], put = (off, r, tall) => { const room = r * .85 + 15 + (11 + 16 * (1 - sm(2200, 5200, s))) * KIND_TO(d) + (d.level ? 0 : 6); if (d.plan && Math.abs(off) < room) off = room * (off < 0 ? -1 : 1); const x = p[0] + rx * off, z = p[2] + rz * off; let y = 1e9; for (let q = 0; q < 6; q++) y = Math.min(y, height(x + Math.cos(q * 1.047) * r * .62, z + Math.sin(q * 1.047) * r * .62)); T.rocks.push({ x, z, y: Math.max(y, height(x, z) - r * .7), r, h: r * tall, m: seed % 7, a: n1(seed * 1.7, 5) * 6.28 }); seed++; };
       if (d.plan) { const t = turns.find(t => t.i === i && t.rock); if (t && p[4] < .05) { const R = 9 + 5 * n1(s, 5), o = -t.sd; put(o * (R * .95 + 17 + (d.level ? 7 : 0) + 3 * n1(s, 3) + 3 * (1 - s / L)), R, 1.2 + .9 * n1(s, 7)); put(-o * (R * .8 + 18 + (d.level ? 7 : 0) + 9 * n1(s, 9)), 6 + 8 * n1(s, 10), .9 + 1.1 * n1(s, 12)); if (k === 6) { put(o * (46 + 30 * n1(s, 13)), 7 + 9 * n1(s, 14), .8 + .8 * n1(s, 15)); for (let q = 0; q < 3; q++) put((q - 1) * 9 + 6 * n1(s, 16 + q), 1.2 + 1.8 * n1(s, 20 + q), .7); } }
         else if (k >= 4 && k !== 5 && p[4] < .05 && s > 900 && i % 13 === 0) put((n1(s, 81) < .5 ? -1 : 1) * (20 + (d.level ? 8 : 0) + 26 * n1(s, 82)), 2.5 + 6 * n1(s, 83) ** 2, .8 + .8 * n1(s, 84)); }
       else if (k === 6 && p[4] < .15 && s > 900) { const gap = lerp(92, 66, s / L); if (s - last > gap) { last = s; sd = -sd; const R = 11 + 9 * n1(s, 5); put(sd * (R * .95 + 9 + 5 * n1(s, 3) + 7 * (1 - s / L)), R, 1.25 + .9 * n1(s, 7)); put(-sd * (30 + 22 * n1(s, 9)), 8 + 11 * n1(s, 10), .8 + 1.1 * n1(s, 12)); put(sd * (56 + 30 * n1(s, 13)), 7 + 10 * n1(s, 14), .8 + .8 * n1(s, 15)); for (let q = 0; q < 3; q++) put((q - 1) * 9 + 6 * n1(s, 16 + q), 1.2 + 1.8 * n1(s, 20 + q), .7); } }
@@ -164,8 +166,8 @@ export function carve(defs) {
       if (!at0) { let k = 0; for (let m = i - 22; m <= i + 8; m += 3) { const a = path[Math.max(0, m - 7)], b = path[m], c = path[m + 7], h = Math.atan2(c[0] - b[0], b[2] - c[2]) - Math.atan2(b[0] - a[0], a[2] - b[2]); k = Math.max(k, Math.abs(Math.atan2(Math.sin(h), Math.cos(h))) / ((c[3] - a[3]) / 2)); } if (k > 1 / 480) continue; } // and none stands round a sharp bend
       const t = s / L, r = k => n1(q * 7.3 + k, 91 + lv * 9), wall = p[4] > .4, half = wall ? Math.min(G.a[i * 2], G.a[i * 2 + 1]) : 17; if (half < 8.5) continue;
       if (r(1) < .74 || same > 0) { side = -side; same = 0; } else same++; const swing = apex.indexOf(i) >= 0 && turns.find(t => t.i === i); if (swing) { side = -swing.sd; same = 0; } /* in a slalom the way through is inside the turn */ const mid = !swing && q > 6 && lv > .4 && half > 11.5 && r(2) < .2, edge = mid ? 0 : q < 3 ? .3 : Math.max(.4, Math.min(half - 10.5, lerp(.5, 1.4 + lv, r(3)))), F = Math.min(G.F[i], p[1] - 8), l = i + 1;
-      const gone = no.some(v => Math.abs(v - s) < 45), rest = !d.level ? q % 3 > 0 : lv > .7 ? q % 3 === 2 : q % 2 === 1, put = (off, R, h) => gone || rest || /* every other one is a breather, one in three on the hardest mountains */ T.rocks.push({ x: p[0] + G.R[i * 2] * off, z: p[2] + G.R[i * 2 + 1] * off, y: Math.min(F, wall ? F : height(p[0] + G.R[i * 2] * off, p[2] + G.R[i * 2 + 1] * off)) - 2, r: R, h, m: q * 3 + (off * 10 & 3), a: r(4) * 6.28 + off, big: 1 }), H = p[1] - F;
-      if (mid) put(0, 5.2, H + 17 + 8 * r(5)); else { const R = 6.6 + 1.4 * r(6); put(side * (edge - R * .7), R, H + 15 + 12 * r(5)); put(side * (edge - R * .7 - 10.5), R + 2, H + 24 + 12 * r(7)); if (!wall) put(side * (edge - R * .7 - 23), R + 3, H + 12 + 12 * r(8)); }
+      const gone = no.some(v => Math.abs(v - s) < 45), rest = !d.level || lv < .3 ? q % 3 !== 2 : lv > .7 ? q % 3 === 2 : q % 2 === 1, put = (off, R, h) => gone || rest || /* every other one is a breather, one in three on the hardest mountains */ T.rocks.push({ x: p[0] + G.R[i * 2] * off, z: p[2] + G.R[i * 2 + 1] * off, y: Math.min(F, wall ? F : height(p[0] + G.R[i * 2] * off, p[2] + G.R[i * 2 + 1] * off)) - 2, r: R, h, m: q * 3 + (off * 10 & 3), a: r(4) * 6.28 + off, big: 1 }), H = p[1] - F, give = (wall ? 3 : 7) * KIND_TO(d); /* the gap is wider than it has to be */
+      if (mid) put(0, 5.2, H + 17 + 8 * r(5)); else { const R = 6.6 + 1.4 * r(6); put(side * (edge - give - R * .7), R, H + 15 + 12 * r(5)); put(side * (edge - give - R * .7 - 10.5), R + 2, H + 24 + 12 * r(7)); if (!wall) put(side * (edge - give - R * .7 - 23), R + 3, H + 12 + 12 * r(8)); }
       if (gone) { q++; s0 = s + 240; continue; }
       if (!rest) T.blocks.push({ i, s, side, mid, g: mid ? side * (5.2 + Math.min(half, 14)) / 2 : side * (edge + Math.min(half, edge + 13)) / 2 }); q++;
       if (!rest) { const gx = T.blocks[T.blocks.length - 1].g, xs = []; for (let e = -14; e <= 14; e += 2) { const m = i + e; if (m > 0 && m < n) xs.push([path[m][0] + G.R[m * 2] * gx, path[m][2] + G.R[m * 2 + 1] * gx]); } // nothing else may stand in the gap

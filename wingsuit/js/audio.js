@@ -41,6 +41,7 @@ export class Audio {
   }
   env(type, f, t, d, v, out, f2) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .02); }
   hit(t, d, v, type, f, out = this.master) { const c = this.c, s = c.createBufferSource(), g = c.createGain(), q = c.createBiquadFilter(); s.buffer = this.noise; q.type = type; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0004, t + d); s.connect(q); q.connect(g); g.connect(out); s.start(t, Math.random() * 2); s.stop(t + d); }
+  goal() { if (!this.c) return; const t = this.c.currentTime; [523, 784, 1047].forEach((f, i) => { this.env('triangle', f, t + i * .075, .35, .2, this.master); this.env('sine', f * 2, t + i * .075, .3, .06, this.master); }); }
   gate(n) { if (!this.c) return; const t = this.c.currentTime, sc = [0, 3, 5, 7, 10], f = 440 * 2 ** ((sc[n % 5] + 12 * Math.min(2, n / 5 | 0)) / 12); for (const [k, d] of [[1, 0], [1.5, .06], [2, .12]]) { this.env('sine', f * k, t + d, .7, .16, this.master); this.env('triangle', f * k, t + d, .5, .08, this.rev); } this.hit(t, .35, .25, 'bandpass', 2400); }
   tier(i) { if (!this.c) return; const t = this.c.currentTime; this.hit(t, .28 + i * .08, .2 + i * .14, 'bandpass', 900 + i * 500); this.env('sine', 130 - i * 15, t, .35, .3, this.master, 50); }
   mult(m) { if (!this.c) return; this.env('triangle', 330 * 2 ** (m / 12), this.c.currentTime, .22, .13, this.master); }
@@ -49,7 +50,7 @@ export class Audio {
   medal(n) { if (!this.c) return; const t = this.c.currentTime;[0, 4, 7, 12, 16].slice(0, 2 + n).forEach((k, i) => { this.env('triangle', 392 * 2 ** (k / 12), t + i * .11, .9, .2, this.master); this.env('sine', 784 * 2 ** (k / 12), t + i * .11, 1.1, .08, this.rev); }); }
   click() { if (this.c) this.env('sine', 900, this.c.currentTime, .05, .1, this.master, 500); }
   // ---- the score (tools/music.py): three layers that loop together, and a rise that carries the leap into the first bar
-  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=67').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
+  async load() { try { this.raw = await Promise.all(['pulse', 'drive', 'soar', 'rise'].map(n => fetch('assets/music/' + n + '.mp3?v=68').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }))); this.decode(); } catch { /* the game plays on without music */ } }
   decode() { if (!this.c || !this.raw) return; const r = this.raw; this.raw = null; Promise.all(r.map(b => new Promise((y, n) => this.c.decodeAudioData(b, y, n)))).then(b => { this.buf = b; }, () => {}); }
   roll(at) { // all layers from bar one, on one clock
     const c = this.c; this.halt(at); this.src = this.buf.slice(0, 3).map((b, i) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + LOOP; s.connect(this.lay[i]); s.start(at, PAD); return s; }); this.from = at;
