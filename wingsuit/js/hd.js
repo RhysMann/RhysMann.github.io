@@ -1,9 +1,9 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=63';
-import { W, height } from './world.js?v=63';
-import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=63';
+import * as S from './shaders.js?v=67';
+import { W, height } from './world.js?v=67';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=67';
 
 const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
@@ -20,7 +20,7 @@ export const TIMES = {
   noon: { name: 'Midday', mood: 'noon', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, adapt: 1.9 },
   sunset: { name: 'Sunset', mood: 'gSet', bake: 'set', sun: [66, 25, 6.5], sky: [4.4, 3.3, 5.6], ice: [[.9, 1.02, 1.42], [.84, .98, 2.9], .64], e: .74, open: .40, dim: .8, lo: [.75, .27, .09], hi: [.24, .20, .42] },
   dusk: { name: 'Dusk', mood: 'gDusk', bake: 'set', sun: [21, 5.2, 4.2], sky: [3.3, 2.5, 6.4], e: 1.15, open: .30, dim: .62, lo: [.42, .10, .10], hi: [.07, .07, .22] },
-  late: { name: 'Golden hour', punch: 1, mood: 'gLate', bake: 'set', sun: [53, 49, 43], sky: [6.0, 7.0, 8.6], ice: [[.92, 1, 1.12], [.92, 1, 1.5], .66], e: .64, open: .40, dim: .9, lo: [1.0, 1.0, .97], hi: [.86, 1.02, 1.08] },
+  late: { name: 'Golden hour', punch: 1, mood: 'gLate', bake: 'set', sun: [59.5, 51.5, 40.5], sky: [6.0, 7.0, 8.6], ice: [[.92, 1, 1.12], [.92, 1, 1.5], .66], e: .64, open: .40, dim: .9, lo: [1.0, 1.0, .97], hi: [.86, 1.02, 1.08] },
   storm: { name: 'Storm', mood: 'gStorm', bake: 'noon', storm: 1, pw: .09, sun: [5.6, 6.2, 7.0], sky: [6.4, 7.6, 9.2], bnc: [6.2, 6.6, 7.0], ice: [[.92, 1, 1.08], [.92, 1, 1.12], .78], e: .62, open: .21 },
   moon: { name: 'Night', mood: 'gNight', bake: 'noon', plain: 1, sun: [51.7, 45, 36.5], sky: NOON[0], bnc: NOON[1], e: .36, night: 1 },
 };
@@ -176,14 +176,14 @@ void main(){ vec3 n0=normalize(vN),V=normalize(uCam-vP); vec4 t=texture2D(uBD,vT
 const MIX_F = /* glsl */`uniform sampler2D uA,uB,uS; uniform vec3 uCA,uCB; uniform float uY; void main(){ ivec2 p=ivec2(gl_FragCoord.x,gl_FragCoord.y-uY); float a=texelFetch(uA,p,0).r,b=texelFetch(uB,p,0).r,s=texelFetch(uS,p,0).r; gl_FragColor=vec4(sqrt((a*a*uCA+b*b*.5*uCB)/16.),smoothstep(.03,.97,s)); }`;
 const OPEN = .5; // how far the eye closes on open ground, against a canyon
 const bounce = t => t.bnc || t.sun.map(x => x * 1.5);
-const ORDER = [...'jagl'], ENDS = { j: 3030, a: 9010, g: 14830, l: 19110 }; // the canyons of the run, down the course, and where each is behind you
+const ORDER = [...'agl'], ENDS = { a: 9010, g: 14830, l: 19110 }; // the canyons of the run, down the course, and where each is behind you
 const DRY = 'cefglm', ICY = 'hijk', FROST = { h: [0, 1, 0], i: [.17, 1.03, 1], j: [-.15, .84, 0], k: [.05, .95, .5] }, // ice: how white (against blue), how light, how much snow clings to it
   TINT = { c: [1.04, 1.02, 1.0], e: [1.30, 1.03, .76], f: [1.42, .92, .70], g: [1.20, 1.04, .86], l: [1.02, 1.03, 1.06], m: [1.32, 1.10, .80] }; // dry canyons, and the colour of their stone
 const kind = id => DRY.includes(id) ? 'dry' : ICY.includes(id) ? 'ice' : 'river';
 // what the sky and the bounced sun turn into between walls of ice
 const hues = (id, t) => ICY.includes(id) ? t.plain ? [t.sky.map((x, i) => x * [1.08, 1.06, .97][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky.map((x, i) => x * (t.ice?.[0] || [.78, 1.18, 1.12])[i]), t.sun.map((x, i) => x * (t.ice?.[1] || [.62, 1.2, 2.9])[i])] : [t.sky, bounce(t)];
 // places to start from; from every one of them the way goes on down to the valley: name, how far, start at metre
-export const STAGES = { all: ['Summit', '21.6 km', 0], ice: ['Crevasse', '19.5 km', 2080], high: ['High road', '16.4 km', 5120], river: ['River gorge', '13.9 km', 7680], wood: ['Fir forest', '12.0 km', 9540], alp: ['Alpine meadows', '8.9 km', 12640], gold: ['Stone alley', '7.8 km', 13800], vale: ['Valley run', '4.4 km', 17120] };
+export const STAGES = { all: ['Jungfrau', '21.6 km', 0], high: ['High road', '16.4 km', 5120], river: ['River gorge', '13.9 km', 7680], wood: ['Fir forest', '12.0 km', 9540], alp: ['Alpine meadows', '8.9 km', 12640], gold: ['Stone alley', '7.8 km', 13800], vale: ['Valley run', '4.4 km', 17120] };
 
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }

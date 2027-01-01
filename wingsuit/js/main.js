@@ -1,23 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=63';
-import { W, loadWorld, height } from './world.js?v=63';
-import { carve } from './canyon.js?v=63';
-import { Renderer, QUALITY, MOODS } from './render.js?v=63';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=63';
-import { Audio } from './audio.js?v=63';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=63';
-import { Wet } from './wet.js?v=63';
-import { Intro } from './intro.js?v=63';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=63';
-import { Gorge } from './gorge.js?v=63';
-import { HD, TIMES, STAGES } from './hd.js?v=63';
-import { Props } from './props.js?v=63';
-import { Strew } from './strew.js?v=63';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=63';
-import { Open } from './open.js?v=63';
-import * as gear from './gear.js?v=63';
-import * as board from './board.js?v=63';
-import { COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=63';
+import * as S from './shaders.js?v=67';
+import { W, loadWorld, height } from './world.js?v=67';
+import { carve } from './canyon.js?v=67';
+import { Renderer, QUALITY, MOODS } from './render.js?v=67';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=67';
+import { Audio } from './audio.js?v=67';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=67';
+import { Wet } from './wet.js?v=67';
+import { Intro } from './intro.js?v=67';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=67';
+import { Gorge } from './gorge.js?v=67';
+import { HD, TIMES, STAGES } from './hd.js?v=67';
+import { Props } from './props.js?v=67';
+import { Strew } from './strew.js?v=67';
+import { PLACES as TOUR, here, travel, daily, DAY, bag } from './places.js?v=67';
+import { Open } from './open.js?v=67';
+import * as gear from './gear.js?v=67';
+import * as board from './board.js?v=67';
+import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=67';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -73,7 +73,7 @@ class FX {
 // ------------------------------------------------------------------ flow
 function load(id, daily) {
   dailyRun = daily || null; const def = COURSES.find(c => c.id === id); if (here) R.face = sunSide(W.lines[id]); R.setMood(hd ? TIMES[hd.now].mood : daily ? daily.mood : qs.get('mood') || def.mood); hd?.tint(); amb0 = R.U.uAmb.value.clone();
-  course = buildCourse(def, daily ? 17 : def.ring || 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = here ? here.snow : R.moodName === 'noon' ? 2850 : 2950;
+  course = buildCourse(def, daily ? 17 : def.ring || 22); fx.setCourse(course); gorge.set(id); hd?.set(id); props.set(id); props.light(hd); R.terrU.uSnowLine.value = here ? here.snowUp : R.moodName === 'noon' ? 2850 : 2950;
 }
 function newSim() { sim = new Sim(course); sim.houses = R.houses; sim.auto = !save.manual; acc = 0; rec = []; shownScore = 0; fx.reset(); hd?.rewind(); me.canopy.visible = false; me.body.visible = true; me.body.rotation.set(0, 0, 0); slow = 1; stateT = 0; R.post.hurt = R.post.desat = R.post.flash = 0; shake = 0; fov = R.cam.aspect < 1 ? 100 : 82; R.cut = true; place(1); }
 function dailySpec() { const d = today(), h = (d * 2654435761 >>> 0); return { key: d, id: COURSES[h % 4].id, mood: Object.keys(MOODS)[(h >>> 5) % 4] }; }
@@ -112,7 +112,7 @@ let amb0 = V3(), bolt = { t: 9, next: 2.5, k: 0 }, ice = 0, iced = null, wet = 0
 // how cold it is here: 1 in the snow and in the blue ice, 0 down in the valley
 // away from Switzerland: where the ice walls begin and end, so the bare rock behind them is plastered with snow
 let ends = null; const iceEnds = () => { const L = here && sim && W.lines[here.id]; if (!L) return; if (ends?.L !== L) { ends = { L, at: [] }; for (let i = 1; i < L.length; i++) if ((L[i][6] === 2) !== (L[i - 1][6] === 2)) ends.at.push(L[i]); } const a = sim.along + 120, m = R.U.uMouth.value, near = [...ends.at].sort((p, q) => Math.abs(p[3] - a) - Math.abs(q[3] - a)); for (const k of [0, 1]) near[k] ? m[k].set(near[k][0], near[k][2], 1) : m[k].set(0, 0, 0); };
-const chill = () => { const line = here ? Math.min(here.snow, here.ice) : 2600, y = sim ? sim.y : 0, i = hd?.on && hd.inside > .5 && 'hijk'.includes(hd.cur?.id || '-') ? 1 : 0; return Math.max(i, clamp((y - line + 260) / 420, 0, 1)); };
+const chill = () => { const line = here ? Math.min(here.snowUp, here.ice + here.snowUp - here.snow) : 2600, y = sim ? sim.y : 0, i = hd?.on && hd.inside > .5 && 'hijk'.includes(hd.cur?.id || '-') ? 1 : 0; return Math.max(i, clamp((y - line + 260) / 420, 0, 1)); };
 function weather(dt) {
   const on = !!R.mood.storm, L = R.lensMat.uniforms, sky = R.sky.material.uniforms, cold = chill(), gog = sim.state === 'fly' && (fpOn() || mode === 'ready' && !$('gog').hidden);
   // the goggles freeze over from the rim in a few seconds of cold and clear again in the valley; the middle always stays open
@@ -149,7 +149,7 @@ function finish(crashed) {
   if (dailyRun) { prev = save.daily[dailyRun.key] || 0; if (st > prev) save.daily = { [dailyRun.key]: st }; } else { prev = save.best[id] || 0; if (st > prev) save.best[id] = st; save.medals[id] = Math.max(save.medals[id] || 0, md); }
   if (st > prev) { ghosts[key] = rec; for (const k of Object.keys(ghosts)) if (k[0] === 'd' && dailyRun && k !== key) delete ghosts[k]; try { localStorage.setItem(KEY + 'g5', JSON.stringify(ghosts)); } catch { /* storage full */ } } persist();
   // the tour: a time for the table and a medal for the place; only a landing counts
-  const nextAt = here ? here.level + 1 : 1, wasOpen = nextAt > TOUR.length || isOpen(nextAt); const full = here || hd?.all, tid = here ? here.id : 'jungfrau', secs = s.t / PACE, had = save.tour?.[tid]; let nth = 0; if (full && !crashed) { nth = board.record(tid, save.name, secs); board.send(tid, save.name, secs).then(n => { const e = $('oworld'); if (n && e && sim === s && mode === 'over') e.textContent = `, no. ${n} in the world`; }); const T = save.tour ||= {}; T[tid] = { t: Math.min(secs, had?.t || 1e9), pl: Math.min(pl, had?.pl || 3) }; persist(); }
+  const nextAt = here ? here.level + 1 : 1, wasOpen = nextAt > TOUR.length || isOpen(nextAt); const full = here || hd?.all, tid = here ? here.id : 'jungfrau', secs = s.t / PACE, had = save.tour?.[tid]; let nth = 0; if (full && !crashed) { nth = board.record(tid, save.name, secs); board.send(tid, save.name, secs).then(n => { const e = $('oworld'); if (n && e && sim === s && mode === 'over') e.textContent = `, no. ${n} in the world`; }); const T = save.tour ||= {}; T[tid] = { t: Math.min(secs, had?.t || 1e9), pl: Math.min(pl, had?.pl || 3) }; persist(); tally(); }
   const at = s.C.pts[s.idx][3], F = save.far ||= {}, was = F[tid] || 0; if (full) { F[tid] = Math.max(was, crashed ? at : s.C.len); persist(); }
   const near = !crashed ? '' : full && was && was < s.C.len ? at > was ? ` ${fmt(at - was)} m further than ever.` : ` ${fmt(was - at)} m short of your furthest.` : ` ${fmt(Math.max(0, s.C.len - at))} m from landing.`;
   if (full && !crashed) { const g = save.got ||= {}; if (pl === 1) g.wins = (g.wins || 0) + 1; if (had?.t && secs < had.t) g.fast = (g.fast || 0) + 1; }
@@ -180,16 +180,18 @@ function drawMenu() {
   $('pick').hidden = true; $('pkwhen').hidden = !hd; $('pwhere').textContent = spot(); if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name; $('phelmet').textContent = gear.list('helmet')[0] && gear.list('helmet').find(p => p.i === (save.helmet || 0)).name;
   $('best10').hidden = !hd; const d = save.daily[today()]; $('daily').textContent = hd ? save.day?.k === DAY() ? `Daily done, ${days(save.day.n)}` : `${onDay().when === 'storm' ? 'Storm day' : 'Daily'}: ${onDay().name}` + (streak() ? `, ${days(streak())}` : '') : d ? `Daily jump ${fmt(d)}` : 'Daily jump';
 }
-// one course at a time: win it and the next one opens. 0 is Jungfrau, then the tour in order. A place landed before there were locks stays open
+// one course at a time: come first and the next one opens, one by one and in order. 0 is Jungfrau, then the tour
 const LINE = ['jungfrau', ...TOUR.map(p => p.id)], placeName = i => i ? TOUR[i - 1].name : 'Jungfrau';
-const stored = (() => { try { localStorage.setItem(KEY + 't', 1); localStorage.removeItem(KEY + 't'); return true; } catch { return false; } })(); // nowhere to keep a win: nothing is locked
-const locks = stored && (!qs.has('test') || qs.has('lock')), isOpen = i => !locks || !i || !!save.tour?.[LINE[i]] || save.tour?.[LINE[i - 1]]?.pl === 1, open = () => LINE.map((_, i) => i).filter(isOpen), onDay = d => daily(d, open());
+const stored = (() => { try { localStorage.setItem(KEY + 't', 1); localStorage.removeItem(KEY + 't'); return true; } catch { return false; } })();
+const run = () => { let n = 0; while (n < LINE.length && save.tour?.[LINE[n]]?.pl === 1) n++; return n; }, tally = () => { bag.wins = run(); if (!stored) window.name = `nw:${here ? here.id : ''}|${bag.wins}`; }; // courses won in a row from the first
+if (!stored) for (let i = 0; i < bag.wins; i++) (save.tour ||= {})[LINE[i]] ||= { t: 1e9, pl: 1 }; // nowhere to keep a win: the tab remembers it
+const locks = !qs.has('test') || qs.has('lock'), isOpen = i => !locks || i <= run(), open = () => LINE.map((_, i) => i).filter(isOpen), onDay = d => daily(d, open());
 const won = id => 4 - (save.tour?.[id]?.pl || 4); // three bars for a win, one for getting down third
 // full-screen choice: slanted photographs, one per option
 let picking = '';
 function picker(kind) {
   picking = kind; const n = stars(), pic = k => `background-image:url(assets/menu/${k}.webp)`;
-  const L = kind === 'suit' || kind === 'helmet' ? gear.list(kind).map(p => ({ k: p.i, on: p.i === (save[kind] || 0), off: !save.own[p.id], name: p.name, sub: save.own[p.id] ? '' : gear.wants(p), css: pic(p.id) })) : kind === 'when' ? Object.entries(TIMES).map(([k, t]) => ({ k, on: k === hd.now, name: t.name, css: pic(k) })) : hd ? [...(here ? [{ k: 'home', name: 'Jungfrau', sub: 'Switzerland', css: pic('all'), md: won('jungfrau') }] : hd.stages().map(k => ({ k, on: k === hd.pick, name: k === 'all' ? 'Jungfrau' : STAGES[k][0], sub: k === 'all' ? 'Switzerland, 21.6 km' : STAGES[k][1], css: pic(k) }))), ...TOUR.map(p => ({ k: 'w-' + p.id, on: p === here, off: !isOpen(p.level), name: p.name, sub: isOpen(p.level) ? `${p.level}. ${p.land}` : `Win ${placeName(p.level - 1)} first`, css: `background-image:url(worlds/${p.id}/card.webp)`, md: isOpen(p.level) ? won(p.id) : undefined }))] : COURSES.map((c, i) => ({ k: c.id, on: c.id === sel, name: c.name, sub: save.best[c.id] ? fmt(save.best[c.id]) : c.grade, css: pic('abed'[i]), md: save.medals[c.id] || 0 }));
+  const L = kind === 'suit' || kind === 'helmet' ? gear.list(kind).map(p => ({ k: p.i, on: p.i === (save[kind] || 0), off: !save.own[p.id], name: p.name, sub: save.own[p.id] ? '' : gear.wants(p), css: pic(p.id) })) : kind === 'when' ? Object.entries(TIMES).map(([k, t]) => ({ k, on: k === hd.now, name: t.name, css: pic(k) })) : hd ? [...(here ? [{ k: 'home', name: 'Jungfrau', sub: 'Switzerland', css: pic('all'), md: won('jungfrau') }] : ['all'].map(k => ({ k, on: k === hd.pick, name: k === 'all' ? 'Jungfrau' : STAGES[k][0], sub: k === 'all' ? 'Switzerland, 21.6 km' : STAGES[k][1], css: pic(k) }))), ...TOUR.map(p => ({ k: 'w-' + p.id, on: p === here, off: !isOpen(p.level), name: p.name, sub: isOpen(p.level) ? `${p.level}. ${p.land}` : `Win ${placeName(p.level - 1)} first`, css: `background-image:url(worlds/${p.id}/card.webp)`, md: isOpen(p.level) ? won(p.id) : undefined }))] : COURSES.map((c, i) => ({ k: c.id, on: c.id === sel, name: c.name, sub: save.best[c.id] ? fmt(save.best[c.id]) : c.grade, css: pic('abed'[i]), md: save.medals[c.id] || 0 }));
   $('pkt').textContent = { where: 'Where', when: 'When', suit: 'Suit', helmet: 'Helmet' }[kind]; $('slabs').setAttribute('aria-label', $('pkt').textContent);
   $('slabs').innerHTML = L.map((o, i) => `<button class="slab" role="radio" data-k="${o.k}" aria-checked="${!!o.on}" aria-disabled="${!!o.off}" style="--i:${i};${o.css}"><span><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${o.md === undefined ? '' : `<small class="md">${[0, 1, 2].map(q => `<i class="${q < o.md ? 'on' : ''}"></i>`).join('')}</small>`}</span></button>`).join('');
   $('pick').className = kind; $('pick').hidden = false; { const b = $('slabs').querySelector('[aria-checked=true]'); b?.focus({ preventScroll: true }); $('slabs').scrollTo(0, 0); if (b?.previousElementSibling) b.scrollIntoView({ inline: 'center', block: 'center' }); }
@@ -206,7 +208,7 @@ function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t 
 
 // ------------------------------------------------------------------ input
 function bind() {
-  document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
+  document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').addEventListener('wheel', e => { const q = $('slabs'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && q.scrollWidth > q.clientWidth) { q.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1); e.preventDefault(); } }, { passive: false }); /* a mouse wheel sweeps the cards along too */ $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
   $('fly').onclick = () => start(sel); $('daily').onclick = () => { if (hd) { snd.init(); snd.click(); return challenge(); } const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { if ($('next').getAttribute('aria-disabled') === 'true') return; snd.click(); travel(here ? TOUR[here.level]?.id || '' : TOUR[0].id); }; const ranks = async id => { mode === 'over' || (mode = 'pause'); $('lbs').value = id; $('lbn').value = save.name || ''; $('lb').hidden = false; $('lbl').innerHTML = ''; $('lbt').textContent = 'Loading'; const { rows, shared } = await board.table(id); if ($('lbs').value !== id) return; $('lbl').replaceChildren(...rows.map(r => { const li = document.createElement('li'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = r.n; c.textContent = board.clock(r.t); li.append(a, c); return li; })); $('lbt').textContent = rows.length ? shared ? 'Fastest in the world' : 'Fastest on this device' : 'Nobody has landed this one yet. Be the first.'; };
   $('lbs').innerHTML = [['jungfrau', 'Jungfrau'], ...TOUR.map(p => [p.id, `${p.level}. ${p.name}`])].map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); $('lbs').onchange = e => ranks(e.target.value); $('lbn').onchange = e => { save.name = e.target.value = board.clean(e.target.value); persist(); board.rename(save.name).then(() => { if (!$('lb').hidden) ranks($('lbs').value); }); }; $('lbx').onclick = () => { $('lb').hidden = true; if (mode === 'pause') { mode = 'menu'; show('menu'); } }; $('best10').onclick = $('ranks').onclick = () => { snd.init(); snd.click(); ranks(here ? here.id : 'jungfrau'); }
   $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); show('pause'); };
@@ -278,7 +280,7 @@ function goggles(dt) {
 function chase(dt) {
   const s = sim, o = me.obj, f = V3(Math.sin(s.yaw) * Math.cos(s.gam), Math.sin(s.gam), -Math.cos(s.yaw) * Math.cos(s.gam)), sp = clamp((s.v - 35) / 60, 0, 1.3), narrow = R.cam.aspect < 1 ? 1.15 : 1; let dist = (1.80 + sp * .12 - s.boosting * .10) * narrow;
   const want = V3().copy(o.position).addScaledVector(f, -dist).add(V3(0, .80 + .2 * (narrow - 1) * 4, 0)); const side = V3(Math.cos(s.yaw), 0, Math.sin(s.yaw)); want.addScaledVector(side, -Math.sin(s.bank) * .7);
-  const k = 1 - Math.exp(-dt * 13), vel = V3().copy(f).multiplyScalar(s.v * dt * slow * PACE); camP.add(vel).lerp(want, k); const g = height(camP.x, camP.z) + 1.3; if (camP.y < g) camP.y = g;
+  const k = 1 - Math.exp(-dt * 13), vel = V3().copy(f).multiplyScalar(s.v * over(s.gam) / Math.cos(s.gam) * dt * slow * PACE); camP.add(vel).lerp(want, k); const g = height(camP.x, camP.z) + 1.3; if (camP.y < g) camP.y = g;
   const tgt = V3().copy(o.position).addScaledVector(f, 16).add(V3(0, -.6, 0)).addScaledVector(side, Math.sin(s.bank) * 1.8); const m = new THREE.Matrix4().lookAt(camP, tgt, V3(0, 1, 0)); q1.setFromRotationMatrix(m); q1.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), -s.bank * .36)); camQ.slerp(q1, R.cut ? 1 : 1 - Math.exp(-dt * 12));
   const F = narrow > 1 ? Math.min(118, 88 + sp * 20 + s.boosting * 16) : 82 + sp * 9 + s.boosting * 16; fov += (F - fov) * (1 - Math.exp(-dt * 5)); const sh = calm ? 0 : shake * .5 + clamp((s.v - 60) / 50, 0, 1) * .08 + s.prox * .045 + s.boosting * .05, t = time * 43; R.cam.position.copy(camP).add(V3(Math.sin(t) * sh * .13, Math.sin(t * 1.37 + 1) * sh * .13, Math.sin(t * .83 + 2) * sh * .13)); R.cam.quaternion.copy(camQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(t * 1.1) * sh * .012, Math.sin(t * .9 + 4) * sh * .012, Math.sin(t * 1.3 + 2) * sh * .02))); setFov(fov);
 }
