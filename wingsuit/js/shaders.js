@@ -1,5 +1,5 @@
-import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=65';
-import { TREELINE, GROUND } from './places.js?v=65';
+import { HALF, PX, FHALF, FPX, DET_TILE, TREE_CELL } from './world.js?v=66';
+import { TREELINE, GROUND } from './places.js?v=66';
 const f = v => Number(v).toFixed(6);
 
 // ---------- shared by every surface ----------
@@ -179,7 +179,7 @@ void main(){ vec3 P=vP; dX=dFdx(P); dY=dFdy(P); float D=length(P-uCam); vec3 V=(
 #endif
     alb=mix(alb,mix(fl,vec3(.030,.040,.017)*(1.+g2.b*2.2+k1),can),fo*.94); Nn=normalize(Nn+vec3(g2.r,0.,g2.g)*fo*can*3.); }
   // --- snow: satellite snowfields plus fresh snow caught on ledges
-  float line=uSnowLine+(mac.r-.5)*500.; float ledge=smoothstep(.02,.22,Nn.y-.66+(P.y-line)/3200.+hh*.35)*smoothstep(line-250.,line+350.,P.y);
+  float line=uSnowLine+(mac.r-.5)*500.; float ledge=smoothstep(.02,.22,Nn.y-.66+(P.y-line)/3200.+hh*.35)*smoothstep(line-250.,line+350.,P.y)*smoothstep(.16,.42,N.y+hh*.30+(mac2.g-.5)*.22); // a wall sheds it: only its steps stay white
   float sn=max(smoothstep(.35,.60,mk.r+hh*.30)*smoothstep(.42,.62,N.y+hh*.2),ledge); { float q=iced(P.xz); if(q>0.) sn=max(sn,smoothstep(.0,.30,q*1.9-.55+Nn.y*.35+hh*.5+(mac.r-.5)*.8)); } sn=clamp(sn,0.,1.); vec3 Ns=N;
   if(sn>.01){ vec3 s2=texture2D(uSnow,P.zx/67.).rgb,s1=texture2D(uSnow,P.xz/19.).rgb; M m=ground(5.,P,1./5.5,k1); float sf=1.-smoothstep(120.,900.,D); vec2 n=(s2.xy*2.-1.)+(s1.xy*2.-1.)*sf*.7+m.n*near*.55; Ns=normalize(mix(N,Nn,.18)+vec3(n.x,0.,n.y)*.6);
     float ice=smoothstep(.42,.2,lum)*step(.3,mk.r); vec3 sc=mix(vec3(.84,.87,.90),vec3(.46,.58,.64),ice*.55)*(.96+.08*s2.z)*mix(1.,m.c.g/.89,near*.5); alb=mix(alb,sc,sn); Nn=normalize(mix(Nn,Ns,sn)); }

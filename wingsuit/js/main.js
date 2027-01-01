@@ -1,23 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=65';
-import { W, loadWorld, height } from './world.js?v=65';
-import { carve } from './canyon.js?v=65';
-import { Renderer, QUALITY, MOODS } from './render.js?v=65';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=65';
-import { Audio } from './audio.js?v=65';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=65';
-import { Wet } from './wet.js?v=65';
-import { Intro } from './intro.js?v=65';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=65';
-import { Gorge } from './gorge.js?v=65';
-import { HD, TIMES, STAGES } from './hd.js?v=65';
-import { Props } from './props.js?v=65';
-import { Strew } from './strew.js?v=65';
-import { PLACES as TOUR, here, travel, daily, DAY } from './places.js?v=65';
-import { Open } from './open.js?v=65';
-import * as gear from './gear.js?v=65';
-import * as board from './board.js?v=65';
-import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=65';
+import * as S from './shaders.js?v=66';
+import { W, loadWorld, height } from './world.js?v=66';
+import { carve } from './canyon.js?v=66';
+import { Renderer, QUALITY, MOODS } from './render.js?v=66';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=66';
+import { Audio } from './audio.js?v=66';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=66';
+import { Wet } from './wet.js?v=66';
+import { Intro } from './intro.js?v=66';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=66';
+import { Gorge } from './gorge.js?v=66';
+import { HD, TIMES, STAGES } from './hd.js?v=66';
+import { Props } from './props.js?v=66';
+import { Strew } from './strew.js?v=66';
+import { PLACES as TOUR, here, travel, daily, DAY, bag } from './places.js?v=66';
+import { Open } from './open.js?v=66';
+import * as gear from './gear.js?v=66';
+import * as board from './board.js?v=66';
+import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=66';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -149,7 +149,7 @@ function finish(crashed) {
   if (dailyRun) { prev = save.daily[dailyRun.key] || 0; if (st > prev) save.daily = { [dailyRun.key]: st }; } else { prev = save.best[id] || 0; if (st > prev) save.best[id] = st; save.medals[id] = Math.max(save.medals[id] || 0, md); }
   if (st > prev) { ghosts[key] = rec; for (const k of Object.keys(ghosts)) if (k[0] === 'd' && dailyRun && k !== key) delete ghosts[k]; try { localStorage.setItem(KEY + 'g5', JSON.stringify(ghosts)); } catch { /* storage full */ } } persist();
   // the tour: a time for the table and a medal for the place; only a landing counts
-  const nextAt = here ? here.level + 1 : 1, wasOpen = nextAt > TOUR.length || isOpen(nextAt); const full = here || hd?.all, tid = here ? here.id : 'jungfrau', secs = s.t / PACE, had = save.tour?.[tid]; let nth = 0; if (full && !crashed) { nth = board.record(tid, save.name, secs); board.send(tid, save.name, secs).then(n => { const e = $('oworld'); if (n && e && sim === s && mode === 'over') e.textContent = `, no. ${n} in the world`; }); const T = save.tour ||= {}; T[tid] = { t: Math.min(secs, had?.t || 1e9), pl: Math.min(pl, had?.pl || 3) }; persist(); }
+  const nextAt = here ? here.level + 1 : 1, wasOpen = nextAt > TOUR.length || isOpen(nextAt); const full = here || hd?.all, tid = here ? here.id : 'jungfrau', secs = s.t / PACE, had = save.tour?.[tid]; let nth = 0; if (full && !crashed) { nth = board.record(tid, save.name, secs); board.send(tid, save.name, secs).then(n => { const e = $('oworld'); if (n && e && sim === s && mode === 'over') e.textContent = `, no. ${n} in the world`; }); const T = save.tour ||= {}; T[tid] = { t: Math.min(secs, had?.t || 1e9), pl: Math.min(pl, had?.pl || 3) }; persist(); tally(); }
   const at = s.C.pts[s.idx][3], F = save.far ||= {}, was = F[tid] || 0; if (full) { F[tid] = Math.max(was, crashed ? at : s.C.len); persist(); }
   const near = !crashed ? '' : full && was && was < s.C.len ? at > was ? ` ${fmt(at - was)} m further than ever.` : ` ${fmt(was - at)} m short of your furthest.` : ` ${fmt(Math.max(0, s.C.len - at))} m from landing.`;
   if (full && !crashed) { const g = save.got ||= {}; if (pl === 1) g.wins = (g.wins || 0) + 1; if (had?.t && secs < had.t) g.fast = (g.fast || 0) + 1; }
@@ -180,16 +180,18 @@ function drawMenu() {
   $('pick').hidden = true; $('pkwhen').hidden = !hd; $('pwhere').textContent = spot(); if (hd) $('pwhen').textContent = TIMES[hd.now].name; $('psuit').textContent = SUITS[save.suit].name; $('phelmet').textContent = gear.list('helmet')[0] && gear.list('helmet').find(p => p.i === (save.helmet || 0)).name;
   $('best10').hidden = !hd; const d = save.daily[today()]; $('daily').textContent = hd ? save.day?.k === DAY() ? `Daily done, ${days(save.day.n)}` : `${onDay().when === 'storm' ? 'Storm day' : 'Daily'}: ${onDay().name}` + (streak() ? `, ${days(streak())}` : '') : d ? `Daily jump ${fmt(d)}` : 'Daily jump';
 }
-// one course at a time: win it and the next one opens. 0 is Jungfrau, then the tour in order. A place landed before there were locks stays open
+// one course at a time: come first and the next one opens, one by one and in order. 0 is Jungfrau, then the tour
 const LINE = ['jungfrau', ...TOUR.map(p => p.id)], placeName = i => i ? TOUR[i - 1].name : 'Jungfrau';
-const stored = (() => { try { localStorage.setItem(KEY + 't', 1); localStorage.removeItem(KEY + 't'); return true; } catch { return false; } })(); // nowhere to keep a win: nothing is locked
-const locks = stored && (!qs.has('test') || qs.has('lock')), isOpen = i => !locks || !i || !!save.tour?.[LINE[i]] || save.tour?.[LINE[i - 1]]?.pl === 1, open = () => LINE.map((_, i) => i).filter(isOpen), onDay = d => daily(d, open());
+const stored = (() => { try { localStorage.setItem(KEY + 't', 1); localStorage.removeItem(KEY + 't'); return true; } catch { return false; } })();
+const run = () => { let n = 0; while (n < LINE.length && save.tour?.[LINE[n]]?.pl === 1) n++; return n; }, tally = () => { bag.wins = run(); if (!stored) window.name = `nw:${here ? here.id : ''}|${bag.wins}`; }; // courses won in a row from the first
+if (!stored) for (let i = 0; i < bag.wins; i++) (save.tour ||= {})[LINE[i]] ||= { t: 1e9, pl: 1 }; // nowhere to keep a win: the tab remembers it
+const locks = !qs.has('test') || qs.has('lock'), isOpen = i => !locks || i <= run(), open = () => LINE.map((_, i) => i).filter(isOpen), onDay = d => daily(d, open());
 const won = id => 4 - (save.tour?.[id]?.pl || 4); // three bars for a win, one for getting down third
 // full-screen choice: slanted photographs, one per option
 let picking = '';
 function picker(kind) {
   picking = kind; const n = stars(), pic = k => `background-image:url(assets/menu/${k}.webp)`;
-  const L = kind === 'suit' || kind === 'helmet' ? gear.list(kind).map(p => ({ k: p.i, on: p.i === (save[kind] || 0), off: !save.own[p.id], name: p.name, sub: save.own[p.id] ? '' : gear.wants(p), css: pic(p.id) })) : kind === 'when' ? Object.entries(TIMES).map(([k, t]) => ({ k, on: k === hd.now, name: t.name, css: pic(k) })) : hd ? [...(here ? [{ k: 'home', name: 'Jungfrau', sub: 'Switzerland', css: pic('all'), md: won('jungfrau') }] : hd.stages().map(k => ({ k, on: k === hd.pick, name: k === 'all' ? 'Jungfrau' : STAGES[k][0], sub: k === 'all' ? 'Switzerland, 21.6 km' : STAGES[k][1], css: pic(k) }))), ...TOUR.map(p => ({ k: 'w-' + p.id, on: p === here, off: !isOpen(p.level), name: p.name, sub: isOpen(p.level) ? `${p.level}. ${p.land}` : `Win ${placeName(p.level - 1)} first`, css: `background-image:url(worlds/${p.id}/card.webp)`, md: isOpen(p.level) ? won(p.id) : undefined }))] : COURSES.map((c, i) => ({ k: c.id, on: c.id === sel, name: c.name, sub: save.best[c.id] ? fmt(save.best[c.id]) : c.grade, css: pic('abed'[i]), md: save.medals[c.id] || 0 }));
+  const L = kind === 'suit' || kind === 'helmet' ? gear.list(kind).map(p => ({ k: p.i, on: p.i === (save[kind] || 0), off: !save.own[p.id], name: p.name, sub: save.own[p.id] ? '' : gear.wants(p), css: pic(p.id) })) : kind === 'when' ? Object.entries(TIMES).map(([k, t]) => ({ k, on: k === hd.now, name: t.name, css: pic(k) })) : hd ? [...(here ? [{ k: 'home', name: 'Jungfrau', sub: 'Switzerland', css: pic('all'), md: won('jungfrau') }] : ['all'].map(k => ({ k, on: k === hd.pick, name: k === 'all' ? 'Jungfrau' : STAGES[k][0], sub: k === 'all' ? 'Switzerland, 21.6 km' : STAGES[k][1], css: pic(k) }))), ...TOUR.map(p => ({ k: 'w-' + p.id, on: p === here, off: !isOpen(p.level), name: p.name, sub: isOpen(p.level) ? `${p.level}. ${p.land}` : `Win ${placeName(p.level - 1)} first`, css: `background-image:url(worlds/${p.id}/card.webp)`, md: isOpen(p.level) ? won(p.id) : undefined }))] : COURSES.map((c, i) => ({ k: c.id, on: c.id === sel, name: c.name, sub: save.best[c.id] ? fmt(save.best[c.id]) : c.grade, css: pic('abed'[i]), md: save.medals[c.id] || 0 }));
   $('pkt').textContent = { where: 'Where', when: 'When', suit: 'Suit', helmet: 'Helmet' }[kind]; $('slabs').setAttribute('aria-label', $('pkt').textContent);
   $('slabs').innerHTML = L.map((o, i) => `<button class="slab" role="radio" data-k="${o.k}" aria-checked="${!!o.on}" aria-disabled="${!!o.off}" style="--i:${i};${o.css}"><span><b>${o.name}</b>${o.sub ? `<small>${o.sub}</small>` : ''}${o.md === undefined ? '' : `<small class="md">${[0, 1, 2].map(q => `<i class="${q < o.md ? 'on' : ''}"></i>`).join('')}</small>`}</span></button>`).join('');
   $('pick').className = kind; $('pick').hidden = false; { const b = $('slabs').querySelector('[aria-checked=true]'); b?.focus({ preventScroll: true }); $('slabs').scrollTo(0, 0); if (b?.previousElementSibling) b.scrollIntoView({ inline: 'center', block: 'center' }); }

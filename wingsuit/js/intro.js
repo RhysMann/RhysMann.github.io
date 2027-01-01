@@ -1,9 +1,9 @@
 // The cliff edge: a photo-scanned rock ledge, a standing pilot, and the cameras that watch them decide.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=65';
-import { W, height } from './world.js?v=65';
-import { here } from './places.js?v=65';
-import { picture, bytes } from './web.js?v=65';
+import * as S from './shaders.js?v=66';
+import { W, height } from './world.js?v=66';
+import { here } from './places.js?v=66';
+import { picture, bytes } from './web.js?v=66';
 
 const V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const tex = async (u, srgb) => { const b = await picture(u), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
@@ -13,7 +13,7 @@ const c105 = (c, v) => { c.fov = Math.min(112, v); c.updateProjectionMatrix(); }
 
 export class Intro {
   static async load() {
-    const [lb, pb, d, n] = await Promise.all([bytes('assets/ledge.bin?v=65'), bytes('assets/pilot.bin?v=65'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
+    const [lb, pb, d, n] = await Promise.all([bytes('assets/ledge.bin?v=66'), bytes('assets/pilot.bin?v=66'), tex('assets/ledge_d.webp'), tex('assets/ledge_n.webp')]);
     const ledge = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(lb, 0, 2), P = new Int16Array(lb, 8, nv * 3), o = 8 + nv * 6, N = new Int8Array(lb, o, nv * 3), u = o + nv * 3, a = u + (-(nv * 9 + 8) & 3); ledge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 2000), 3)); ledge.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); ledge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(lb, a, nv * 2), 2, true)); ledge.setIndex(new THREE.BufferAttribute(new Uint32Array(lb.slice(a + nv * 4, a + nv * 4 + ni * 4)), 1)); }
     const pilot = new THREE.BufferGeometry(); { const [nv, ni] = new Uint32Array(pb, 0, 2); let o = 8; const f = k => Float32Array.from(new Int16Array(pb, o, nv * 3), v => v / 16000), at = (k, a, c) => pilot.setAttribute(k, new THREE.BufferAttribute(a, c)); at('position', f(), 3); o += nv * 6; at('aL', f(), 3); o += nv * 6; pilot.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(pb, o, nv * 3), 3, true)); o += nv * 3; at('mat', Float32Array.from(new Uint8Array(pb, o, nv)), 1); o += nv; at('aAo', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; at('aW', Float32Array.from(new Uint8Array(pb, o, nv), v => v / 255), 1); o += nv; o += -o & 3; pilot.setIndex(new THREE.BufferAttribute(new Uint32Array(pb.slice(o, o + ni * 4)), 1)); }
     return { ledge, pilot, d, n };
@@ -40,9 +40,9 @@ export class Intro {
   // shot lists: a slow reveal the first time, straight to the shoulder on a retry
   next() { const order = this.first ? this.storm ? ['storm', 'cliff', 'face', 'boots', 'void', 'shoulder', 'side', 'wide'] : ['drone', 'cliff', 'face', 'boots', 'void', 'shoulder', 'side', 'wide'] : ['shoulder', 'face', 'void', 'side', 'wide', 'boots']; this.shot = this.first && this.shot === order.length - 1 ? 2 : (this.shot + 1) % order.length; this.drone = this.first && this.shot < 2; this.shed = false; this.cues = this.storm && this.first ? { storm: [[1.15, .75, .5], [2.35, .55, -.7], [6.75, 1, .16]], cliff: [[.95, 1, Math.PI + .10], [5.1, .6, Math.PI - .5]], void: [[1.6, .8, -.1]] }[order[this.shot]] || [] : []; this.name = order[this.shot]; this.dur = { storm: 10.9, drone: 7.6, cliff: 7, wide: 5, boots: 4.5, face: 5.5, void: 5, shoulder: 8, side: 5 }[this.name]; this.st = 0; this.R.cut = true; }
   // time stretches as the feet leave the rock; on a retry, or at a second press, everything runs quicker and settles to true speed by the end
-  rate(t) { const w = this.pilots[0].way, k = w ? t / w.end : 0; return this.first && !this.fast ? 1 - .48 * ss(JUMP - .1, JUMP + .05, t) * (1 - ss(JUMP + .5, JUMP + 1.3, t)) : 1 + 1.3 * (1 - ss(.45, .95, k)); }
+  rate(t) { const w = this.pilots[0].way, k = w ? t / w.end : 0; return this.first && !this.fast ? 1 - .48 * ss(JUMP - .1, JUMP + .05, t) * (1 - ss(JUMP + .5, JUMP + 1.3, t)) : 1 + 3.9 * (1 - ss(.60, .98, k)); }
   // seconds from the press to the start of the race, as watched
-  span(sim) { this.ways(sim); const e = this.pilots[0].way.end; let t = 0, s = 0; while (t < e && s < 12) { t += .01 * this.rate(t); s += .01; } return s; }
+  span(sim) { this.ways(sim); const e = this.pilots[0].way.end; let t = 0, s = 0; while (t < e && s < 16) { t += .01 * this.rate(t); s += .01; } return s; }
   ways(sim) { const B = V3(sim.x, sim.y, sim.z), v1 = V3(Math.sin(sim.yaw) * Math.cos(sim.gam), Math.sin(sim.gam), -Math.cos(sim.yaw) * Math.cos(sim.gam)); for (const p of this.pilots) p.way = this.plan(p, p.r ? p.r.f.goal : B, v1, sim.v * 1.9); }
   leap() { if (this.lt >= 0) { this.fast = true; return; } if (this.lt < 0) { this.lt = 0; this.fast = false; this.C0 = null; this.speed = 0; for (const p of this.pilots) p.way = null; const c = this.R.cam; this.c0 = c.position.clone(); } }
   // pose, camera; returns true when the wings take over. eye: inside the goggles
@@ -67,7 +67,7 @@ export class Intro {
         const q = [[0, 5, 128, -52, 0, 74, 40, 62], [2.6, 3.4, 60, -33, 0, 16, 20, 60], [4.4, 1.9, 15, -16, 0, .8, 3, 50], [6.0, .8, 3.5, -6.2, 0, 2.3, 9, 50], [7.6, .4, 3.3, -4.0, 0, 3.5, 11, 56], [9.0, .1, 5.2, -1.4, 0, -5, 7, 66], [11, -.3, 13, -.9, 0, -19, 10, 82]], c = [1, 2, 3, 4, 5, 6, 7].map(j => curve(q, k, j)); C.copy(at(c[0], c[1], c[2])); T.copy(at(c[3], c[4], c[5])); fv = c[6];
         if (k > 8.3 && !this.shed) { this.shed = true; for (let i = 0; i < 9; i++) this.rocks.push({ p: at(-1.6 + i * .4, -.2 - .2 * (i % 3), 1.5 + .5 * (i % 2)), v: V3().addScaledVector(f, 2.2 + i % 4 * .5), r: V3(i, i * 1.7, i * .6), s: .07 + .05 * (i % 3), a: 0 }); } break; }
       case 'cliff': { // from out over nothing, looking back: three people on a rock, and what is under them
-        const e = k / 7, m = 1 - (1 - e) ** 1.8; C.copy(at(lerp(5, 30, m), lerp(-9, 13, m), lerp(17, 66, m))); T.copy(at(0, lerp(.6, -20, m), 0)); fv = 48; break; }
+        const e = k / 7, m = 1 - (1 - e) ** 1.8; C.copy(at(lerp(5, 74, m), lerp(-9, 34, m), lerp(17, 185, m))); T.copy(at(0, lerp(.6, -105, m), 0)); fv = lerp(48, 58, m); break; }
       case 'wide': C.copy(at(15 - k * .9, 2.2 + k * .35, 12 + k * 1.3)); T.copy(at(1.5, .4, 0)); fv = 30; break;
       case 'boots': C.copy(at(.62 - k * .03, .34, -1.15 + k * .10)); T.copy(at(.0, -.35 - k * .06, 1.5)); fv = 46; dof = 1; foc = 1.2; break;
       case 'face': C.copy(at(-.85 + k * .10, 1.30 + k * .03, 1.75)); T.copy(at(.12, 1.52, 0)); fv = 36; dof = 1; foc = 1.95; break;
@@ -83,7 +83,7 @@ export class Intro {
   // The way down is one curve; speed along it only ever builds, up to exactly the speed the race starts with.
   plan(p, A, v1, V1) {
     const { f } = this, up = V3(0, 1, 0), P0 = V3().copy(p.P).addScaledVector(f, HOP * HANG).addScaledVector(up, UP * HANG - 4.9 * HANG * HANG), d0 = V3().addScaledVector(f, HOP).addScaledVector(up, UP - 9.8 * HANG), v0 = d0.length(); d0.divideScalar(v0);
-    const l = P0.distanceTo(A), P1 = V3().copy(P0).addScaledVector(d0, l * .30), P2 = V3().copy(A).addScaledVector(v1, -l * .42), at = (u, o) => { const m = 1 - u; return o.set(0, 0, 0).addScaledVector(P0, m * m * m).addScaledVector(P1, 3 * m * m * u).addScaledVector(P2, 3 * m * u * u).addScaledVector(A, u * u * u); };
+    const l = P0.distanceTo(A), P1 = V3().copy(P0).addScaledVector(d0, l * .30), P2 = V3().copy(A).addScaledVector(v1, -Math.min(l * .42, Math.hypot(A.x - P0.x, A.z - P0.z) * .62)), at = (u, o) => { const m = 1 - u; return o.set(0, 0, 0).addScaledVector(P0, m * m * m).addScaledVector(P1, 3 * m * m * u).addScaledVector(P2, 3 * m * u * u).addScaledVector(A, u * u * u); };
     const n = 160, S = [0], a = at(0, V3()), b = V3(); for (let i = 1; i <= n; i++) { at(i / n, b); S.push(S[i - 1] + a.distanceTo(b)); a.copy(b); }
     // speed: v0 at first, gathering, then easing into V1. The time it takes follows from the length
     const g = u => .42 * u ** 1.6 + .58 * u * u * (3 - 2 * u); const G = [0]; for (let i = 1; i <= n; i++) G.push(G[i - 1] + (g((i - 1) / n) + g(i / n)) / 2 / n); const T = S[n] / (v0 + (V1 - v0) * G[n]), end = JUMP + HANG + T;

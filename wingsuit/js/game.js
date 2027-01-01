@@ -1,8 +1,8 @@
 // Flight model, scoring and courses. No rendering in here.
-import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=65';
-import { lean } from './canyon.js?v=65';
-import { here } from './places.js?v=65';
-import { reach } from './props.js?v=65';
+import { W, height, treeAt, hash3, forestAt, rockAmt, HALF, TREE_CELL } from './world.js?v=66';
+import { lean } from './canyon.js?v=66';
+import { here } from './places.js?v=66';
+import { reach } from './props.js?v=66';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 
 // Everything runs this much faster than real time; clocks and speeds shown to the player are real-time values.
@@ -12,7 +12,7 @@ export const COURSES = here ? [here] : [
   { id: 'valley', name: 'Lauterbrunnen', sub: 'Silberhorn and the valley wall', grade: 'Intermediate', mood: 'golden', par: 126, medals: [100000, 260000, 460000], gorge: { start: 760, half: 9.4, wall: 95, sway: 11, wave: 950 }, mix: ['rock', 'stones', 'forest', 'river', 'road', 'forest', 'rock', 'road'], rival: 166 },
   { id: 'jungfrau', name: 'Jungfrau', sub: 'Summit to Stechelberg', grade: 'Expert', mood: 'noon', par: 142, medals: [120000, 310000, 560000], gorge: { start: 740, half: 9.1, wall: 105, sway: 13, wave: 900 }, mix: ['ice', 'stones', 'rock', 'stones', 'river', 'forest', 'road', 'forest'], rival: 171,
     // what the way down is made of, from which metre: canyons are moments between open country
-    plan: [[742, 'stones'], [2159, 'ice'], [3012, 'stones'], [5061, 'road'], [5807, 'stones'], [7844, 'river'], [8984, 'stones'], [9500, 'forest'], [10300, 'stones'], [11062, 'road'], [11512, 'forest'], [12600, 'stones'], [14018, 'rock'], [14816, 'stones'], [15500, 'forest'], [16452, 'stones'], [17077, 'road'], [17699, 'forest'], [18333, 'rock'], [19103, 'stones'], [19734, 'forest'], [20447, 'stones']], starts: [5120, 9540, 12640, 17120] },
+    plan: [[742, 'stones'], [3700, 'ice'], [4420, 'stones'], [5061, 'road'], [5807, 'stones'], [7844, 'river'], [8984, 'stones'], [9500, 'forest'], [10300, 'stones'], [11062, 'road'], [11512, 'forest'], [12600, 'stones'], [14018, 'rock'], [14816, 'stones'], [15500, 'forest'], [16452, 'stones'], [17077, 'road'], [17699, 'forest'], [18333, 'rock'], [19103, 'stones'], [19734, 'forest'], [20447, 'stones']], starts: [5120, 9540, 12640, 17120] },
   { id: 'eiger', name: 'Eiger', sub: 'Summit to Grindelwald', grade: 'Pro', mood: 'alpenglow', par: 134, medals: [120000, 300000, 540000], gorge: { start: 700, half: 8.4, wall: 115, sway: 14, wave: 850 }, mix: ['rock', 'stones', 'ice', 'stones', 'river', 'forest', 'road', 'forest'], rival: 176 },
 ];
 
@@ -27,7 +27,7 @@ export function buildCourse(def, gateR = 26) {
   // held corners: long steady arcs where the pilot does the turning (6th value, signed: + is right)
   const curv = pts.map((p, i) => { const a = pts[Math.max(0, i - 9)], b = pts[Math.min(pts.length - 1, i + 9)], h = Math.atan2(b[0] - p[0], p[2] - b[2]) - Math.atan2(p[0] - a[0], a[2] - p[2]); return Math.atan2(Math.sin(h), Math.cos(h)) / Math.max(20, (b[3] - a[3]) / 2); });
   for (let i = 0; i < pts.length;) { let j = i; const sg = Math.sign(curv[i]); while (j < pts.length && Math.sign(curv[j]) === sg && Math.abs(curv[j]) > .0024) j++; const long = pts[Math.min(j, pts.length - 1)][3] - pts[i][3] > 420; for (let k = i; k < Math.max(j, i + 1) && k < pts.length; k++) pts[k][5] = long && j > i ? sg * clamp(Math.min(k - i, j - k) / 8, 0, 1) : 0; i = Math.max(j, i + 1); }
-  const g0 = def.plan ? 690 : 480, C = { def, pts, len: s, gates: [], i0: def.plan ? 38 : 11 }, step = 700, cnt = Math.round((s - g0) / step), runs = W.runs?.[def.id] || [], put = [];
+  const g0 = def.plan ? 690 : 480, C = { def, pts, len: s, gates: [], i0: def.plan ? 60 : 11 }, step = 700, cnt = Math.round((s - g0) / step), runs = W.runs?.[def.id] || [], put = [];
   // a slalom has its ring at the outside of every turn; elsewhere they are spread evenly between
   { const A = runs.map(r => r.apex.map(i => pts[i][3])), ends = [g0, ...A.flatMap(a => [a[0], a[a.length - 1]]), s - 10]; for (let e = 0; e < ends.length; e += 2) { const m = Math.max(1, Math.round((ends[e + 1] - ends[e]) / step)); for (let i = e ? 1 : 0; i < m; i++) put.push([ends[e] + (ends[e + 1] - ends[e]) * i / m, 0]); if (e / 2 < A.length) for (const a of A[e / 2]) put.push([a, 1]); } put.push([s - 10, 0]); }
   // the way through: a line that swings from gap to gap

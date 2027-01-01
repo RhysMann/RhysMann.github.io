@@ -1,9 +1,9 @@
 // Broken rock and dead wood along the flight line, and plants on the canyon walls. The floor itself stays bare: no grass, no bushes. The GPU places everything from the path texture; nothing here moves per frame
 // but one number, the path point you are at.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=65';
-import { W } from './world.js?v=65';
-import { here } from './places.js?v=65';
+import * as S from './shaders.js?v=66';
+import { W } from './world.js?v=66';
+import { here } from './places.js?v=66';
 
 export class Strew {
   constructor(R, G, a) {

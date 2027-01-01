@@ -1,14 +1,14 @@
 // Things that stand in your way or rush past: scanned rocks, stone viaducts, crash barriers.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=65';
-import { W, height } from './world.js?v=65';
-import { picture, bytes } from './web.js?v=65';
+import * as S from './shaders.js?v=66';
+import { W, height } from './world.js?v=66';
+import { picture, bytes } from './web.js?v=66';
 
 const grab = async u => { const r = await fetch(u); if (!r.ok) throw new Error('Could not load ' + u); return r; };
 const tex = async u => { const b = await picture(u), t = new THREE.Texture(b); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t; };
 const HN = 12, AN = 24;
 export class Props {
-  static async load() { const [b, deb, rd, rn, sd, sn, pl, pn, dd, dn, bd, bn] = await Promise.all([bytes('assets/rocks.bin?v=65'), bytes('hd/debris.bin?v=65'), ...['assets/rocks_d', 'assets/rocks_n', 'assets/stone_d', 'assets/stone_n', 'assets/plants', 'assets/plants_n', 'hd/debris_d', 'hd/debris_n', 'hd/bush_d', 'hd/bush_n'].map(n => tex(n + '.webp'))]); return { deb, dd, dn, bd, bn, b, rd, rn, sd, sn, pl, pn }; }
+  static async load() { const [b, deb, rd, rn, sd, sn, pl, pn, dd, dn, bd, bn] = await Promise.all([bytes('assets/rocks.bin?v=66'), bytes('hd/debris.bin?v=66'), ...['assets/rocks_d', 'assets/rocks_n', 'assets/stone_d', 'assets/stone_n', 'assets/plants', 'assets/plants_n', 'hd/debris_d', 'hd/debris_n', 'hd/bush_d', 'hd/bush_n'].map(n => tex(n + '.webp'))]); return { deb, dd, dn, bd, bn, b, rd, rn, sd, sn, pl, pn }; }
   constructor(R, a) {
     this.R = R; const v = x => ({ value: x }), n = new Uint32Array(a.b, 0, 1)[0], cnt = new Uint32Array(a.b, 4, n * 2); let o = 4 + n * 8, q = o; for (let i = 0; i < n; i++) q += cnt[i * 2] * 32;
     const U = this.u = { uRD: v(a.rd), uRN: v(a.rn), uSnow: v(0), uKD: v(W.tex.kd), uKN: v(W.tex.kn), uSnowLine: R.terrU.uSnowLine }, big = W.firs ? { BIG: 1, FIRS: 1 } : { BIG: 1 }, mat = R.mat(S.ROCK_V, S.ROCK_F, U, { defines: big }), dep = R.mat(S.ROCK_V, S.DEPTH_F, U, { defines: { DEPTH: 1, BIG: 1 } });
