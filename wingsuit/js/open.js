@@ -1,5 +1,5 @@
 // Everywhere but the Jungfrau: the same hours of the day and film look, without the canyons that were measured there.
-import { HD, TIMES } from './hd.js?v=66';
+import { HD, TIMES } from './hd.js?v=67';
 export class Open extends HD {
   async load(time) { this.now = TIMES[time] ? time : 'sunset'; this.all = true; this.stage = 'all'; this.on = true; this.inside = 0; this.s0 = this.s1 = this.end = 1e9; this.uK = { value: 1 }; return this; }
   async time(k) { if (!TIMES[k]) k = 'noon'; this.now = k; this.relit?.(); }

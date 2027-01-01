@@ -1,9 +1,9 @@
 // The detailed gorge: scanned cliffs as real geometry, with light worked out beforehand in Cycles (tools/scans/hd_*.py).
 // Pieces are bent along the course on the GPU; every vertex reads its light from one big table.
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=66';
-import { W, height } from './world.js?v=66';
-import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=66';
+import * as S from './shaders.js?v=67';
+import { W, height } from './world.js?v=67';
+import { mobile, picture, slim, strip as cut, free, bytes, fetched, warm } from './web.js?v=67';
 
 const v = x => ({ value: x }), get = async (n, T) => fetched.tick(new T(await bytes('hd/' + n + '?v=7')));
 // big jobs take turns, a few frames apart, so loading never stalls the flight
@@ -183,7 +183,7 @@ const kind = id => DRY.includes(id) ? 'dry' : ICY.includes(id) ? 'ice' : 'river'
 // what the sky and the bounced sun turn into between walls of ice
 const hues = (id, t) => ICY.includes(id) ? t.plain ? [t.sky.map((x, i) => x * [1.08, 1.06, .97][i]), t.sun.map((x, i) => x * [1.12, 1.34, 1.36][i])] : [t.sky.map((x, i) => x * (t.ice?.[0] || [.78, 1.18, 1.12])[i]), t.sun.map((x, i) => x * (t.ice?.[1] || [.62, 1.2, 2.9])[i])] : [t.sky, bounce(t)];
 // places to start from; from every one of them the way goes on down to the valley: name, how far, start at metre
-export const STAGES = { all: ['Summit', '21.6 km', 0], high: ['High road', '16.4 km', 5120], river: ['River gorge', '13.9 km', 7680], wood: ['Fir forest', '12.0 km', 9540], alp: ['Alpine meadows', '8.9 km', 12640], gold: ['Stone alley', '7.8 km', 13800], vale: ['Valley run', '4.4 km', 17120] };
+export const STAGES = { all: ['Jungfrau', '21.6 km', 0], high: ['High road', '16.4 km', 5120], river: ['River gorge', '13.9 km', 7680], wood: ['Fir forest', '12.0 km', 9540], alp: ['Alpine meadows', '8.9 km', 12640], gold: ['Stone alley', '7.8 km', 13800], vale: ['Valley run', '4.4 km', 17120] };
 
 export class HD {
   constructor(R, gorge, props) { this.R = R; this.props = props; this.gorge = gorge; this.on = false; this.group = new THREE.Group(); R.scene.add(this.group); this.shade = new THREE.Group(); R.smScene?.add(this.shade); this.floor = new THREE.Group(); this.group.add(this.floor); this.floorS = new THREE.Group(); this.shade.add(this.floorS); }

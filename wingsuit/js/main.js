@@ -1,23 +1,23 @@
 import * as THREE from '../vendor/three.module.min.js';
-import * as S from './shaders.js?v=66';
-import { W, loadWorld, height } from './world.js?v=66';
-import { carve } from './canyon.js?v=66';
-import { Renderer, QUALITY, MOODS } from './render.js?v=66';
-import { Flyer, SUITS, loadFlyer } from './flyer.js?v=66';
-import { Audio } from './audio.js?v=66';
-import { mobile, died, watch, setLean, fetched } from './web.js?v=66';
-import { Wet } from './wet.js?v=66';
-import { Intro } from './intro.js?v=66';
-import { Rivals, RIVALS, PLACES } from './rivals.js?v=66';
-import { Gorge } from './gorge.js?v=66';
-import { HD, TIMES, STAGES } from './hd.js?v=66';
-import { Props } from './props.js?v=66';
-import { Strew } from './strew.js?v=66';
-import { PLACES as TOUR, here, travel, daily, DAY, bag } from './places.js?v=66';
-import { Open } from './open.js?v=66';
-import * as gear from './gear.js?v=66';
-import * as board from './board.js?v=66';
-import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=66';
+import * as S from './shaders.js?v=67';
+import { W, loadWorld, height } from './world.js?v=67';
+import { carve } from './canyon.js?v=67';
+import { Renderer, QUALITY, MOODS } from './render.js?v=67';
+import { Flyer, SUITS, loadFlyer } from './flyer.js?v=67';
+import { Audio } from './audio.js?v=67';
+import { mobile, died, watch, setLean, fetched } from './web.js?v=67';
+import { Wet } from './wet.js?v=67';
+import { Intro } from './intro.js?v=67';
+import { Rivals, RIVALS, PLACES } from './rivals.js?v=67';
+import { Gorge } from './gorge.js?v=67';
+import { HD, TIMES, STAGES } from './hd.js?v=67';
+import { Props } from './props.js?v=67';
+import { Strew } from './strew.js?v=67';
+import { PLACES as TOUR, here, travel, daily, DAY, bag } from './places.js?v=67';
+import { Open } from './open.js?v=67';
+import * as gear from './gear.js?v=67';
+import * as board from './board.js?v=67';
+import { over, COURSES, buildCourse, pointAt, laneAt, Sim, PACE, RINGS, BURN } from './game.js?v=67';
 
 const $ = id => document.getElementById(id), V3 = (...a) => new THREE.Vector3(...a), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t, fmt = n => Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
 const qs = new URLSearchParams(location.search), KEY = 'nordwand1';
@@ -208,7 +208,7 @@ function setSuit(i) { save.suit = i; persist(); me.suit(i); fx.trails.forEach(t 
 
 // ------------------------------------------------------------------ input
 function bind() {
-  document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
+  document.querySelector('.picks').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { snd.init(); snd.click(); picker(b.dataset.p); } }; $('pkx').onclick = shut; $('slabs').addEventListener('wheel', e => { const q = $('slabs'); if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && q.scrollWidth > q.clientWidth) { q.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1); e.preventDefault(); } }, { passive: false }); /* a mouse wheel sweeps the cards along too */ $('slabs').onclick = e => { const b = e.target.closest('.slab'); if (b) choose(b); };
   $('fly').onclick = () => start(sel); $('daily').onclick = () => { if (hd) { snd.init(); snd.click(); return challenge(); } const d = dailySpec(); start(d.id, d); }; $('retry').onclick = retry; $('home').onclick = $('quit').onclick = menu; $('next').onclick = () => { if ($('next').getAttribute('aria-disabled') === 'true') return; snd.click(); travel(here ? TOUR[here.level]?.id || '' : TOUR[0].id); }; const ranks = async id => { mode === 'over' || (mode = 'pause'); $('lbs').value = id; $('lbn').value = save.name || ''; $('lb').hidden = false; $('lbl').innerHTML = ''; $('lbt').textContent = 'Loading'; const { rows, shared } = await board.table(id); if ($('lbs').value !== id) return; $('lbl').replaceChildren(...rows.map(r => { const li = document.createElement('li'), a = document.createElement('b'), c = document.createElement('span'); a.textContent = r.n; c.textContent = board.clock(r.t); li.append(a, c); return li; })); $('lbt').textContent = rows.length ? shared ? 'Fastest in the world' : 'Fastest on this device' : 'Nobody has landed this one yet. Be the first.'; };
   $('lbs').innerHTML = [['jungfrau', 'Jungfrau'], ...TOUR.map(p => [p.id, `${p.level}. ${p.name}`])].map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); $('lbs').onchange = e => ranks(e.target.value); $('lbn').onchange = e => { save.name = e.target.value = board.clean(e.target.value); persist(); board.rename(save.name).then(() => { if (!$('lb').hidden) ranks($('lbs').value); }); }; $('lbx').onclick = () => { $('lb').hidden = true; if (mode === 'pause') { mode = 'menu'; show('menu'); } }; $('best10').onclick = $('ranks').onclick = () => { snd.init(); snd.click(); ranks(here ? here.id : 'jungfrau'); }
   $('pausebtn').onclick = pause; $('jump').onclick = jump; $('rback').onclick = menu; $('rview').onclick = e => { setView(!save.fp); e.currentTarget.blur(); }; $('resume').onclick = unpause; $('opts').onclick = () => { snd.init(); mode = 'pause'; $('ptitle').textContent = 'Settings'; $('quit').hidden = true; $('resume').textContent = 'Done'; sizeNote(); show('pause'); };
